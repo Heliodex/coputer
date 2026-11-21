@@ -35,7 +35,7 @@ func TestLogicalChains(t *testing.T) {
 		{
 			name: "a chain in a condition is split",
 			src: "if true and ready and not busy then\n\tprint(1)\nend\n",
-			want: "if true\n\tand ready\n\tand not busy then\n\tprint(1)\nend",
+			want: "if true\n\tand ready\n\tand not busy\nthen\n\tprint(1)\nend",
 		},
 	}
 

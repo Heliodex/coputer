@@ -2671,8 +2671,15 @@ func (n AstStatIf) sourceIf(keyword string) string {
 		b.WriteString(" = ")
 	}
 
-	b.WriteString(sourceExprPrec(n.Condition, 0))
-	b.WriteString(" then")
+	// a condition over several lines keeps its then on a line of its own
+	condition := sourceExprPrec(n.Condition, 0)
+	b.WriteString(condition)
+
+	if strings.Contains(condition, "\n") {
+		b.WriteString("\nthen")
+	} else {
+		b.WriteString(" then")
+	}
 
 	switch thenBody := sourceBlockBody(n.ThenBody); {
 	case n.ElseBody == nil:
