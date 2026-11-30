@@ -140,27 +140,37 @@ func dev(path string) {
 	select {}
 }
 
-func getPeers() (peers []*keys.Peer) {
-	// open the peers file
-	const peersFile = "peers"
-
-	file, err := os.Open(peersFile)
+// readConfigFile reads a config file and reports open or read errors before exiting.
+func readConfigFile(path, kind string) ([]byte, bool) {
+	file, err := os.Open(path)
 	if err != nil && !os.IsNotExist(err) {
-		fmt.Printf("Failed to open peers file %s: %v\n", peersFile, err)
+		fmt.Printf("Failed to open %s file %s: %v\n", kind, path, err)
 		os.Exit(1)
 	}
 
 	if os.IsNotExist(err) {
-		fmt.Printf("Peers file %s does not exist. No peers will be loaded.\n", peersFile)
-		return
+		return nil, false
 	}
 
 	defer file.Close()
 
-	b, err := io.ReadAll(file)
+	contents, err := io.ReadAll(file)
 	if err != nil {
-		fmt.Printf("Failed to read peers file %s: %v\n", peersFile, err)
+		fmt.Printf("Failed to read %s file %s: %v\n", kind, path, err)
 		os.Exit(1)
+	}
+
+	return contents, true
+}
+
+func getPeers() (peers []*keys.Peer) {
+	// open the peers file
+	const peersFile = "peers"
+
+	b, exists := readConfigFile(peersFile, "peers")
+	if !exists {
+		fmt.Printf("Peers file %s does not exist. No peers will be loaded.\n", peersFile)
+		return
 	}
 
 	if len(b) == 0 {
@@ -187,23 +197,10 @@ func getPrograms() (programs []loadedProgram) {
 	// open the peers file
 	const programsFile = "programs"
 
-	file, err := os.Open(programsFile)
-	if err != nil && !os.IsNotExist(err) {
-		fmt.Printf("Failed to open programs file %s: %v\n", programsFile, err)
-		os.Exit(1)
-	}
-
-	if os.IsNotExist(err) {
+	b, exists := readConfigFile(programsFile, "programs")
+	if !exists {
 		fmt.Printf("Programs file %s does not exist. No programs will be loaded.\n", programsFile)
 		return
-	}
-
-	defer file.Close()
-
-	b, err := io.ReadAll(file)
-	if err != nil {
-		fmt.Printf("Failed to read programs file %s: %v\n", programsFile, err)
-		os.Exit(1)
 	}
 
 	if len(b) == 0 {
