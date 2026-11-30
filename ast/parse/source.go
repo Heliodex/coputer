@@ -2258,6 +2258,21 @@ func (n AstExprFunction) sourceRest() string {
 	return b.String()
 }
 
+func writeConditionLocal(b *strings.Builder, local *AstLocal, isConst bool) {
+	if local == nil {
+		return
+	}
+
+	if isConst {
+		b.WriteString("const ")
+	} else {
+		b.WriteString("local ")
+	}
+
+	b.WriteString(local.Name)
+	b.WriteString(" = ")
+}
+
 func (n AstExprGroup) Source() string {
 	return "(" + n.Expr.Source() + ")"
 }
@@ -2273,16 +2288,7 @@ func (n AstExprIfElse) sourceIf(keyword string) string {
 	b.WriteString(keyword)
 	b.WriteByte(' ')
 
-	if n.ConditionLocal != nil {
-		if n.ConditionIsConst {
-			b.WriteString("const ")
-		} else {
-			b.WriteString("local ")
-		}
-
-		b.WriteString(n.ConditionLocal.Name)
-		b.WriteString(" = ")
-	}
+	writeConditionLocal(&b, n.ConditionLocal, n.ConditionIsConst)
 
 	b.WriteString(sourceExprPrec(n.Condition, 0))
 	b.WriteString(" then")
@@ -2660,16 +2666,7 @@ func (n AstStatIf) sourceIf(keyword string) string {
 	b.WriteString(keyword)
 	b.WriteByte(' ')
 
-	if n.ConditionLocal != nil {
-		if n.ConditionIsConst {
-			b.WriteString("const ")
-		} else {
-			b.WriteString("local ")
-		}
-
-		b.WriteString(n.ConditionLocal.Name)
-		b.WriteString(" = ")
-	}
+	writeConditionLocal(&b, n.ConditionLocal, n.ConditionIsConst)
 
 	// a condition over several lines keeps its then on a line of its own
 	condition := sourceExprPrec(n.Condition, 0)
