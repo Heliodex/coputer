@@ -124,6 +124,28 @@ func (m mStoreResult) Serialise() ([]byte, error) {
 	return addType(tStoreResult, m.Hash[:]), nil
 }
 
+func unmarshalRunHeader(body []byte) (ptype ProgramType, pk keys.PK, name string, rest []byte, err error) {
+	const headerLength = 1 + keys.PKSize + 1
+
+	if len(body) < headerLength {
+		return 0, pk, "", nil, errors.New("invalid name length")
+	}
+
+	ptype = ProgramType(body[0])
+	copy(pk[:], body[1:1+keys.PKSize])
+
+	nameLength := int(body[1+keys.PKSize])
+	rest = body[headerLength:]
+	if nameLength == 0 || nameLength > len(rest) {
+		return 0, pk, "", nil, errors.New("invalid name length")
+	}
+
+	name = string(rest[:nameLength])
+	rest = rest[nameLength:]
+
+	return
+}
+
 func unmarshalInput(ptype ProgramType, rest []byte) (ProgramArgs, error) {
 	switch ptype {
 	case WebProgramType:
@@ -175,18 +197,10 @@ func (m AnyMsg) Deserialise() (SentMsg, error) {
 
 		return mStoreResult{hash}, nil
 	case tRun:
-		ptype := ProgramType(m.Body[0])
-
-		var pk keys.PK
-
-		copy(pk[:], m.Body[1:][:29])
-
-		nl, rest := m.Body[30], m.Body[31:]
-		if int(nl) > len(m.Body) || nl == 0 {
-			return nil, errors.New("invalid name length")
+		ptype, pk, name, rest, err := unmarshalRunHeader(m.Body)
+		if err != nil {
+			return nil, err
 		}
-
-		name, rest := string(rest[:nl]), rest[nl:]
 
 		in, err := unmarshalInput(ptype, rest)
 		if err != nil {
@@ -195,18 +209,14 @@ func (m AnyMsg) Deserialise() (SentMsg, error) {
 
 		return mRun{ptype, pk, name, in}, nil
 	case tRunResult:
-		ptype := ProgramType(m.Body[0])
-
-		var pk keys.PK
-
-		copy(pk[:], m.Body[1:][:29])
-
-		nl, rest := m.Body[30], m.Body[31:]
-		if int(nl) > len(m.Body) || nl == 0 {
-			return nil, errors.New("invalid name length")
+		ptype, pk, name, rest, err := unmarshalRunHeader(m.Body)
+		if err != nil {
+			return nil, err
 		}
 
-		name, rest := string(rest[:nl]), rest[nl:]
+		if len(rest) < 32 {
+			return nil, errors.New("invalid input hash length")
+		}
 
 		var inputhash [32]byte
 
