@@ -266,3 +266,14 @@ func TestMinifyVarargConcat(t *testing.T) {
 		},
 	})
 }
+
+// TestWindowsLineEndings checks that a file with Windows line endings is written with one kind of line ending.
+func TestWindowsLineEndings(t *testing.T) {
+	checkFidelity(t, []fidelityCase{
+		{
+			name: "comments and strings",
+			src: "f() -- a\r\n--[[ b\r\nc ]]\r\nlocal x = [[\r\na\r\nb]]\r\n",
+			want: "f() -- a\n--[[ b\nc ]]\nlocal x = [[\na\nb]]",
+		},
+	})
+}

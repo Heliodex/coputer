@@ -666,7 +666,10 @@ func sourceComment(comment Comment) string {
 			column = comment.Location.Begin.Column
 		}
 
-		return "--" + sourceLongString(normalizeCommentContent(comment.Content, column))
+		// output lines always end with \n, so a comment doesn't keep the \r of a file with Windows line endings
+		content := strings.ReplaceAll(comment.Content, "\r\n", "\n")
+
+		return "--" + sourceLongString(normalizeCommentContent(content, column))
 	}
 
 	return "--" + comment.Content
