@@ -170,10 +170,14 @@ func UnbundleToDir(b []byte) (entrypath string, err error) {
 		return
 	}
 
-	// if this fails because the same bundle was stored in the meantime, that one is just as good
-	if err = os.Rename(tmp, path); err != nil && BundleStored(hexhash) {
-		err = nil
+	if err = os.Rename(tmp, path); err == nil || BundleStored(hexhash) {
+		return entrypath, nil // if the same bundle was stored in the meantime, that one is just as good
 	}
 
-	return
+	// an incomplete program is in the way
+	if err = os.RemoveAll(path); err != nil {
+		return
+	}
+
+	return entrypath, os.Rename(tmp, path)
 }

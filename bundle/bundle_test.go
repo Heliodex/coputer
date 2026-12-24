@@ -2,7 +2,9 @@ package bundle
 
 import (
 	"bytes"
+	"crypto/sha3"
 	"encoding/binary"
+	"encoding/hex"
 	"os"
 	"path/filepath"
 	"testing"
@@ -126,6 +128,18 @@ func TestUnbundleToDir(t *testing.T) {
 
 	b := appendFile(t, nil, EntrypointFilename, []byte("return 1"))
 	b = appendFile(t, b, "dir/mod.luau", []byte("return 2"))
+
+	// leftovers of an incomplete store are replaced
+	hash := sha3.Sum256(b)
+	incomplete := filepath.Join(ProgramsDir, hex.EncodeToString(hash[:]))
+
+	if err := os.MkdirAll(incomplete, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.WriteFile(filepath.Join(incomplete, "other.luau"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
 
 	for range 2 { // the second time, it's already stored
 		entrypath, err := UnbundleToDir(b)
