@@ -23,7 +23,8 @@ export function format(tool: string, content: string): Promise<string> {
 			const message = Buffer.concat(err).toString().trim()
 			reject(
 				new Error(
-					message || `Formatter exited with ${signal ?? `code ${code}`}`
+					message ||
+						`Formatter exited with ${signal ?? `code ${code}`}`
 				)
 			)
 		})
