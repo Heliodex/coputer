@@ -1,9 +1,23 @@
 package std
 
 import (
+	"errors"
 	"fmt"
+	"math"
 
 	. "github.com/Heliodex/coputer/litecode/types"
+)
+
+// size limits of strings and tables in the reference implementation
+const (
+	maxStringSize = 1 << 30
+	maxTableSize = 1 << 26
+	maxResults = 8000
+)
+
+var (
+	errTooBig = errors.New("memory allocation error: block too big")
+	errTableOverflow = errors.New("table overflow")
 )
 
 // Args represents the arguments passed to a user-defined native function.
@@ -21,17 +35,6 @@ type Args struct {
 // Rets returns a reusable buffer containing vals, so a native function can return a small result list without allocating. The caller must consume it before the next native call.
 func (a *Args) Rets(vals ...Val) []Val {
 	return a.Co.Rets(vals...)
-}
-
-// nextArg advances to the next argument, reporting whether one exists.
-func (a *Args) nextArg() (Val, bool) {
-	a.pos++
-
-	if a.pos > len(a.List) {
-		return NilVal, false
-	}
-
-	return a.List[a.pos-1], true
 }
 
 // MakeFn creates a new function with a given name and body. Functions created by MakeFn can be added to a library using NewLib.
@@ -100,154 +103,162 @@ func invalidNumArgsExpected(f string, nx int, tx string) error {
 	return fmt.Errorf("missing argument #%d to '%s' (%s expected)", nx, f, tx)
 }
 
-// GetBool returns the next argument as a boolean value. An optional value can be passed if the argument is not required.
-func (a *Args) GetBool(optV ...bool) bool {
-	v, ok := a.nextArg()
-	if !ok {
-		if len(optV) == 0 {
-			a.Co.Error(invalidNumArgsExpected(a.Name, a.pos, "boolean"))
-		}
-
+// fallback handles the current argument not being of the expected type. An absent or nil argument takes the optional value if there is one, and anything else yields an error.
+func fallback[T any](a *Args, expected string, optV []T) (v T) {
+	missing := a.pos > len(a.List)
+	if len(optV) > 0 && (missing || IsNil(a.List[a.pos-1])) {
 		return optV[0]
 	}
 
-	b, ok := AsBool(v)
-	if !ok {
-		a.Co.Error(invalidArgType(a.pos, a.Name, "boolean", TypeOf(v)))
+	if missing {
+		a.Co.Error(invalidNumArgsExpected(a.Name, a.pos, expected))
 	}
 
-	return b
+	a.Co.Error(invalidArgType(a.pos, a.Name, expected, TypeOf(a.List[a.pos-1])))
+
+	return // never reached, as Error does not return
+}
+
+// GetBool returns the next argument as a boolean value. An optional value can be passed if the argument is not required.
+func (a *Args) GetBool(optV ...bool) bool {
+	a.pos++
+
+	if a.pos <= len(a.List) {
+		if v, ok := AsBool(a.List[a.pos-1]); ok {
+			return v
+		}
+	}
+
+	return fallback(a, "boolean", optV)
 }
 
 // GetBuffer returns the next argument as a buffer value. An optional value can be passed if the argument is not required.
 func (a *Args) GetBuffer(optV ...*Buffer) *Buffer {
-	v, ok := a.nextArg()
-	if !ok {
-		if len(optV) == 0 {
-			a.Co.Error(invalidNumArgsExpected(a.Name, a.pos, "buffer"))
+	a.pos++
+
+	if a.pos <= len(a.List) {
+		if v, ok := AsBuffer(a.List[a.pos-1]); ok {
+			return v
 		}
-
-		return optV[0]
 	}
 
-	b, ok := AsBuffer(v)
-	if !ok {
-		a.Co.Error(invalidArgType(a.pos, a.Name, "buffer", TypeOf(v)))
-	}
-
-	return b
+	return fallback(a, "buffer", optV)
 }
 
 // GetCoroutine returns the next argument as a coroutine value. An optional value can be passed if the argument is not required.
 func (a *Args) GetCoroutine(optV ...*Coroutine) *Coroutine {
-	v, ok := a.nextArg()
-	if !ok {
-		if len(optV) == 0 {
-			a.Co.Error(invalidNumArgsExpected(a.Name, a.pos, "thread"))
+	a.pos++
+
+	if a.pos <= len(a.List) {
+		if v, ok := AsCoroutine(a.List[a.pos-1]); ok {
+			return v
 		}
-
-		return optV[0]
 	}
 
-	c, ok := AsCoroutine(v)
-	if !ok {
-		a.Co.Error(invalidArgType(a.pos, a.Name, "thread", TypeOf(v)))
-	}
-
-	return c
+	return fallback(a, "thread", optV)
 }
 
 // GetFunction returns the next argument as a function value. An optional value can be passed if the argument is not required.
 func (a *Args) GetFunction(optV ...Function) Function {
-	v, ok := a.nextArg()
-	if !ok {
-		if len(optV) == 0 {
-			a.Co.Error(invalidNumArgsExpected(a.Name, a.pos, "function"))
+	a.pos++
+
+	if a.pos <= len(a.List) {
+		if v, ok := AsFunction(a.List[a.pos-1]); ok {
+			return v
 		}
-
-		return optV[0]
 	}
 
-	f, ok := AsFunction(v)
-	if !ok {
-		a.Co.Error(invalidArgType(a.pos, a.Name, "function", TypeOf(v)))
-	}
-
-	return f
+	return fallback(a, "function", optV)
 }
 
 // GetNumber returns the next argument as a float64 number value. An optional value can be passed if the argument is not required.
 func (a *Args) GetNumber(optV ...float64) float64 {
-	v, ok := a.nextArg()
-	if !ok {
-		if len(optV) == 0 {
-			a.Co.Error(invalidNumArgsExpected(a.Name, a.pos, "number"))
+	a.pos++
+
+	if a.pos <= len(a.List) {
+		if v, ok := AsNum(a.List[a.pos-1]); ok {
+			return v
 		}
-
-		return optV[0]
 	}
 
-	f, ok := AsNum(v)
-	if !ok {
-		a.Co.Error(invalidArgType(a.pos, a.Name, "number", TypeOf(v)))
-	}
-
-	return f
+	return fallback(a, "number", optV)
 }
 
 // GetString returns the next argument as a string value. An optional value can be passed if the argument is not required.
 func (a *Args) GetString(optV ...string) string {
-	v, ok := a.nextArg()
-	if !ok {
-		if len(optV) == 0 {
-			a.Co.Error(invalidNumArgsExpected(a.Name, a.pos, "string"))
+	a.pos++
+
+	if a.pos <= len(a.List) {
+		if v, ok := AsString(a.List[a.pos-1]); ok {
+			return v
 		}
-
-		return optV[0]
 	}
 
-	s, ok := AsString(v)
-	if !ok {
-		a.Co.Error(invalidArgType(a.pos, a.Name, "string", TypeOf(v)))
-	}
-
-	return s
+	return fallback(a, "string", optV)
 }
 
 // GetTable returns the next argument as a table value. An optional value can be passed if the argument is not required.
 func (a *Args) GetTable(optV ...*Table) *Table {
-	v, ok := a.nextArg()
-	if !ok {
-		if len(optV) == 0 {
-			a.Co.Error(invalidNumArgsExpected(a.Name, a.pos, "table"))
+	a.pos++
+
+	if a.pos <= len(a.List) {
+		if v, ok := AsTable(a.List[a.pos-1]); ok {
+			return v
 		}
-
-		return optV[0]
 	}
 
-	t, ok := AsTable(v)
-	if !ok {
-		a.Co.Error(invalidArgType(a.pos, a.Name, "table", TypeOf(v)))
-	}
-
-	return t
+	return fallback(a, "table", optV)
 }
 
 // GetVector returns the next argument as a vector value. An optional value can be passed if the argument is not required.
 func (a *Args) GetVector(optV ...Vector) Vector {
-	v, ok := a.nextArg()
-	if !ok {
-		if len(optV) == 0 {
-			a.Co.Error(invalidNumArgsExpected(a.Name, a.pos, "vector"))
+	a.pos++
+
+	if a.pos <= len(a.List) {
+		if v, ok := AsVector(a.List[a.pos-1]); ok {
+			return v
 		}
-
-		return optV[0]
 	}
 
-	x, ok := AsVector(v)
-	if !ok {
-		a.Co.Error(invalidArgType(a.pos, a.Name, "vector", TypeOf(v)))
+	return fallback(a, "vector", optV)
+}
+
+// Go leaves converting an out-of-range or NaN float to an integer up to the architecture, so these give the results the reference implementation has on x86-64 everywhere.
+
+// toInt converts a number to a 32-bit integer, or the minimum one if it is out of range.
+func toInt(f float64) int {
+	if f > math.MinInt32-1 && f < math.MaxInt32+1 {
+		return int(f)
 	}
 
-	return x
+	return math.MinInt32
+}
+
+// toInt64 converts a number to a 64-bit integer, or the minimum one if it is out of range.
+func toInt64(f float64) int64 {
+	if f >= math.MinInt64 && f < math.MaxInt64 {
+		return int64(f)
+	}
+
+	return math.MinInt64
+}
+
+// toUint32 converts a number to an integer modulo 2^32.
+func toUint32(f float64) uint32 {
+	return uint32(toInt64(f))
+}
+
+// getInt returns the next argument as a 32-bit integer.
+func (a *Args) getInt(optV ...float64) int {
+	return toInt(a.GetNumber(optV...))
+}
+
+// getUint32 returns the next argument as an integer modulo 2^32.
+func (a *Args) getUint32() uint32 {
+	return toUint32(a.GetNumber())
+}
+
+// invalidArg is the error for an argument with the right type but an unacceptable value.
+func (a *Args) invalidArg(n int, reason string) error {
+	return fmt.Errorf("invalid argument #%d to '%s' (%s)", n, a.Name, reason)
 }
