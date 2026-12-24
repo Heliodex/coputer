@@ -769,7 +769,13 @@ func (n AstExprUnary) Minify() string {
 	var b minifyBuilder
 
 	b.write(minifyUnaryOp(n.Op))
-	b.write(minifyExpr(n.Expr, precUnaryOperand, false))
+
+	// a cast is wrapped like the formatter does, so its type can't run into a < after it
+	if inner := sourceUnwrapGroup(n.Expr); sourceIsTypeAssertion(inner) {
+		b.write(minifyParens(inner.Minify()))
+	} else {
+		b.write(minifyExpr(inner, precUnaryOperand, false))
+	}
 
 	return b.String()
 }

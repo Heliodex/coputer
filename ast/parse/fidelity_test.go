@@ -94,6 +94,12 @@ func TestCastBeforeLessThan(t *testing.T) {
 			minified: "f(a*(b+c::number)<d)",
 		},
 		{
+			name: "a cast under a unary operator",
+			src: "f(-(a :: number) < b)",
+			want: "f(-(a :: number) < b)",
+			minified: "f(-(a::number)<b)",
+		},
+		{
 			name: "a cast before another comparison",
 			src: "f((a :: number) <= b)",
 			want: "f(a :: number <= b)",
