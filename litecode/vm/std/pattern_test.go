@@ -29,6 +29,12 @@ func TestPatternErrors(t *testing.T) {
 		{"abc", "%", "malformed pattern (ends with '%')"},
 		{"abc", "(a", "unfinished capture"},
 		{"abc", "%2", "invalid capture index %2"},
+		{"abc", "(", "unfinished capture"},
+		{"abc", "[%a", "malformed pattern (missing ']')"},
+		{"abc", "[^", "malformed pattern (missing ']')"},
+		{strings.Repeat("a", 200), strings.Repeat("a?", 200), "pattern too complex"},
+		{strings.Repeat("a", 200), strings.Repeat("[a]?", 200), "pattern too complex"},
+		{strings.Repeat("a", 200), strings.Repeat("a*", 200), "pattern too complex"},
 	}
 
 	for _, c := range cases {

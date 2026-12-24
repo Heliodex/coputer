@@ -18,6 +18,8 @@ type (
 
 	captures struct {
 		level int
+		// depth is the number of nested matchPos calls
+		depth int
 		captures []capture
 	}
 )
@@ -30,12 +32,31 @@ type (
 // 	fmt.Println(a...)
 // }
 
-const max_captures = 32
+const (
+	max_captures = 32
+	max_depth = 200
+)
 
 var (
 	errMalformedEsc = fmt.Errorf("malformed pattern (ends with '%c')", l_esc)
 	errMalformedBracket = errors.New("malformed pattern (missing ']')")
+	errTooComplex = errors.New("pattern too complex")
 )
+
+// enter counts a nested match, which bounds the recursion. Every successful call is paired with a leave.
+func (caps *captures) enter() error {
+	if caps.depth == max_depth {
+		return errTooComplex
+	}
+
+	caps.depth++
+
+	return nil
+}
+
+func (caps *captures) leave() {
+	caps.depth--
+}
 
 func captureToClose(caps *captures) (int, error) {
 	for level := caps.level - 1; level >= 0; level-- {
@@ -73,11 +94,7 @@ func classend(p string, pi int) (int, error) {
 	case '[':
 		pi++
 
-		if pi == len(p) {
-			return 0, errMalformedBracket
-		}
-
-		if p[pi] == '^' {
+		if pi < len(p) && p[pi] == '^' {
 			pi++
 		}
 
@@ -93,7 +110,7 @@ func classend(p string, pi int) (int, error) {
 
 			pi++
 
-			if p[pi] == ']' {
+			if pi < len(p) && p[pi] == ']' {
 				break
 			}
 		}
@@ -117,13 +134,11 @@ func matchCapture(s string, si, l int, caps *captures) (i int, err error) {
 	// fmt.Println("matching catching", s, si, l)
 	c := caps.captures[l]
 
-	if ll := c.len; len(s) >= ll {
-		if s2 := s[si:]; s[c.init:][:ll] == s2[:min(len(s2), ll)] {
-			return si + ll, nil
-		}
+	if c.len == cap_position || !strings.HasPrefix(s[si:], s[c.init:][:c.len]) {
+		return -1, nil
 	}
 
-	return -1, nil
+	return si + c.len, nil
 }
 
 func matchbalance(s, p string, si, pi int) (int, error) {
@@ -192,10 +207,11 @@ func matchclass(c, cl byte) (res bool) {
 func matchbracketclass(c byte, p string, pi, eci int) (sig bool) {
 	// fmt.Println("MBC", p[pi:eci], pi, eci)
 	sig = true // nock mont 3
+	pi++ // skip the '['
 
-	if p[pi+1] == '^' {
+	if p[pi] == '^' {
 		sig = false
-		pi++ // skip the '^'
+		pi++
 	}
 
 	for ; pi < eci; pi++ {
@@ -220,17 +236,6 @@ func matchbracketclass(c byte, p string, pi, eci int) (sig bool) {
 	}
 
 	return !sig
-}
-
-// check whether pattern has no special characters
-func nospecials(p string) bool {
-	for _, c := range p {
-		if strings.ContainsRune(specials, c) {
-			return false // pattern has a special character
-		}
-	}
-
-	return true // no special characters found
 }
 
 func pushCapture(caps *captures, s string, start, end, i int) (Val, error) {
@@ -313,6 +318,12 @@ func singlematch(s, p string, si, pi, epi int) bool {
 }
 
 func maxExpand(s, p string, si, pi, epi int, caps *captures) (res int, err error) {
+	if err = caps.enter(); err != nil {
+		return
+	}
+
+	defer caps.leave()
+
 	var i int // counts maximum expand for item
 
 	if c, lit := literalItem(p, pi); lit {
@@ -330,7 +341,7 @@ func maxExpand(s, p string, si, pi, epi int, caps *captures) (res int, err error
 	// dlog("xpanding", si, i)
 	for i >= 0 {
 		// dlog("reduced", si, i)
-		if res, err = matchPos(s, p, si+i, epi+1, caps); err != nil || res != -1 {
+		if res, err = matchItems(s, p, si+i, epi+1, caps); err != nil || res != -1 {
 			return
 		}
 
@@ -342,10 +353,16 @@ func maxExpand(s, p string, si, pi, epi int, caps *captures) (res int, err error
 }
 
 func minExpand(s, p string, si, pi, epi int, caps *captures) (res int, err error) {
+	if err = caps.enter(); err != nil {
+		return
+	}
+
+	defer caps.leave()
+
 	c, lit := literalItem(p, pi)
 
 	for ; ; si++ {
-		if res, err = matchPos(s, p, si, epi+1, caps); err != nil || res != -1 {
+		if res, err = matchItems(s, p, si, epi+1, caps); err != nil || res != -1 {
 			return
 		}
 
@@ -476,7 +493,7 @@ func defaultCase(s, p string, si, pi int, caps *captures) (cont bool, si2, pi2 i
 	return optSuffix(s, p, si, pi, epi, caps)
 }
 
-func matchPos(s, p string, si, pi int, caps *captures) (si2 int, err error) {
+func matchItems(s, p string, si, pi int, caps *captures) (si2 int, err error) {
 	// dlog("MATCHPOS", s, p, si, pis)
 
 	// depth++
@@ -487,7 +504,7 @@ func matchPos(s, p string, si, pi int, caps *captures) (si2 int, err error) {
 		case '(': // start capture
 			what := cap_unfinished
 
-			if p[pi+1] == ')' { // position capture?
+			if pi+1 < len(p) && p[pi+1] == ')' { // position capture?
 				// dlog("POSITION CAPTURE")
 				what = cap_position
 			}
@@ -642,6 +659,18 @@ func matchPos(s, p string, si, pi int, caps *captures) (si2 int, err error) {
 	return si, nil
 }
 
+// matchPos matches the pattern from pi against the string from si, returning the end of the match or -1 if there is none.
+func matchPos(s, p string, si, pi int, caps *captures) (si2 int, err error) {
+	if err = caps.enter(); err != nil {
+		return
+	}
+
+	si2, err = matchItems(s, p, si, pi, caps)
+	caps.leave()
+
+	return
+}
+
 func match(s, p string, caps *captures) (start, end int, err error) {
 	// dlog("MATCH", s, p, len(s), len(p))
 	m, pis := 0, 1
@@ -676,7 +705,7 @@ func stringFindAux(s, p string, i int, plain, find bool) (r []Val, err error) {
 	// explicit request or no special characters?
 	is := s[init-1:]
 
-	if find && (plain || nospecials(p)) {
+	if find && (plain || !strings.ContainsAny(p, specials)) {
 		// do a plain search, good-style
 		pos := strings.Index(is, p)
 		if pos == -1 {
