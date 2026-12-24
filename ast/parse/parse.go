@@ -1275,7 +1275,7 @@ func (p *Parser) parseFunctionName(hasRef []bool, debugNameRef *[]*string) AstEx
 
 		// while we could concatenate the name chain, for now let's just write the short name
 		(*debugNameRef)[0] = &name.Name.Value
-		expr = &AstExprIndexName{
+		expr = AstExprIndexName{
 			NodeLoc: &NodeLoc{
 				lex.Location{
 					Begin: expr.GetLocation().Begin,
@@ -1305,7 +1305,7 @@ func (p *Parser) parseFunctionName(hasRef []bool, debugNameRef *[]*string) AstEx
 
 		// while we could concatenate the name chain, for now let's just write the short name
 		(*debugNameRef)[0] = &name.Name.Value
-		expr = &AstExprIndexName{
+		expr = AstExprIndexName{
 			NodeLoc: &NodeLoc{
 				lex.Location{
 					Begin: expr.GetLocation().Begin,

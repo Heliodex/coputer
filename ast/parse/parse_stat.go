@@ -439,7 +439,7 @@ func (p *Parser) parseRepeat() *AstStatRepeat {
 
 	localsBegin := len(p.localStack)
 	p.functionStack[len(p.functionStack)-1].LoopDepth++
-	body := p.parseBlock()
+	body := p.parseBlockNoScope() // the condition can use the block's locals
 	p.functionStack[len(p.functionStack)-1].LoopDepth--
 	untilPosition := p.token_location.Begin
 	hasUntil := p.expectMatchEndAndConsume(lex.ReservedUntil, Repeat_type, Repeat_begin)
@@ -662,6 +662,11 @@ func (p *Parser) parseFunctionStat(attributes Attrs) *AstStatFunction {
 	debugnameRef := []*string{nil} // todo length check bruh
 	hasRef := []bool{false}
 	expr := p.parseFunctionName(hasRef, &debugnameRef)
+
+	if !ExprLValues(expr) {
+		expr = p.reportLValueError(expr)
+	}
+
 	p.matchRecovery[lex.ReservedEnd]++
 	body, _ := p.parseFunctionBody(hasRef[0], matchFunction, debugnameRef[0], nil, attributes, false)
 	p.matchRecovery[lex.ReservedEnd]--
