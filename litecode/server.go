@@ -19,8 +19,6 @@ import (
 	"github.com/Heliodex/coputer/litecode/vm/compile"
 )
 
-const NamesDir = bundle.DataDir + "/names"
-
 type (
 	// run identifies a program run by the hashes of the program and its input. Everything's deterministic, so the same run always has the same result.
 	run struct {
@@ -34,7 +32,6 @@ type (
 
 	server struct {
 		compiler Compiler
-
 		namesMu sync.RWMutex // guards the files in NamesDir
 
 		resultsMu sync.Mutex // guards the below
@@ -42,15 +39,10 @@ type (
 	}
 )
 
+const NamesDir = bundle.DataDir + "/names"
+
 // 9-9-9-9-9, public key doesn't really need to be decoded so
 var pkPattern = regexp.MustCompile(`^[0-9a-z]{9}(-[0-9a-z]{9}){4}$`)
-
-func newServer() *server {
-	return &server{
-		compiler: compile.MakeCompiler(1),
-		results: make(map[run]runResult),
-	}
-}
 
 func checkPK(w http.ResponseWriter, pk string) bool {
 	if !pkPattern.MatchString(pk) {
@@ -76,6 +68,23 @@ func checkName(w http.ResponseWriter, r *http.Request) (path string, ok bool) {
 	return filepath.Join(NamesDir, pk, name), true
 }
 
+func newServer() *server {
+	return &server{
+		compiler: compile.MakeCompiler(1),
+		results: make(map[run]runResult),
+	}
+}
+
+func (s *server) cachedResult(k run) (res runResult, ok bool) {
+	s.resultsMu.Lock()
+
+	defer s.resultsMu.Unlock()
+
+	res, ok = s.results[k]
+
+	return
+}
+
 // findProgram finds the hash of the stored program that a request is for.
 func (s *server) findProgram(w http.ResponseWriter, r *http.Request) (hash [32]byte, ok bool) {
 	path, ok := checkName(w, r)
@@ -84,7 +93,9 @@ func (s *server) findProgram(w http.ResponseWriter, r *http.Request) (hash [32]b
 	}
 
 	s.namesMu.RLock()
+
 	b, err := os.ReadFile(path)
+
 	s.namesMu.RUnlock()
 
 	if errors.Is(err, fs.ErrNotExist) {
@@ -110,8 +121,88 @@ func (s *server) findProgram(w http.ResponseWriter, r *http.Request) (hash [32]b
 	return [32]byte(b), true
 }
 
+func (s *server) profile(w http.ResponseWriter, r *http.Request) {
+	pk := r.PathValue("pk")
+	if !checkPK(w, pk) {
+		return
+	}
+
+	names, err := os.ReadDir(filepath.Join(NamesDir, pk))
+	if errors.Is(err, fs.ErrNotExist) {
+		http.Error(w, "No programs found", http.StatusNotFound)
+		return
+	}
+
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	for _, f := range names {
+		io.WriteString(w, f.Name()+"\n")
+	}
+}
+
+// result returns the result of a run, only running the program if it hasn't been already.
+func (s *server) result(k run, args ProgramArgs) (res runResult) {
+	res, ok := s.cachedResult(k)
+	if ok {
+		return
+	}
+
+	output, err := Start(s.compiler, hex.EncodeToString(k.program[:]), args)
+	if errors.Is(err, errTimeout) {
+		return runResult{
+			err: err,
+		} // depends on how busy this machine is, so it might work next time
+	}
+
+	if err != nil {
+		res.err = err
+	} else {
+		res.rets = output.Encode()
+	}
+
+	s.resultsMu.Lock()
+
+	defer s.resultsMu.Unlock()
+
+	s.results[k] = res
+
+	return
+}
+
+func (s *server) runWeb(w http.ResponseWriter, r *http.Request) {
+	hash, ok := s.findProgram(w, r)
+	if !ok {
+		return
+	}
+
+	input, err := io.ReadAll(r.Body)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	// decode input as json
+	args, err := DecodeArgs[WebArgs](input)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	res := s.result(run{hash, sha3.Sum256(input)}, args) // let's hope it's canonical
+	if res.err != nil {
+		http.Error(w, res.err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	w.Write(res.rets)
+}
+
 func (s *server) setName(path string, hash [32]byte) error {
 	s.namesMu.Lock()
+
 	defer s.namesMu.Unlock()
 
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -154,91 +245,6 @@ func (s *server) store(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.WriteHeader(http.StatusCreated)
-}
-
-func (s *server) profile(w http.ResponseWriter, r *http.Request) {
-	pk := r.PathValue("pk")
-	if !checkPK(w, pk) {
-		return
-	}
-
-	names, err := os.ReadDir(filepath.Join(NamesDir, pk))
-	if errors.Is(err, fs.ErrNotExist) {
-		http.Error(w, "No programs found", http.StatusNotFound)
-		return
-	}
-
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-
-	for _, f := range names {
-		io.WriteString(w, f.Name()+"\n")
-	}
-}
-
-func (s *server) cachedResult(k run) (res runResult, ok bool) {
-	s.resultsMu.Lock()
-	defer s.resultsMu.Unlock()
-
-	res, ok = s.results[k]
-
-	return
-}
-
-// result returns the result of a run, only running the program if it hasn't been already.
-func (s *server) result(k run, args ProgramArgs) (res runResult) {
-	res, ok := s.cachedResult(k)
-	if ok {
-		return
-	}
-
-	output, err := Start(s.compiler, hex.EncodeToString(k.program[:]), args)
-	if errors.Is(err, errTimeout) {
-		return runResult{err: err} // depends on how busy this machine is, so it might work next time
-	}
-
-	if err != nil {
-		res.err = err
-	} else {
-		res.rets = output.Encode()
-	}
-
-	s.resultsMu.Lock()
-	defer s.resultsMu.Unlock()
-
-	s.results[k] = res
-
-	return
-}
-
-func (s *server) runWeb(w http.ResponseWriter, r *http.Request) {
-	hash, ok := s.findProgram(w, r)
-	if !ok {
-		return
-	}
-
-	input, err := io.ReadAll(r.Body)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return
-	}
-
-	// decode input as json
-	args, err := DecodeArgs[WebArgs](input)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return
-	}
-
-	res := s.result(run{hash, sha3.Sum256(input)}, args) // let's hope it's canonical
-	if res.err != nil {
-		http.Error(w, res.err.Error(), http.StatusBadRequest)
-		return
-	}
-
-	w.Write(res.rets)
 }
 
 func (s *server) handler() http.Handler {

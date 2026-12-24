@@ -866,8 +866,8 @@ func sourceFiles(t *testing.T, dir string) {
 		}
 
 		name := trimext(fn)
-
 		content, err := os.ReadFile("../" + dir + "/" + name + Ext)
+
 		if err != nil {
 			t.Fatal("error reading file:", err)
 		}

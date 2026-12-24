@@ -28,8 +28,24 @@ var Libvector = NewLib([]Function{
 	"zero": VecVal(Vector{0, 0, 0, 0}),
 })
 
+func clamp(v, minv, maxv float32) float32 {
+	if v < minv {
+		return minv
+	}
+
+	if v > maxv {
+		return maxv
+	}
+
+	return v
+}
+
 func cross(a, b Vector) Vector {
 	return Vector{a[1]*b[2] - a[2]*b[1], a[2]*b[0] - a[0]*b[2], a[0]*b[1] - a[1]*b[0]}
+}
+
+func dot(a, b Vector) float32 {
+	return a[0]*b[0] + a[1]*b[1] + a[2]*b[2] + a[3]*b[3]
 }
 
 func mag(v Vector) float32 {
@@ -49,22 +65,6 @@ func angle(a, b, axis Vector) float64 {
 	}
 
 	return angle
-}
-
-func clamp(v, minv, maxv float32) float32 {
-	if v < minv {
-		return minv
-	}
-
-	if v > maxv {
-		return maxv
-	}
-
-	return v
-}
-
-func dot(a, b Vector) float32 {
-	return a[0]*b[0] + a[1]*b[1] + a[2]*b[2] + a[3]*b[3]
 }
 
 func sign(v float32) float32 {

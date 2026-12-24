@@ -13,29 +13,24 @@ import (
 
 type (
 	Number float64
-
 	String string
 )
 
-var escapes = map[byte]string{
-	'\a': `\a`,
-	'\b': `\b`,
-	'\f': `\f`,
-	'\n': `\n`,
-	'\r': `\r`,
-	'\t': `\t`,
-	'\v': `\v`,
-	// idk about \z
-}
+var (
+	escapes = map[byte]string{
+		'\a': `\a`,
+		'\b': `\b`,
+		'\f': `\f`,
+		'\n': `\n`,
+		'\r': `\r`,
+		'\t': `\t`,
+		'\v': `\v`,
+		// idk about \z
+	}
 
-// jsonEscapes gives the characters of the JSON escapes that aren't the character after the backslash.
-var jsonEscapes = map[byte]byte{
-	'b': '\b',
-	'f': '\f',
-	'n': '\n',
-	'r': '\r',
-	't': '\t',
-}
+	// jsonEscapes gives the characters of the JSON escapes that aren't the character after the backslash.
+	jsonEscapes = map[byte]byte{'b': '\b', 'f': '\f', 'n': '\n', 'r': '\r', 't': '\t'}
+)
 
 func BinopToSource(name string) string {
 	switch name {
@@ -74,6 +69,33 @@ func BinopToSource(name string) string {
 	}
 
 	panic("bad binop: " + name)
+}
+
+func (n Number) MarshalJSON() ([]byte, error) {
+	if float64(n) == math.Inf(1) {
+		return json.Marshal("Infinity")
+	}
+
+	return json.Marshal(float64(n))
+}
+
+func (n *Number) UnmarshalJSON(data []byte) (err error) {
+	// check if it's "Infinity"
+	if string(data) == `"Infinity"` {
+		*n = Number(math.Inf(1))
+
+		return
+	}
+
+	var f float64
+
+	if err = json.Unmarshal(data, &f); err != nil {
+		return
+	}
+
+	*n = Number(f)
+
+	return
 }
 
 // oh god
@@ -117,6 +139,72 @@ func NumberToSource(n Number) string {
 	}
 
 	return rep
+}
+
+func (s String) MarshalJSON() ([]byte, error) {
+	return json.Marshal(string(s))
+}
+
+// oh god
+// trying to get the JSON strings from luau-ast's insane format
+func (s *String) UnmarshalJSON(data []byte) error {
+	in := data[1 : len(data)-1]
+	out := make([]byte, 0, len(in))
+
+	for i := 0; i < len(in); i++ {
+		if in[i] != '\\' {
+			out = append(out, in[i])
+			continue
+		}
+
+		i++
+
+		if c := in[i]; c != 'u' {
+			if esc, ok := jsonEscapes[c]; ok {
+				c = esc
+			}
+
+			out = append(out, c)
+
+			continue
+		}
+
+		// a byte is written as the hex digits of a signed number, so there are 4 of them, or 8 when it is over 127
+		digits := 4
+
+		if bytes.HasPrefix(in[i+1:], []byte("ffffff")) {
+			digits = 8
+		}
+
+		if i+digits >= len(in) {
+			return errors.New("truncated unicode escape")
+		}
+
+		decoded, err := hex.DecodeString(string(in[i+1 : i+1+digits]))
+		if err != nil {
+			return err
+		}
+
+		out = append(out, decoded[len(decoded)-1])
+		i += digits
+	}
+
+	*s = String(out)
+
+	return nil
+}
+
+func UnopToSource(name string) string {
+	switch name {
+	case "Not":
+		return "not "
+	case "Minus":
+		return "-"
+	case "Len":
+		return "#"
+	}
+
+	panic("bad unop: " + name)
 }
 
 // escapeString escapes a string so it can be written between delimiters, escaping each byte in special with a backslash.
@@ -180,97 +268,4 @@ func StringToSource(str string) string {
 	}
 
 	return quote + escapeString(str, quote) + quote
-}
-
-func UnopToSource(name string) string {
-	switch name {
-	case "Not":
-		return "not "
-	case "Minus":
-		return "-"
-	case "Len":
-		return "#"
-	}
-
-	panic("bad unop: " + name)
-}
-
-func (n Number) MarshalJSON() ([]byte, error) {
-	if float64(n) == math.Inf(1) {
-		return json.Marshal("Infinity")
-	}
-
-	return json.Marshal(float64(n))
-}
-
-func (n *Number) UnmarshalJSON(data []byte) (err error) {
-	// check if it's "Infinity"
-	if string(data) == `"Infinity"` {
-		*n = Number(math.Inf(1))
-
-		return
-	}
-
-	var f float64
-
-	if err = json.Unmarshal(data, &f); err != nil {
-		return
-	}
-
-	*n = Number(f)
-
-	return
-}
-
-func (s String) MarshalJSON() ([]byte, error) {
-	return json.Marshal(string(s))
-}
-
-// oh god
-// trying to get the JSON strings from luau-ast's insane format
-func (s *String) UnmarshalJSON(data []byte) error {
-	in := data[1 : len(data)-1]
-	out := make([]byte, 0, len(in))
-
-	for i := 0; i < len(in); i++ {
-		if in[i] != '\\' {
-			out = append(out, in[i])
-			continue
-		}
-
-		i++
-
-		if c := in[i]; c != 'u' {
-			if esc, ok := jsonEscapes[c]; ok {
-				c = esc
-			}
-
-			out = append(out, c)
-
-			continue
-		}
-
-		// a byte is written as the hex digits of a signed number, so there are 4 of them, or 8 when it is over 127
-		digits := 4
-
-		if bytes.HasPrefix(in[i+1:], []byte("ffffff")) {
-			digits = 8
-		}
-
-		if i+digits >= len(in) {
-			return errors.New("truncated unicode escape")
-		}
-
-		decoded, err := hex.DecodeString(string(in[i+1 : i+1+digits]))
-		if err != nil {
-			return err
-		}
-
-		out = append(out, decoded[len(decoded)-1])
-		i += digits
-	}
-
-	*s = String(out)
-
-	return nil
 }

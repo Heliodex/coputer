@@ -134,12 +134,131 @@ type (
 	}
 )
 
+var identifier = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+
+func (n AstTableIndexer) String() string {
+	return strings.TrimPrefix(describeField("Location", n.Location), "\n") + describeNodes("IndexType", n.IndexType) + describeNodes("ResultType", n.ResultType)
+}
+
+func (n AstTableProp) String() string {
+	return n.describe(describeField("Name", n.Name), describeNodes("PropType", n.PropType))
+}
+
+func (n AstTypeGroup) String() string {
+	return n.describe(describeNodes("Inner", n.Inner))
+}
+
+func (n AstTypeIntersection) String() string {
+	return n.describe(describeNodes("Types", n.Types...))
+}
+
+func (n AstTypeOptional) Source(int) string {
+	return "?"
+}
+
+func (n AstTypeOptional) String() string {
+	return n.describe()
+}
+
+func (n AstTypePackExplicit) String() string {
+	return n.describe(describeNodes("TypeList", n.TypeList))
+}
+
+func (n AstTypePackGeneric) Source(int) string {
+	return n.GenericName + "..."
+}
+
+func (n AstTypePackGeneric) String() string {
+	return n.describe(describeField("GenericName", n.GenericName))
+}
+
+func (n AstTypePackVariadic) String() string {
+	return n.describe(describeField("VariadicType", n.VariadicType))
+}
+
+func (n AstTypeReference) Source(indent int) string {
+	name := n.Name
+
+	if n.Prefix != "" {
+		name = n.Prefix + "." + name
+	}
+
+	if len(n.Parameters) == 0 {
+		return name
+	}
+
+	return name + "<" + sourceList(n.Parameters, indent) + ">"
+}
+
+func (n AstTypeReference) String() string {
+	return n.describe(describeField("Name", n.Name), describeField("NameLocation", n.NameLocation), describeNodes("Parameters", n.Parameters...))
+}
+
+func (n AstTypeSingletonBool) Source(int) string {
+	return fmt.Sprint(n.Value)
+}
+
+func (n AstTypeSingletonBool) String() string {
+	return n.describe(describeField("Value", n.Value))
+}
+
+func (n AstTypeSingletonString) Source(int) string {
+	return StringToSource(string(n.Value))
+}
+
+func (n AstTypeSingletonString) String() string {
+	return n.describe(describeField("Value", n.Value))
+}
+
+func (n AstTypeTypeof) String() string {
+	return n.describe(describeNodes("Expr", n.Expr))
+}
+
+func (n AstTypeUnion) String() string {
+	return n.describe(describeNodes("Types", n.Types...))
+}
+
 func (g GenericType) String() string {
 	return g.ASTNode.String() + describeField("Name", g.Name)
 }
 
 func (g GenericTypePack) String() string {
 	return g.ASTNode.String() + describeField("Name", g.Name)
+}
+
+func (a AstArgumentName) String() string {
+	return a.ASTNode.String() + describeField("Name", a.Name) + describeField("Location", a.Location)
+}
+
+func (n AstTypeFunction) String() string {
+	var argNames strings.Builder
+
+	for _, name := range n.ArgNames {
+		argNames.WriteByte('\n')
+
+		if name == nil {
+			argNames.WriteString(indentStart("<nil>"))
+			continue
+		}
+
+		argNames.WriteString(indentStart(name.String()))
+	}
+
+	return n.describe(describeNodes("Attributes", n.Attributes...), describeNodes("Generics", n.Generics...), describeNodes("GenericPacks", n.GenericPacks...), describeNodes("ArgTypes", n.ArgTypes), "\nArgNames:", argNames.String(), describeNodes("ReturnTypes", n.ReturnTypes))
+}
+
+func (n AstTypeList) String() string {
+	return n.ASTNode.String() + describeNodes("Types", n.Types...) + describeOptional("TailType", n.TailType)
+}
+
+func (n AstTypeTable) String() string {
+	var indexer string
+
+	if n.Indexer != nil {
+		indexer = "\n" + indentStart(n.Indexer.String())
+	}
+
+	return n.describe(describeNodes("Props", n.Props...), "\nIndexer:", indexer)
 }
 
 // sourceGenerics renders a list of generics in angle brackets, or nothing when there are none.
@@ -161,22 +280,8 @@ func sourceGenerics(generics []GenericType, packs []GenericTypePack) string {
 	return "<" + strings.Join(names, ", ") + ">"
 }
 
-func (a AstArgumentName) String() string {
-	return a.ASTNode.String() + describeField("Name", a.Name) + describeField("Location", a.Location)
-}
-
-func (n AstTableIndexer) String() string {
-	return strings.TrimPrefix(describeField("Location", n.Location), "\n") + describeNodes("IndexType", n.IndexType) + describeNodes("ResultType", n.ResultType)
-}
-
 func (n AstTableIndexer) Source(indent int) string {
 	return "[" + n.IndexType.Source(indent) + "]: " + n.ResultType.Source(indent)
-}
-
-var identifier = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
-
-func (n AstTableProp) String() string {
-	return n.describe(describeField("Name", n.Name), describeNodes("PropType", n.PropType))
 }
 
 func (n AstTableProp) Source(indent int) string {
@@ -185,30 +290,6 @@ func (n AstTableProp) Source(indent int) string {
 	}
 
 	return n.Name + ": " + n.PropType.Source(indent)
-}
-
-func (n AstTypeFunction) String() string {
-	var argNames strings.Builder
-
-	for _, name := range n.ArgNames {
-		argNames.WriteByte('\n')
-
-		if name == nil {
-			argNames.WriteString(indentStart("<nil>"))
-			continue
-		}
-
-		argNames.WriteString(indentStart(name.String()))
-	}
-
-	return n.describe(
-		describeNodes("Attributes", n.Attributes...),
-		describeNodes("Generics", n.Generics...),
-		describeNodes("GenericPacks", n.GenericPacks...),
-		describeNodes("ArgTypes", n.ArgTypes),
-		"\nArgNames:", argNames.String(),
-		describeNodes("ReturnTypes", n.ReturnTypes),
-	)
 }
 
 func (n AstTypeFunction) Source(indent int) string {
@@ -223,17 +304,9 @@ func (n AstTypeFunction) Source(indent int) string {
 	return fmt.Sprintf("%s(%s) -> %s", sourceGenerics(n.Generics, n.GenericPacks), strings.Join(args, ", "), n.ReturnTypes.Source(indent))
 }
 
-func (n AstTypeGroup) String() string {
-	return n.describe(describeNodes("Inner", n.Inner))
-}
-
 func (n AstTypeGroup) Source(indent int) string {
 	// now you can parse your way out of hell, only 40 000 ast nodes
 	return "(" + n.Inner.Source(indent) + ")"
-}
-
-func (n AstTypeList) String() string {
-	return n.ASTNode.String() + describeNodes("Types", n.Types...) + describeOptional("TailType", n.TailType)
 }
 
 // sources renders each type in a list, and the type pack at its end.
@@ -251,10 +324,6 @@ func (n AstTypeList) sources(indent int) []string {
 	return parts
 }
 
-func (n AstTypeIntersection) String() string {
-	return n.describe(describeNodes("Types", n.Types...))
-}
-
 func (n AstTypeIntersection) Source(indent int) string {
 	parts := make([]string, len(n.Types))
 
@@ -263,18 +332,6 @@ func (n AstTypeIntersection) Source(indent int) string {
 	}
 
 	return strings.Join(parts, " & ")
-}
-
-func (n AstTypeOptional) String() string {
-	return n.describe()
-}
-
-func (n AstTypeOptional) Source(int) string {
-	return "?"
-}
-
-func (n AstTypePackExplicit) String() string {
-	return n.describe(describeNodes("TypeList", n.TypeList))
 }
 
 func (n AstTypePackExplicit) Source(indent int) string {
@@ -287,64 +344,8 @@ func (n AstTypePackExplicit) Source(indent int) string {
 	return "(" + list + ")"
 }
 
-func (n AstTypePackGeneric) String() string {
-	return n.describe(describeField("GenericName", n.GenericName))
-}
-
-func (n AstTypePackGeneric) Source(int) string {
-	return n.GenericName + "..."
-}
-
-func (n AstTypePackVariadic) String() string {
-	return n.describe(describeField("VariadicType", n.VariadicType))
-}
-
 func (n AstTypePackVariadic) Source(indent int) string {
 	return "..." + n.VariadicType.Source(indent)
-}
-
-func (n AstTypeReference) String() string {
-	return n.describe(describeField("Name", n.Name), describeField("NameLocation", n.NameLocation), describeNodes("Parameters", n.Parameters...))
-}
-
-func (n AstTypeReference) Source(indent int) string {
-	name := n.Name
-
-	if n.Prefix != "" {
-		name = n.Prefix + "." + name
-	}
-
-	if len(n.Parameters) == 0 {
-		return name
-	}
-
-	return name + "<" + sourceList(n.Parameters, indent) + ">"
-}
-
-func (n AstTypeSingletonBool) String() string {
-	return n.describe(describeField("Value", n.Value))
-}
-
-func (n AstTypeSingletonBool) Source(int) string {
-	return fmt.Sprint(n.Value)
-}
-
-func (n AstTypeSingletonString) String() string {
-	return n.describe(describeField("Value", n.Value))
-}
-
-func (n AstTypeSingletonString) Source(int) string {
-	return StringToSource(string(n.Value))
-}
-
-func (n AstTypeTable) String() string {
-	var indexer string
-
-	if n.Indexer != nil {
-		indexer = "\n" + indentStart(n.Indexer.String())
-	}
-
-	return n.describe(describeNodes("Props", n.Props...), "\nIndexer:", indexer)
 }
 
 func (n AstTypeTable) Source(indent int) string {
@@ -370,16 +371,8 @@ func (n AstTypeTable) Source(indent int) string {
 	return "{ " + strings.Join(parts, ", ") + " }"
 }
 
-func (n AstTypeTypeof) String() string {
-	return n.describe(describeNodes("Expr", n.Expr))
-}
-
 func (n AstTypeTypeof) Source(indent int) string {
 	return "typeof(" + n.Expr.Source(indent) + ")"
-}
-
-func (n AstTypeUnion) String() string {
-	return n.describe(describeNodes("Types", n.Types...))
 }
 
 func (n AstTypeUnion) Source(indent int) string {

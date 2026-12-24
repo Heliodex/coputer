@@ -268,8 +268,8 @@ func table_concat(args Args) (r []Val, err error) {
 
 	for ; i <= j; i++ {
 		v := t.GetInt(i)
-
 		sv, ok := AsString(v)
+
 		if !ok {
 			return nil, fmt.Errorf("invalid value (%s) at index %d in table for 'concat'", TypeOf(v), i)
 		}
@@ -363,9 +363,9 @@ func table_insert(args Args) (r []Val, err error) {
 		pos = args.getInt() // 2nd argument is the position
 
 		// move elements up if necessary
+
 		if 1 <= pos && pos <= n {
 			t.SetInt(n+1, t.List[n-1])
-
 			copy(t.List[pos:n], t.List[pos-1:])
 		}
 	default:
@@ -395,8 +395,8 @@ func table_move(args Args) (r []Val, err error) {
 	src := args.GetTable()
 	a, b, t := args.getInt(), args.getInt(), args.getInt()
 	dst := args.GetTable(src)
-
 	n := b - a + 1
+
 	if n <= 0 {
 		return args.Rets(TableVal(dst)), nil
 	}
@@ -444,8 +444,8 @@ func table_pack(args Args) (r []Val, err error) {
 func table_remove(args Args) (r []Val, err error) {
 	t := args.GetTable()
 	l := t.Len()
-
 	pos := args.getInt(float64(l))
+
 	if pos < 1 || pos > l {
 		return
 	}
@@ -457,7 +457,6 @@ func table_remove(args Args) (r []Val, err error) {
 	v := t.List[pos-1]
 
 	copy(t.List[pos-1:], t.List[pos:])
-
 	t.SetInt(l, NilVal)
 
 	return args.Rets(v), nil

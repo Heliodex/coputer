@@ -118,7 +118,6 @@ func matchCapture(s string, si, l int, caps *captures) (i int, err error) {
 
 	// fmt.Println("matching catching", s, si, l)
 	c := caps.captures[l]
-
 	if c.len == cap_position || !strings.HasPrefix(s[si:], s[c.init:][:c.len]) {
 		return -1, nil
 	}
@@ -652,7 +651,6 @@ func matchItems(s, p string, si, pi int, caps *captures) (si2 int, err error) {
 // matchPos is matchItems nested one level deeper. It is small enough to be inlined.
 func matchPos(s, p string, si, pi int, caps *captures) (si2 int, err error) {
 	caps.depth++
-
 	si2, err = matchItems(s, p, si, pi, caps)
 	caps.depth--
 
@@ -685,7 +683,6 @@ func match(s, p string, init int, caps *captures) (start, end int, err error) {
 
 func stringFindAux(s, p string, i int, plain, find bool) (r []Val, err error) {
 	init := max(1, string_posrelat(i, len(s))) - 1
-
 	if init > len(s) { // start after string's end?
 		return []Val{NilVal}, nil // cannot find anything
 	}

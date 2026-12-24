@@ -54,131 +54,63 @@ type (
 	}
 )
 
-// -------------------------------------------------------------------------------- -- LOCATIONS --------------------------------------------------------------------------------
-
-func (p Position) After(op Position) bool {
-	return p.Line > op.Line || p.Line == op.Line && p.Column > op.Column
-}
-
-func (p Position) String() string {
-	return fmt.Sprintf("%d,%d", p.Line, p.Column)
-}
-
-// Contains reports whether ol is inside l, including at its edges.
-func (l Location) Contains(ol Location) bool {
-	return !l.Begin.After(ol.Begin) && !ol.End.After(l.End)
-}
-
-func (l Location) String() string {
-	return fmt.Sprintf("%s - %s", l.Begin, l.End)
-}
-
-// UnmarshalJSON custom unmarshaler for location strings like "0,0 - 2,0"
-func (l *Location) UnmarshalJSON(data []byte) error {
-	var s string
-
-	if err := json.Unmarshal(data, &s); err != nil {
-		return err
+var (
+	// decoders gives the decoder of each type of node that can be a Child.
+	decoders = map[string]func([]byte) (Node, error){
+		"AstExprBinary": decodeAs[AstExprBinary],
+		"AstExprCall": decodeAs[AstExprCall],
+		"AstExprConstantBool": decodeAs[AstExprConstantBool],
+		"AstExprConstantNil": decodeAs[AstExprConstantNil],
+		"AstExprConstantNumber": decodeAs[AstExprConstantNumber],
+		"AstExprConstantString": decodeAs[AstExprConstantString],
+		"AstExprFunction": decodeAs[AstExprFunction],
+		"AstExprGlobal": decodeAs[AstExprGlobal],
+		"AstExprGroup": decodeAs[AstExprGroup],
+		"AstExprIfElse": decodeAs[AstExprIfElse],
+		"AstExprIndexExpr": decodeAs[AstExprIndexExpr],
+		"AstExprIndexName": decodeAs[AstExprIndexName],
+		"AstExprInterpString": decodeAs[AstExprInterpString],
+		"AstExprLocal": decodeAs[AstExprLocal],
+		"AstExprTable": decodeAs[AstExprTable],
+		"AstExprTypeAssertion": decodeAs[AstExprTypeAssertion],
+		"AstExprUnary": decodeAs[AstExprUnary],
+		"AstExprVarargs": decodeAs[AstExprVarargs],
+		"AstStatAssign": decodeAs[AstStatAssign],
+		"AstStatBlock": decodeAs[AstStatBlock],
+		"AstStatBreak": decodeAs[AstStatBreak],
+		"AstStatCompoundAssign": decodeAs[AstStatCompoundAssign],
+		"AstStatContinue": decodeAs[AstStatContinue],
+		"AstStatDeclareClass": decodeAs[AstStatDeclareClass],
+		"AstStatExpr": decodeAs[AstStatExpr],
+		"AstStatFor": decodeAs[AstStatFor],
+		"AstStatForIn": decodeAs[AstStatForIn],
+		"AstStatFunction": decodeAs[AstStatFunction],
+		"AstStatIf": decodeAs[AstStatIf],
+		"AstStatLocal": decodeAs[AstStatLocal],
+		"AstStatLocalFunction": decodeAs[AstStatLocalFunction],
+		"AstStatRepeat": decodeAs[AstStatRepeat],
+		"AstStatReturn": decodeAs[AstStatReturn],
+		"AstStatTypeAlias": decodeAs[AstStatTypeAlias],
+		"AstStatWhile": decodeAs[AstStatWhile],
+		"AstTypeFunction": decodeAs[AstTypeFunction],
+		"AstTypeGroup": decodeAs[AstTypeGroup],
+		"AstTypeIntersection": decodeAs[AstTypeIntersection],
+		"AstTypeOptional": decodeAs[AstTypeOptional],
+		"AstTypePackExplicit": decodeAs[AstTypePackExplicit],
+		"AstTypePackGeneric": decodeAs[AstTypePackGeneric],
+		"AstTypePackVariadic": decodeAs[AstTypePackVariadic],
+		"AstTypeReference": decodeAs[AstTypeReference],
+		"AstTypeSingletonBool": decodeAs[AstTypeSingletonBool],
+		"AstTypeSingletonString": decodeAs[AstTypeSingletonString],
+		"AstTypeTable": decodeAs[AstTypeTable],
+		"AstTypeTypeof": decodeAs[AstTypeTypeof],
+		"AstTypeUnion": decodeAs[AstTypeUnion],
 	}
+	statBlockType = reflect.TypeFor[AstStatBlock]()
+)
 
-	_, err := fmt.Sscanf(s, "%d,%d - %d,%d", &l.Begin.Line, &l.Begin.Column, &l.End.Line, &l.End.Column)
-
-	return err
-}
-
-func (l Location) GetFromSource(source string) (string, error) {
-	lines := strings.Split(source, "\n")
-	if l.Begin.Line < 0 || l.End.Line >= len(lines) {
-		return "", errors.New("location out of bounds")
-	}
-
-	var b strings.Builder
-
-	for i := l.Begin.Line; i <= l.End.Line; i++ {
-		line := lines[i]
-
-		if i == l.Begin.Line && i == l.End.Line {
-			line = line[l.Begin.Column:l.End.Column]
-		} else if i == l.Begin.Line {
-			line = line[l.Begin.Column:]
-		} else if i == l.End.Line {
-			line = line[:min(l.End.Column, len(line))]
-		}
-
-		b.WriteString(line)
-
-		if i < l.End.Line {
-			b.WriteString("\n")
-		}
-	}
-
-	return b.String(), nil
-}
-
-func (nl NodeLoc) GetLocation() Location {
-	return nl.Location
-}
-
-// -------------------------------------------------------------------------------- -- DECODING --------------------------------------------------------------------------------
-
-func decodeAs[T Node](data []byte) (Node, error) {
-	var n T
-
-	err := json.Unmarshal(data, &n)
-
-	return n, err
-}
-
-// decoders gives the decoder of each type of node that can be a Child.
-var decoders = map[string]func([]byte) (Node, error){
-	"AstExprBinary": decodeAs[AstExprBinary],
-	"AstExprCall": decodeAs[AstExprCall],
-	"AstExprConstantBool": decodeAs[AstExprConstantBool],
-	"AstExprConstantNil": decodeAs[AstExprConstantNil],
-	"AstExprConstantNumber": decodeAs[AstExprConstantNumber],
-	"AstExprConstantString": decodeAs[AstExprConstantString],
-	"AstExprFunction": decodeAs[AstExprFunction],
-	"AstExprGlobal": decodeAs[AstExprGlobal],
-	"AstExprGroup": decodeAs[AstExprGroup],
-	"AstExprIfElse": decodeAs[AstExprIfElse],
-	"AstExprIndexExpr": decodeAs[AstExprIndexExpr],
-	"AstExprIndexName": decodeAs[AstExprIndexName],
-	"AstExprInterpString": decodeAs[AstExprInterpString],
-	"AstExprLocal": decodeAs[AstExprLocal],
-	"AstExprTable": decodeAs[AstExprTable],
-	"AstExprTypeAssertion": decodeAs[AstExprTypeAssertion],
-	"AstExprUnary": decodeAs[AstExprUnary],
-	"AstExprVarargs": decodeAs[AstExprVarargs],
-	"AstStatAssign": decodeAs[AstStatAssign],
-	"AstStatBlock": decodeAs[AstStatBlock],
-	"AstStatBreak": decodeAs[AstStatBreak],
-	"AstStatCompoundAssign": decodeAs[AstStatCompoundAssign],
-	"AstStatContinue": decodeAs[AstStatContinue],
-	"AstStatDeclareClass": decodeAs[AstStatDeclareClass],
-	"AstStatExpr": decodeAs[AstStatExpr],
-	"AstStatFor": decodeAs[AstStatFor],
-	"AstStatForIn": decodeAs[AstStatForIn],
-	"AstStatFunction": decodeAs[AstStatFunction],
-	"AstStatIf": decodeAs[AstStatIf],
-	"AstStatLocal": decodeAs[AstStatLocal],
-	"AstStatLocalFunction": decodeAs[AstStatLocalFunction],
-	"AstStatRepeat": decodeAs[AstStatRepeat],
-	"AstStatReturn": decodeAs[AstStatReturn],
-	"AstStatTypeAlias": decodeAs[AstStatTypeAlias],
-	"AstStatWhile": decodeAs[AstStatWhile],
-	"AstTypeFunction": decodeAs[AstTypeFunction],
-	"AstTypeGroup": decodeAs[AstTypeGroup],
-	"AstTypeIntersection": decodeAs[AstTypeIntersection],
-	"AstTypeOptional": decodeAs[AstTypeOptional],
-	"AstTypePackExplicit": decodeAs[AstTypePackExplicit],
-	"AstTypePackGeneric": decodeAs[AstTypePackGeneric],
-	"AstTypePackVariadic": decodeAs[AstTypePackVariadic],
-	"AstTypeReference": decodeAs[AstTypeReference],
-	"AstTypeSingletonBool": decodeAs[AstTypeSingletonBool],
-	"AstTypeSingletonString": decodeAs[AstTypeSingletonString],
-	"AstTypeTable": decodeAs[AstTypeTable],
-	"AstTypeTypeof": decodeAs[AstTypeTypeof],
-	"AstTypeUnion": decodeAs[AstTypeUnion],
+func (n ASTNode) String() string {
+	return "Type: " + n.Type
 }
 
 // UnmarshalJSON decodes a node as the type it names.
@@ -205,7 +137,41 @@ func (c *Child) UnmarshalJSON(data []byte) (err error) {
 	return nil
 }
 
-var statBlockType = reflect.TypeFor[AstStatBlock]()
+func (l Location) String() string {
+	return fmt.Sprintf("%s - %s", l.Begin, l.End)
+}
+
+// UnmarshalJSON custom unmarshaler for location strings like "0,0 - 2,0"
+func (l *Location) UnmarshalJSON(data []byte) error {
+	var s string
+
+	if err := json.Unmarshal(data, &s); err != nil {
+		return err
+	}
+
+	_, err := fmt.Sscanf(s, "%d,%d - %d,%d", &l.Begin.Line, &l.Begin.Column, &l.End.Line, &l.End.Column)
+
+	return err
+}
+
+func (nl NodeLoc) GetLocation() Location {
+	return nl.Location
+}
+
+// -------------------------------------------------------------------------------- -- LOCATIONS --------------------------------------------------------------------------------
+
+func (p Position) After(op Position) bool {
+	return p.Line > op.Line || p.Line == op.Line && p.Column > op.Column
+}
+
+// Contains reports whether ol is inside l, including at its edges.
+func (l Location) Contains(ol Location) bool {
+	return !l.Begin.After(ol.Begin) && !ol.End.After(l.End)
+}
+
+func (p Position) String() string {
+	return fmt.Sprintf("%d,%d", p.Line, p.Column)
+}
 
 // collectBlocks appends every statement block inside v to blocks, each after the blocks inside it.
 func collectBlocks(v reflect.Value, blocks []AstStatBlock) []AstStatBlock {
@@ -251,15 +217,25 @@ func DecodeAST(data []byte) (ast AST, err error) {
 	return
 }
 
-// -------------------------------------------------------------------------------- -- STRINGS --------------------------------------------------------------------------------
+// -------------------------------------------------------------------------------- -- DECODING --------------------------------------------------------------------------------
 
-func indentStart(s string) string {
-	return "    " + strings.ReplaceAll(strings.TrimSpace(s), "\n", "\n    ")
+func decodeAs[T Node](data []byte) (Node, error) {
+	var n T
+
+	err := json.Unmarshal(data, &n)
+
+	return n, err
 }
 
 // describeField renders a field on one line.
 func describeField(name string, value any) string {
 	return fmt.Sprintf("\n%s: %v", name, value)
+}
+
+// -------------------------------------------------------------------------------- -- STRINGS --------------------------------------------------------------------------------
+
+func indentStart(s string) string {
+	return "    " + strings.ReplaceAll(strings.TrimSpace(s), "\n", "\n    ")
 }
 
 // describeNodes renders a field holding any number of nodes, one after the other.
@@ -285,19 +261,6 @@ func (c Child) String() string {
 	return c.Node.String()
 }
 
-// describeOptional renders a field holding a node that may not be there.
-func describeOptional(name string, node Child) string {
-	if node.Node == nil {
-		return describeNodes[Child](name)
-	}
-
-	return describeNodes(name, node)
-}
-
-func (n ASTNode) String() string {
-	return "Type: " + n.Type
-}
-
 // describe renders a node from its type and location, and its rendered fields.
 func (nl NodeLoc) describe(fields ...string) string {
 	return nl.ASTNode.String() + describeField("Location", nl.Location) + strings.Join(fields, "")
@@ -309,6 +272,35 @@ func (c Comment) String() string {
 
 func (ast AST) String() string {
 	return "Root:\n" + indentStart(ast.Root.String()) + "\n" + describeNodes("Comment Locations", ast.CommentLocations...) + "\n"
+}
+
+func (l Location) GetFromSource(source string) (string, error) {
+	lines := strings.Split(source, "\n")
+	if l.Begin.Line < 0 || l.End.Line >= len(lines) {
+		return "", errors.New("location out of bounds")
+	}
+
+	var b strings.Builder
+
+	for i := l.Begin.Line; i <= l.End.Line; i++ {
+		line := lines[i]
+
+		if i == l.Begin.Line && i == l.End.Line {
+			line = line[l.Begin.Column:l.End.Column]
+		} else if i == l.Begin.Line {
+			line = line[l.Begin.Column:]
+		} else if i == l.End.Line {
+			line = line[:min(l.End.Column, len(line))]
+		}
+
+		b.WriteString(line)
+
+		if i < l.End.Line {
+			b.WriteString("\n")
+		}
+	}
+
+	return b.String(), nil
 }
 
 // Source renders the AST as Luau code. Comments are taken from og, the source the AST was made from.
@@ -323,4 +315,13 @@ func (ast AST) Source(og string) (string, error) {
 	}
 
 	return ast.Root.Source(0) + "\n", nil
+}
+
+// describeOptional renders a field holding a node that may not be there.
+func describeOptional(name string, node Child) string {
+	if node.Node == nil {
+		return describeNodes[Child](name)
+	}
+
+	return describeNodes(name, node)
 }

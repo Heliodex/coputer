@@ -2,24 +2,6 @@ package main
 
 import "strings"
 
-// -------------------------------------------------------------------------------- -- STATEMENTS --------------------------------------------------------------------------------
-
-func (n AstStatAssign) Source() string {
-	// `target = target op value` can be written as `target op= value` when the target is safe to evaluate once
-	if len(n.Vars) == 1 && len(n.Values) == 1 {
-		if compound, ok := sourceCompoundAssign(n.Vars[0], n.Values[0]); ok {
-			return compound.Source()
-		}
-	}
-
-	var b strings.Builder
-
-	b.WriteString(sourceExprList(n.Vars))
-	writeAssignedValue(&b, n.Values)
-
-	return b.String()
-}
-
 func (n AstStatBlock) Source() string {
 	if !n.HasEnd {
 		// the root chunk: sort leading game:GetService declarations
@@ -46,6 +28,179 @@ func (n AstStatCompoundAssign) Source() string {
 		b.WriteByte(' ')
 		b.WriteString(value)
 	}
+
+	return b.String()
+}
+
+func (n AstStatError) Source() string {
+	if len(n.Statements) > 0 {
+		return sourceStatList(n.Statements, nil)
+	}
+
+	if len(n.Expressions) > 0 {
+		return sourceExprList(n.Expressions)
+	}
+
+	return "--[[error]]"
+}
+
+func (n AstStatExpr) Source() string {
+	return sourceExprPrec(n.Expr, 0)
+}
+
+func (n AstStatFunction) Source() string {
+	var b strings.Builder
+
+	b.WriteString(sourceAttrs(n.Func.Attributes))
+	b.WriteString("function ")
+	b.WriteString(sourceExprPrec(n.Name, precPrimary))
+	b.WriteString(n.Func.sourceRest())
+
+	return b.String()
+}
+
+// sourceIf renders an if statement with the given leading keyword, so nested else-if statements can be rendered as `elseif` chains.
+func (n AstStatIf) sourceIf(keyword string) string {
+	var b strings.Builder
+
+	b.WriteString(keyword)
+	b.WriteByte(' ')
+	writeConditionLocal(&b, n.ConditionLocal, n.ConditionIsConst)
+
+	// a condition over several lines keeps its then on a line of its own
+	condition := sourceExprPrec(n.Condition, 0)
+
+	b.WriteString(condition)
+
+	if strings.Contains(condition, "\n") {
+		b.WriteString("\nthen")
+	} else {
+		b.WriteString(" then")
+	}
+
+	switch thenBody := sourceBlockBody(n.ThenBody); {
+	case n.ElseBody == nil:
+		b.WriteString(appendEnd(thenBody))
+	case isIfStat(n.ElseBody):
+		b.WriteString(thenBody)
+
+		elseIf, _ := asIfStat(n.ElseBody)
+
+		b.WriteByte('\n')
+		b.WriteString(elseIf.sourceIf("elseif"))
+	default:
+		b.WriteString(thenBody)
+		b.WriteString("\nelse")
+
+		var elseBody string
+
+		if elseBlock, ok := asBlock(n.ElseBody); ok {
+			elseBody = sourceBlockBody(*elseBlock)
+		} else {
+			elseBody = "\n" + sourceIndent(sourceStat(n.ElseBody), 1)
+		}
+
+		b.WriteString(appendEnd(elseBody))
+	}
+
+	return b.String()
+}
+
+func (n AstStatIf) Source() string {
+	return n.sourceIf("if")
+}
+
+func (n AstStatLocalFunction) Source() string {
+	var b strings.Builder
+
+	b.WriteString(sourceAttrs(n.Func.Attributes))
+
+	switch {
+	case n.Name.IsExported:
+		b.WriteString("export function ")
+	case n.IsConst:
+		b.WriteString("const function ")
+	default:
+		b.WriteString("local function ")
+	}
+
+	b.WriteString(n.Name.Name)
+	b.WriteString(n.Func.sourceRest())
+
+	return b.String()
+}
+
+func (n AstStatRepeat) Source() string {
+	var b strings.Builder
+
+	b.WriteString("repeat")
+
+	if n.Body != nil {
+		b.WriteString(sourceBlockBody(*n.Body))
+	}
+
+	b.WriteString("\nuntil ")
+	b.WriteString(sourceExprPrec(n.Condition, 0))
+
+	return b.String()
+}
+
+func (n AstStatReturn) Source() string {
+	if len(n.List) == 0 {
+		return "return" // a "return" return
+	}
+
+	list := sourceExprList(n.List)
+
+	if sourceHasIfExpr(n.List) {
+		return "return\n" + sourceIndent(list, 1)
+	}
+
+	return "return " + list
+}
+
+func (n AstStatTypeFunction) Source() string {
+	var prefix string
+
+	if n.Exported {
+		prefix = "export "
+	}
+
+	return prefix + "type function " + n.Name + n.Body.sourceRest()
+}
+
+func (n AstStatWhile) Source() string {
+	var b strings.Builder
+
+	b.WriteString("while ")
+	b.WriteString(sourceExprPrec(n.Condition, 0))
+	b.WriteString(" do")
+
+	var body string
+
+	if n.Body != nil {
+		body = sourceBlockBody(*n.Body)
+	}
+
+	b.WriteString(appendEnd(body))
+
+	return b.String()
+}
+
+// -------------------------------------------------------------------------------- -- STATEMENTS --------------------------------------------------------------------------------
+
+func (n AstStatAssign) Source() string {
+	// `target = target op value` can be written as `target op= value` when the target is safe to evaluate once
+	if len(n.Vars) == 1 && len(n.Values) == 1 {
+		if compound, ok := sourceCompoundAssign(n.Vars[0], n.Values[0]); ok {
+			return compound.Source()
+		}
+	}
+
+	var b strings.Builder
+
+	b.WriteString(sourceExprList(n.Vars))
+	writeAssignedValue(&b, n.Values)
 
 	return b.String()
 }
@@ -137,22 +292,6 @@ func (n AstDeclaredExternTypeProperty) Source() string {
 	return "function " + name + ": " + n.Ty.Source()
 }
 
-func (n AstStatError) Source() string {
-	if len(n.Statements) > 0 {
-		return sourceStatList(n.Statements, nil)
-	}
-
-	if len(n.Expressions) > 0 {
-		return sourceExprList(n.Expressions)
-	}
-
-	return "--[[error]]"
-}
-
-func (n AstStatExpr) Source() string {
-	return sourceExprPrec(n.Expr, 0)
-}
-
 func (n AstStatFor) Source() string {
 	var b strings.Builder
 
@@ -214,68 +353,6 @@ func (n AstStatForIn) Source() string {
 	return b.String()
 }
 
-func (n AstStatFunction) Source() string {
-	var b strings.Builder
-
-	b.WriteString(sourceAttrs(n.Func.Attributes))
-	b.WriteString("function ")
-	b.WriteString(sourceExprPrec(n.Name, precPrimary))
-	b.WriteString(n.Func.sourceRest())
-
-	return b.String()
-}
-
-func (n AstStatIf) Source() string {
-	return n.sourceIf("if")
-}
-
-// sourceIf renders an if statement with the given leading keyword, so nested else-if statements can be rendered as `elseif` chains.
-func (n AstStatIf) sourceIf(keyword string) string {
-	var b strings.Builder
-
-	b.WriteString(keyword)
-	b.WriteByte(' ')
-
-	writeConditionLocal(&b, n.ConditionLocal, n.ConditionIsConst)
-
-	// a condition over several lines keeps its then on a line of its own
-	condition := sourceExprPrec(n.Condition, 0)
-	b.WriteString(condition)
-
-	if strings.Contains(condition, "\n") {
-		b.WriteString("\nthen")
-	} else {
-		b.WriteString(" then")
-	}
-
-	switch thenBody := sourceBlockBody(n.ThenBody); {
-	case n.ElseBody == nil:
-		b.WriteString(appendEnd(thenBody))
-	case isIfStat(n.ElseBody):
-		b.WriteString(thenBody)
-
-		elseIf, _ := asIfStat(n.ElseBody)
-
-		b.WriteByte('\n')
-		b.WriteString(elseIf.sourceIf("elseif"))
-	default:
-		b.WriteString(thenBody)
-		b.WriteString("\nelse")
-
-		var elseBody string
-
-		if elseBlock, ok := asBlock(n.ElseBody); ok {
-			elseBody = sourceBlockBody(*elseBlock)
-		} else {
-			elseBody = "\n" + sourceIndent(sourceStat(n.ElseBody), 1)
-		}
-
-		b.WriteString(appendEnd(elseBody))
-	}
-
-	return b.String()
-}
-
 func (n AstStatLocal) Source() string {
 	var b strings.Builder
 
@@ -303,55 +380,6 @@ func (n AstStatLocal) Source() string {
 	}
 
 	return b.String()
-}
-
-func (n AstStatLocalFunction) Source() string {
-	var b strings.Builder
-
-	b.WriteString(sourceAttrs(n.Func.Attributes))
-
-	switch {
-	case n.Name.IsExported:
-		b.WriteString("export function ")
-	case n.IsConst:
-		b.WriteString("const function ")
-	default:
-		b.WriteString("local function ")
-	}
-
-	b.WriteString(n.Name.Name)
-	b.WriteString(n.Func.sourceRest())
-
-	return b.String()
-}
-
-func (n AstStatRepeat) Source() string {
-	var b strings.Builder
-
-	b.WriteString("repeat")
-
-	if n.Body != nil {
-		b.WriteString(sourceBlockBody(*n.Body))
-	}
-
-	b.WriteString("\nuntil ")
-	b.WriteString(sourceExprPrec(n.Condition, 0))
-
-	return b.String()
-}
-
-func (n AstStatReturn) Source() string {
-	if len(n.List) == 0 {
-		return "return" // a "return" return
-	}
-
-	list := sourceExprList(n.List)
-
-	if sourceHasIfExpr(n.List) {
-		return "return\n" + sourceIndent(list, 1)
-	}
-
-	return "return " + list
 }
 
 func (n AstStatTypeAlias) Source() string {
@@ -382,34 +410,6 @@ func (n AstStatTypeAlias) Source() string {
 		b.WriteByte(' ')
 		b.WriteString(typeSource)
 	}
-
-	return b.String()
-}
-
-func (n AstStatTypeFunction) Source() string {
-	var prefix string
-
-	if n.Exported {
-		prefix = "export "
-	}
-
-	return prefix + "type function " + n.Name + n.Body.sourceRest()
-}
-
-func (n AstStatWhile) Source() string {
-	var b strings.Builder
-
-	b.WriteString("while ")
-	b.WriteString(sourceExprPrec(n.Condition, 0))
-	b.WriteString(" do")
-
-	var body string
-
-	if n.Body != nil {
-		body = sourceBlockBody(*n.Body)
-	}
-
-	b.WriteString(appendEnd(body))
 
 	return b.String()
 }

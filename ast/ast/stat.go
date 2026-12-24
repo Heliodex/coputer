@@ -145,16 +145,8 @@ type (
 	}
 )
 
-func IndentSize(indent int) string {
-	return strings.Repeat("\t", indent)
-}
-
 func (n AstStatAssign) String() string {
 	return n.describe(describeNodes("Vars", n.Vars...), describeNodes("Values", n.Values...))
-}
-
-func (n AstStatAssign) Source(indent int) string {
-	return IndentSize(indent) + sourceList(n.Vars, indent) + " = " + sourceList(n.Values, indent)
 }
 
 // UnmarshalJSON decodes a block, giving it somewhere to put its comments.
@@ -164,6 +156,66 @@ func (n *AstStatBlock) UnmarshalJSON(data []byte) error {
 	n.comments = &[]*Comment{}
 
 	return json.Unmarshal(data, (*plain)(n))
+}
+
+func (n AstStatBreak) String() string {
+	return n.describe()
+}
+
+func (n AstStatCompoundAssign) String() string {
+	return n.describe(describeField("Op", n.Op), describeNodes("Var", n.Var), describeNodes("Value", n.Value))
+}
+
+func (n AstStatContinue) String() string {
+	return n.describe()
+}
+
+func (n AstStatExpr) String() string {
+	return n.describe(describeNodes("Expr", n.Expr))
+}
+
+func (n AstStatFor) String() string {
+	return n.describe(describeNodes("Var", n.Var), describeNodes("From", n.From), describeNodes("To", n.To), describeOptional("Step", n.Step), describeNodes("Body", n.Body), describeField("HasDo", n.HasDo))
+}
+
+func (n AstStatForIn) String() string {
+	return n.describe(describeNodes("Vars", n.Vars...), describeNodes("Values", n.Values...), describeNodes("Body", n.Body), describeField("HasIn", n.HasIn), describeField("HasDo", n.HasDo))
+}
+
+func (n AstStatFunction) String() string {
+	return n.describe(describeNodes("Name", n.Name), describeNodes("Func", n.Func))
+}
+
+func (n AstStatIf) String() string {
+	return n.describe(describeNodes("Condition", n.Condition), describeNodes("ThenBody", n.ThenBody), describeOptional("ElseBody", n.ElseBody), describeField("HasThen", n.HasThen))
+}
+
+func (n AstStatLocal) String() string {
+	return n.describe(describeNodes("Vars", n.Vars...), describeNodes("Values", n.Values...))
+}
+
+func (n AstStatLocalFunction) Source(indent int) string {
+	return n.Func.sourceStat(n.Name.keyword()+"function ", n.Name.Name, indent)
+}
+
+func (n AstStatLocalFunction) String() string {
+	return n.describe(describeNodes("Name", n.Name), describeNodes("Func", n.Func))
+}
+
+func (n AstStatRepeat) String() string {
+	return n.describe(describeNodes("Condition", n.Condition), describeNodes("Body", n.Body))
+}
+
+func (n AstStatReturn) String() string {
+	return n.describe(describeNodes("List", n.List...))
+}
+
+func (n AstStatTypeAlias) String() string {
+	return n.describe(describeField("Name", n.Name), describeNodes("Generics", n.Generics...), describeNodes("GenericPacks", n.GenericPacks...), describeNodes("Value", n.Value), describeField("Exported", n.Exported))
+}
+
+func (n AstStatWhile) String() string {
+	return n.describe(describeNodes("Condition", n.Condition), describeNodes("Body", n.Body), describeField("HasDo", n.HasDo))
 }
 
 func (n AstStatBlock) String() string {
@@ -177,15 +229,65 @@ func (n AstStatBlock) String() string {
 	return n.describe(describeField("HasEnd", n.HasEnd), "\nBody:\n", b.String())
 }
 
+func (n AstStatDeclareClass) String() string {
+	var superName, indexer string
+
+	if n.SuperName != nil {
+		superName = describeField("SuperName", *n.SuperName)
+	}
+
+	if n.Indexer != nil {
+		indexer = "\n" + indentStart(n.Indexer.String())
+	}
+
+	return n.describe(describeField("Name", n.Name), superName, describeNodes("Props", n.Props...), "\nIndexer:", indexer)
+}
+
+func (d AstDeclaredClassProp) String() string {
+	return d.ASTNode.String() + describeField("Name", d.Name) + describeField("NameLocation", d.NameLocation) + describeField("Location", d.Location) + describeNodes("LuauType", d.LuauType)
+}
+
+func IndentSize(indent int) string {
+	return strings.Repeat("\t", indent)
+}
+
+func (n AstStatAssign) Source(indent int) string {
+	return IndentSize(indent) + sourceList(n.Vars, indent) + " = " + sourceList(n.Values, indent)
+}
+
+func (n AstStatBreak) Source(indent int) string {
+	return IndentSize(indent) + "break"
+}
+
+func (n AstStatContinue) Source(indent int) string {
+	return IndentSize(indent) + "continue"
+}
+
+func (n AstStatLocal) Source(indent int) string {
+	start := IndentSize(indent) + n.Vars[0].keyword() + sourceList(n.Vars, indent)
+
+	if len(n.Values) == 0 {
+		return start
+	}
+
+	return start + " = " + sourceList(n.Values, indent)
+}
+
+func (n AstStatReturn) Source(indent int) string {
+	if len(n.List) == 0 {
+		return IndentSize(indent) + "return"
+	}
+
+	return IndentSize(indent) + "return " + sourceList(n.List, indent)
+}
+
 // Source renders the statements of a block, without the do and end around one that is a statement itself.
 func (n AstStatBlock) Source(indent int) string {
 	comments := *n.comments
 	lines := make([]string, 0, len(n.Body)+len(comments))
 
 	for i, stat := range n.Body {
-		end := stat.GetLocation().End
-
-		for len(comments) > 0 && !comments[0].Location.Begin.After(end) {
+		for end := stat.GetLocation().End; len(comments) > 0 && !comments[0].Location.Begin.After(end); {
 			lines = append(lines, IndentSize(indent)+comments[0].source)
 			comments = comments[1:]
 		}
@@ -211,42 +313,8 @@ func (n AstStatBlock) Source(indent int) string {
 	return strings.Join(lines, "\n")
 }
 
-func (n AstStatBreak) String() string {
-	return n.describe()
-}
-
-func (n AstStatBreak) Source(indent int) string {
-	return IndentSize(indent) + "break"
-}
-
-func (n AstStatCompoundAssign) String() string {
-	return n.describe(describeField("Op", n.Op), describeNodes("Var", n.Var), describeNodes("Value", n.Value))
-}
-
 func (n AstStatCompoundAssign) Source(indent int) string {
 	return fmt.Sprintf("%s%s %s= %s", IndentSize(indent), n.Var.Source(indent), BinopToSource(n.Op), n.Value.Source(indent))
-}
-
-func (n AstStatContinue) String() string {
-	return n.describe()
-}
-
-func (n AstStatContinue) Source(indent int) string {
-	return IndentSize(indent) + "continue"
-}
-
-func (n AstStatDeclareClass) String() string {
-	var superName, indexer string
-
-	if n.SuperName != nil {
-		superName = describeField("SuperName", *n.SuperName)
-	}
-
-	if n.Indexer != nil {
-		indexer = "\n" + indentStart(n.Indexer.String())
-	}
-
-	return n.describe(describeField("Name", n.Name), superName, describeNodes("Props", n.Props...), "\nIndexer:", indexer)
 }
 
 func (n AstStatDeclareClass) Source(indent int) string {
@@ -272,32 +340,13 @@ func (n AstStatDeclareClass) Source(indent int) string {
 	return b.String()
 }
 
-func (d AstDeclaredClassProp) String() string {
-	return d.ASTNode.String() + describeField("Name", d.Name) + describeField("NameLocation", d.NameLocation) + describeField("Location", d.Location) + describeNodes("LuauType", d.LuauType)
-}
-
 func (d AstDeclaredClassProp) Source(indent int) string {
 	// TODO: we have no way of knowing whether the method has a self parameter {;-;}
 	return IndentSize(indent) + d.Name + ": " + d.LuauType.Source(indent)
 }
 
-func (n AstStatExpr) String() string {
-	return n.describe(describeNodes("Expr", n.Expr))
-}
-
 func (n AstStatExpr) Source(indent int) string {
 	return IndentSize(indent) + n.Expr.Source(indent)
-}
-
-func (n AstStatFor) String() string {
-	return n.describe(
-		describeNodes("Var", n.Var),
-		describeNodes("From", n.From),
-		describeNodes("To", n.To),
-		describeOptional("Step", n.Step),
-		describeNodes("Body", n.Body),
-		describeField("HasDo", n.HasDo),
-	)
 }
 
 func (n AstStatFor) Source(indent int) string {
@@ -310,35 +359,12 @@ func (n AstStatFor) Source(indent int) string {
 	return fmt.Sprintf("%sfor %s = %s, %s%s do\n%s\n%[1]send", IndentSize(indent), n.Var.Source(indent), n.From.Source(indent), n.To.Source(indent), step, n.Body.Source(indent+1))
 }
 
-func (n AstStatForIn) String() string {
-	return n.describe(
-		describeNodes("Vars", n.Vars...),
-		describeNodes("Values", n.Values...),
-		describeNodes("Body", n.Body),
-		describeField("HasIn", n.HasIn),
-		describeField("HasDo", n.HasDo),
-	)
-}
-
 func (n AstStatForIn) Source(indent int) string {
 	return fmt.Sprintf("%sfor %s in %s do\n%s\n%[1]send", IndentSize(indent), sourceList(n.Vars, indent), sourceList(n.Values, indent), n.Body.Source(indent+1))
 }
 
-func (n AstStatFunction) String() string {
-	return n.describe(describeNodes("Name", n.Name), describeNodes("Func", n.Func))
-}
-
 func (n AstStatFunction) Source(indent int) string {
 	return n.Func.sourceStat("function ", n.Name.Source(indent), indent)
-}
-
-func (n AstStatIf) String() string {
-	return n.describe(
-		describeNodes("Condition", n.Condition),
-		describeNodes("ThenBody", n.ThenBody),
-		describeOptional("ElseBody", n.ElseBody),
-		describeField("HasThen", n.HasThen),
-	)
 }
 
 func (n AstStatIf) Source(indent int) string {
@@ -362,56 +388,8 @@ func (n AstStatIf) Source(indent int) string {
 	return start + "else\n" + n.ElseBody.Source(indent+1) + "\n" + IndentSize(indent) + "end"
 }
 
-func (n AstStatLocal) String() string {
-	return n.describe(describeNodes("Vars", n.Vars...), describeNodes("Values", n.Values...))
-}
-
-func (n AstStatLocal) Source(indent int) string {
-	start := IndentSize(indent) + n.Vars[0].keyword() + sourceList(n.Vars, indent)
-
-	if len(n.Values) == 0 {
-		return start
-	}
-
-	return start + " = " + sourceList(n.Values, indent)
-}
-
-func (n AstStatLocalFunction) String() string {
-	return n.describe(describeNodes("Name", n.Name), describeNodes("Func", n.Func))
-}
-
-func (n AstStatLocalFunction) Source(indent int) string {
-	return n.Func.sourceStat(n.Name.keyword()+"function ", n.Name.Name, indent)
-}
-
-func (n AstStatRepeat) String() string {
-	return n.describe(describeNodes("Condition", n.Condition), describeNodes("Body", n.Body))
-}
-
 func (n AstStatRepeat) Source(indent int) string {
 	return fmt.Sprintf("%srepeat\n%s\n%[1]suntil %[3]s", IndentSize(indent), n.Body.Source(indent+1), n.Condition.Source(indent))
-}
-
-func (n AstStatReturn) String() string {
-	return n.describe(describeNodes("List", n.List...))
-}
-
-func (n AstStatReturn) Source(indent int) string {
-	if len(n.List) == 0 {
-		return IndentSize(indent) + "return"
-	}
-
-	return IndentSize(indent) + "return " + sourceList(n.List, indent)
-}
-
-func (n AstStatTypeAlias) String() string {
-	return n.describe(
-		describeField("Name", n.Name),
-		describeNodes("Generics", n.Generics...),
-		describeNodes("GenericPacks", n.GenericPacks...),
-		describeNodes("Value", n.Value),
-		describeField("Exported", n.Exported),
-	)
 }
 
 func (n AstStatTypeAlias) Source(indent int) string {
@@ -422,10 +400,6 @@ func (n AstStatTypeAlias) Source(indent int) string {
 	}
 
 	return IndentSize(indent) + keyword + n.Name + sourceGenerics(n.Generics, n.GenericPacks) + " = " + n.Value.Source(indent)
-}
-
-func (n AstStatWhile) String() string {
-	return n.describe(describeNodes("Condition", n.Condition), describeNodes("Body", n.Body), describeField("HasDo", n.HasDo))
 }
 
 func (n AstStatWhile) Source(indent int) string {

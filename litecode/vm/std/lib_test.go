@@ -16,38 +16,6 @@ type errorCase struct {
 	want string
 }
 
-// run calls a library function in a coroutine of its own, as argument errors never return to the caller.
-func run(lib *Table, name string, args ...Val) ([]Val, error) {
-	co := newCoroutine(MustFunction(lib.GetHash(Str(name))), &Coroutine{})
-
-	r, err := co.Resume(args...)
-	if ce, ok := errors.AsType[*internal.CoError](err); ok {
-		err = ce.Sub
-	}
-
-	return r, err
-}
-
-func nums(ns ...float64) (vs []Val) {
-	for _, n := range ns {
-		vs = append(vs, Num(n))
-	}
-
-	return
-}
-
-func testErrors(t *testing.T, cases []errorCase) {
-	t.Helper()
-
-	for _, c := range cases {
-		if r, err := run(c.lib, c.name, c.args...); err == nil {
-			t.Errorf("%s(%v): expected error %q, got %v", c.name, c.args, c.want, r)
-		} else if err.Error() != c.want {
-			t.Errorf("%s(%v) error = %q, want %q", c.name, c.args, err, c.want)
-		}
-	}
-}
-
 func TestToInt(t *testing.T) {
 	for f, want := range map[float64]int{
 		1.9: 1,
@@ -81,6 +49,38 @@ func TestToUint32(t *testing.T) {
 	} {
 		if got := toUint32(f); got != want {
 			t.Errorf("toUint32(%v) = %d, want %d", f, got, want)
+		}
+	}
+}
+
+func nums(ns ...float64) (vs []Val) {
+	for _, n := range ns {
+		vs = append(vs, Num(n))
+	}
+
+	return
+}
+
+// run calls a library function in a coroutine of its own, as argument errors never return to the caller.
+func run(lib *Table, name string, args ...Val) ([]Val, error) {
+	co := newCoroutine(MustFunction(lib.GetHash(Str(name))), &Coroutine{})
+	r, err := co.Resume(args...)
+
+	if ce, ok := errors.AsType[*internal.CoError](err); ok {
+		err = ce.Sub
+	}
+
+	return r, err
+}
+
+func testErrors(t *testing.T, cases []errorCase) {
+	t.Helper()
+
+	for _, c := range cases {
+		if r, err := run(c.lib, c.name, c.args...); err == nil {
+			t.Errorf("%s(%v): expected error %q, got %v", c.name, c.args, c.want, r)
+		} else if err.Error() != c.want {
+			t.Errorf("%s(%v) error = %q, want %q", c.name, c.args, err, c.want)
 		}
 	}
 }

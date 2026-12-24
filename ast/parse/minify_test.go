@@ -31,8 +31,8 @@ func TestMinification(t *testing.T) {
 		t.Log(" -- Testing", name, "--")
 
 		filename := fmt.Sprintf("../%s/%s", FormattingDir, name)
-
 		content, err := os.ReadFile(filename + Ext)
+
 		if err != nil {
 			t.Fatal("error reading test file:", err)
 		}
@@ -45,8 +45,8 @@ func TestMinification(t *testing.T) {
 
 		// minified files are expected to end with a newline
 		got := formatAST(res).Root.Minify() + "\n"
-
 		expectedBytes, err := os.ReadFile(filename + MinifiedOutSuffix + Ext)
+
 		if err != nil {
 			t.Fatal("error reading expected output:", err)
 		}
@@ -80,8 +80,8 @@ func TestMinificationIdempotent(t *testing.T) {
 		t.Log(" -- Testing", name, "--")
 
 		filename := fmt.Sprintf("../%s/%s%s", FormattingDir, name, MinifiedOutSuffix)
-
 		content, err := os.ReadFile(filename + Ext)
+
 		if err != nil {
 			t.Fatal("error reading minified file:", err)
 		}
@@ -417,8 +417,8 @@ func minifyFiles(t *testing.T, dir string) {
 		}
 
 		name := trimext(fn)
-
 		content, err := os.ReadFile("../" + dir + "/" + name + Ext)
+
 		if err != nil {
 			t.Fatal("error reading file:", err)
 		}

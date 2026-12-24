@@ -11,6 +11,11 @@ import (
 	"time"
 )
 
+type NumberTest struct {
+	In float64
+	Out string
+}
+
 const (
 	AstDir = "../test/ast"
 	// AstDumpDir has the expected descriptions of ASTs from luau-ast. Those in AstDir are descriptions of the ASTs from the parser in ../parse, which have a different format.
@@ -19,11 +24,6 @@ const (
 	ConformanceDir = "../test/conformance"
 	Ext = ".luau"
 )
-
-type NumberTest struct {
-	In float64
-	Out string
-}
 
 // Numbers in AST will never be negative (they'll be a positive number with a unary minus operator)
 var numberTests = []NumberTest{
@@ -57,6 +57,30 @@ func TestNumberToSource(t *testing.T) {
 			t.Errorf("expected %q, got %q", tt.Out, out)
 		}
 	}
+}
+
+// decodeFile gets the AST of the file at path from luau-ast, reporting false when luau-ast can't write it.
+func decodeFile(t *testing.T, path string) (AST, bool) {
+	t.Helper()
+
+	out, err := LuauAst(path)
+	if err != nil {
+		t.Fatal("error running luau-ast:", err)
+	}
+
+	ast, err := DecodeAST(out)
+
+	if _, ok := errors.AsType[*json.SyntaxError](err); ok {
+		// luau-ast leaves out the commas around the types of an explicit type instantiation
+		t.Logf("skipping %s, luau-ast wrote invalid JSON: %v", path, err)
+		return AST{}, false
+	}
+
+	if err != nil {
+		t.Fatalf("error decoding AST of %s: %v", path, err)
+	}
+
+	return ast, true
 }
 
 func trimext(s string) string {
@@ -105,30 +129,6 @@ func TestAST(t *testing.T) {
 			}
 		})
 	}
-}
-
-// decodeFile gets the AST of the file at path from luau-ast, reporting false when luau-ast can't write it.
-func decodeFile(t *testing.T, path string) (AST, bool) {
-	t.Helper()
-
-	out, err := LuauAst(path)
-	if err != nil {
-		t.Fatal("error running luau-ast:", err)
-	}
-
-	ast, err := DecodeAST(out)
-	if _, ok := errors.AsType[*json.SyntaxError](err); ok {
-		// luau-ast leaves out the commas around the types of an explicit type instantiation
-		t.Logf("skipping %s, luau-ast wrote invalid JSON: %v", path, err)
-
-		return AST{}, false
-	}
-
-	if err != nil {
-		t.Fatalf("error decoding AST of %s: %v", path, err)
-	}
-
-	return ast, true
 }
 
 func parseFile(t *testing.T, f os.DirEntry, dir string) {
@@ -195,8 +195,8 @@ func sourceFiles(t *testing.T, dir string) {
 		t.Log(" -- Testing", name, "--")
 
 		filename := fmt.Sprintf("../%s/%s", dir, name)
-
 		content, err := os.ReadFile(filename + Ext)
+
 		if err != nil {
 			t.Fatal("error reading test file:", err)
 		}

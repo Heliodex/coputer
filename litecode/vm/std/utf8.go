@@ -23,16 +23,16 @@ var (
 	}, map[string]Val{"charpattern": Str("[\x00-\x7F\xC2-\xF4][\x80-\xBF]*")})
 )
 
-// iscont reports whether there is a continuation byte at i.
-func iscont(s string, i int) bool {
-	return i < len(s) && !utf8.RuneStart(s[i])
-}
-
 // decode reads the character at i, returning the index after it.
 func decode(s string, i int) (code rune, end int, ok bool) {
 	code, size := utf8.DecodeRuneInString(s[i:])
 
 	return code, i + size, code != utf8.RuneError || size > 1
+}
+
+// iscont reports whether there is a continuation byte at i.
+func iscont(s string, i int) bool {
+	return i < len(s) && !utf8.RuneStart(s[i])
 }
 
 func iter_aux(args Args) (cps []Val, err error) {

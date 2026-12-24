@@ -23,7 +23,6 @@ func TestDecodeInvalid(t *testing.T) {
 	}
 	maxPK := strings.Repeat("-zzzzzzzzz", keySections)[1:]
 	maxSK := strings.Repeat("-zzzzzzzzzz", keySections)[1:]
-
 	tests := []struct {
 		name, key string
 		decode func(string) error

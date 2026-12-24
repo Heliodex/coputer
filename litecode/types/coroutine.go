@@ -33,6 +33,7 @@ type (
 		ProgramArgs // idk how
 
 		// File is the source of the fields that depend on the file whose code is running: Env, Filepath, Dbgpath, Compiler, and ProgramArgs. It is nil until the coroutine runs its first Luau function.
+
 		File *Coroutine
 		// Depth is the number of active calls of Luau functions.
 		Depth int

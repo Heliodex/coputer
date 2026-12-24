@@ -79,36 +79,6 @@ func (t *Table) GetHash(k Val) (v Val) {
 	return t.Hash[k]
 }
 
-func listKeyFloat(fk float64) (int, bool) {
-	ik := int(fk)
-
-	return ik, 1 <= ik && float64(ik) == fk
-}
-
-func listKey(k Val) (ik int, ok bool) {
-	fk, ok := AsNum(k)
-	if !ok {
-		return
-	}
-
-	return listKeyFloat(fk)
-}
-
-// Get returns a value at a key in the table.
-func (t *Table) Get(k Val) Val {
-	if ik, ok := listKey(k); ok && ik <= len(t.List) {
-		// fast path: list element
-		return t.List[ik-1]
-	}
-
-	return t.GetHash(k)
-}
-
-// Len returns the length of the list part of the table. As in the reference implementation, elements before the last may be nil.
-func (t *Table) Len() int {
-	return len(t.List)
-}
-
 // GetInt returns a value at an integer key in the table.
 func (t *Table) GetInt(k int) Val {
 	if 1 <= k && k <= len(t.List) {
@@ -118,28 +88,9 @@ func (t *Table) GetInt(k int) Val {
 	return t.GetHash(Num(float64(k)))
 }
 
-// isRef reports whether v is a key that is compared by reference.
-func isRef(v Val) bool {
-	switch v.Ref.(type) {
-	case nil, *byte, string, int64, Vector:
-		return false
-	}
-
-	return true
-}
-
-// addRef numbers a reference key, if it is not already.
-func (o *keyOrder) addRef(k Val) {
-	if _, ok := o.refs[k]; ok {
-		return
-	}
-
-	if o.refs == nil {
-		o.refs = make(map[Val]uint64, 1)
-	}
-
-	o.lastRef++
-	o.refs[k] = o.lastRef
+// Len returns the length of the list part of the table. As in the reference implementation, elements before the last may be nil.
+func (t *Table) Len() int {
+	return len(t.List)
 }
 
 // deleteHash removes a key from the hash part of the table.
@@ -152,35 +103,6 @@ func (t *Table) deleteHash(k Val) {
 	}
 }
 
-// setHash updates or deletes a key-value pair in the hash part of the table.
-func (t *Table) setHash(k, v Val) {
-	if IsNil(v) {
-		t.deleteHash(k)
-
-		return
-	}
-
-	if isRef(k) {
-		if t.order == nil {
-			t.order = &keyOrder{}
-		}
-
-		t.order.addRef(k)
-	}
-
-	if t.Hash == nil {
-		t.Hash = map[Val]Val{}
-	}
-
-	if t.order != nil && t.order.keys != nil {
-		if _, ok := t.Hash[k]; !ok {
-			t.order.keys = nil
-		}
-	}
-
-	t.Hash[k] = v
-}
-
 // check if we can move some stuff from the hash part to the list part
 func (t *Table) moveToList() {
 	// a key removed from the hash part must not be found there once it is in the list part
@@ -190,8 +112,8 @@ func (t *Table) moveToList() {
 
 	for len(t.Hash) > 0 {
 		k := Num(float64(len(t.List) + 1))
-
 		v, ok := t.Hash[k]
+
 		if !ok {
 			return
 		}
@@ -211,32 +133,6 @@ func (t *Table) trimList() {
 	}
 
 	t.List = t.List[:l]
-}
-
-// SetInt sets a value at an integer index, placing it into the List part or the Hash part and resizing each as appropriate.
-func (t *Table) SetInt(i int, v Val) {
-	l := len(t.List)
-
-	if 1 <= i && i <= l {
-		t.List[i-1] = v
-
-		if i == l && IsNil(v) {
-			t.trimList()
-		}
-
-		return
-	}
-
-	if i != l+1 || IsNil(v) {
-		t.setHash(Num(float64(i)), v)
-
-		return
-	}
-
-	// append to the end
-	t.List = append(t.List, v)
-
-	t.moveToList()
 }
 
 // SetList sets consecutive values starting at an integer index, as a table constructor does. Unlike with SetInt, nils between the values are kept in the List part.
@@ -264,23 +160,14 @@ func (t *Table) SetList(start int, vals []Val) {
 	t.moveToList()
 }
 
-// Set sets a table value at a key. Make sure to check if the table is readonly beforehand.
-func (t *Table) Set(k, v Val) {
-	ik, ok := listKey(k)
-	if !ok {
-		t.setHash(k, v)
-
-		return
+// isRef reports whether v is a key that is compared by reference.
+func isRef(v Val) bool {
+	switch v.Ref.(type) {
+	case *byte, Vector, int64, nil, string:
+		return false
 	}
 
-	if ik <= len(t.List) && !IsNil(v) {
-		// fast path: overwrite an existing list element in place
-		t.List[ik-1] = v
-
-		return
-	}
-
-	t.SetInt(ik, v)
+	return true
 }
 
 func iterList(l []Val, y func(Val, Val) bool) (completed bool) {
@@ -320,13 +207,90 @@ func compareOrderedKeys(a, b orderedKey) int {
 	return keyKind(a.k) - keyKind(b.k)
 }
 
-// GetFloat returns a value at a float key in the table.
-func (t *Table) GetFloat(k float64) Val {
-	if ak, ok := listKeyFloat(k); ok && ak <= t.Len() {
-		return t.List[ak-1]
+// addRef numbers a reference key, if it is not already.
+func (o *keyOrder) addRef(k Val) {
+	if _, ok := o.refs[k]; ok {
+		return
 	}
 
-	return t.GetHash(Num(k))
+	if o.refs == nil {
+		o.refs = make(map[Val]uint64, 1)
+	}
+
+	o.lastRef++
+	o.refs[k] = o.lastRef
+}
+
+// setHash updates or deletes a key-value pair in the hash part of the table.
+func (t *Table) setHash(k, v Val) {
+	if IsNil(v) {
+		t.deleteHash(k)
+		return
+	}
+
+	if isRef(k) {
+		if t.order == nil {
+			t.order = &keyOrder{}
+		}
+
+		t.order.addRef(k)
+	}
+
+	if t.Hash == nil {
+		t.Hash = map[Val]Val{}
+	}
+
+	if t.order != nil && t.order.keys != nil {
+		if _, ok := t.Hash[k]; !ok {
+			t.order.keys = nil
+		}
+	}
+
+	t.Hash[k] = v
+}
+
+// SetInt sets a value at an integer index, placing it into the List part or the Hash part and resizing each as appropriate.
+func (t *Table) SetInt(i int, v Val) {
+	l := len(t.List)
+	if 1 <= i && i <= l {
+		t.List[i-1] = v
+
+		if i == l && IsNil(v) {
+			t.trimList()
+		}
+
+		return
+	}
+
+	if i != l+1 || IsNil(v) {
+		t.setHash(Num(float64(i)), v)
+		return
+	}
+
+	// append to the end
+	t.List = append(t.List, v)
+
+	t.moveToList()
+}
+
+// addUnnumbered numbers the reference keys that were put straight into the Hash rather than set. Only their addresses are left to order them by.
+func (o *keyOrder) addUnnumbered(hash map[Val]Val) {
+	var keys []orderedKey
+
+	for k := range hash {
+		if _, ok := o.refs[k]; !ok && isRef(k) {
+			keys = append(keys, orderedKey{
+				k: k,
+				s: fmt.Sprint(k),
+			})
+		}
+	}
+
+	slices.SortFunc(keys, compareOrderedKeys)
+
+	for _, k := range keys {
+		o.addRef(k.k)
+	}
 }
 
 // newOrderedKey returns k with its printed form, using the number of a reference key in place of its address.
@@ -352,26 +316,6 @@ func (o *keyOrder) newOrderedKey(k Val) orderedKey {
 	return orderedKey{
 		k: k,
 		s: s,
-	}
-}
-
-// addUnnumbered numbers the reference keys that were put straight into the Hash rather than set. Only their addresses are left to order them by.
-func (o *keyOrder) addUnnumbered(hash map[Val]Val) {
-	var keys []orderedKey
-
-	for k := range hash {
-		if _, ok := o.refs[k]; !ok && isRef(k) {
-			keys = append(keys, orderedKey{
-				k: k,
-				s: fmt.Sprint(k),
-			})
-		}
-	}
-
-	slices.SortFunc(keys, compareOrderedKeys)
-
-	for _, k := range keys {
-		o.addRef(k.k)
 	}
 }
 
@@ -455,13 +399,46 @@ func (t *Table) nextHash(fk Val) (k, v Val, found, ok bool) {
 	return NilVal, NilVal, found, false
 }
 
+func listKeyFloat(fk float64) (int, bool) {
+	ik := int(fk)
+
+	return ik, 1 <= ik && float64(ik) == fk
+}
+
+// GetFloat returns a value at a float key in the table.
+func (t *Table) GetFloat(k float64) Val {
+	if ak, ok := listKeyFloat(k); ok && ak <= t.Len() {
+		return t.List[ak-1]
+	}
+
+	return t.GetHash(Num(k))
+}
+
+func listKey(k Val) (ik int, ok bool) {
+	fk, ok := AsNum(k)
+	if !ok {
+		return
+	}
+
+	return listKeyFloat(fk)
+}
+
+// Get returns a value at a key in the table.
+func (t *Table) Get(k Val) Val {
+	if ik, ok := listKey(k); ok && ik <= len(t.List) {
+		// fast path: list element
+		return t.List[ik-1]
+	}
+
+	return t.GetHash(k)
+}
+
 // Next returns the pair after fk in the table's iteration order, starting from the first pair when fk is nil. found reports whether fk was nil or a key that is or was in the table, and ok whether a pair was returned.
 func (t *Table) Next(fk Val) (k, v Val, found, ok bool) {
 	var from int
 
 	if !IsNil(fk) {
 		i, isList := listKey(fk)
-
 		if !isList || i > len(t.List) {
 			// an element may also have been removed from the end of the list during the traversal, leaving its space
 			if k, v, found, ok = t.nextHash(fk); found || !isList || i > cap(t.List) {
@@ -479,4 +456,22 @@ func (t *Table) Next(fk Val) (k, v Val, found, ok bool) {
 	}
 
 	return t.nextHash(NilVal)
+}
+
+// Set sets a table value at a key. Make sure to check if the table is readonly beforehand.
+func (t *Table) Set(k, v Val) {
+	ik, ok := listKey(k)
+	if !ok {
+		t.setHash(k, v)
+		return
+	}
+
+	if ik <= len(t.List) && !IsNil(v) {
+		// fast path: overwrite an existing list element in place
+		t.List[ik-1] = v
+
+		return
+	}
+
+	t.SetInt(ik, v)
 }

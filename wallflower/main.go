@@ -68,8 +68,8 @@ func gatewayServer(n *net.Node) {
 	})
 	mux.HandleFunc("POST /web/{pk}/{name}", func(w http.ResponseWriter, r *http.Request) {
 		pks, name := r.PathValue("pk"), r.PathValue("name")
-
 		pk, err := keys.DecodePKNoPrefix(pks)
+
 		if err != nil {
 			http.Error(w, fmt.Sprintf("Failed to decode public key: %v", err), http.StatusBadRequest)
 			return
@@ -144,73 +144,6 @@ func dev(path string) {
 	select {}
 }
 
-// readConfigLines reads the non-empty lines of a config file, which doesn't have to exist. The things it lists are only used in messages.
-func readConfigLines(path, things string) (lines []string) {
-	b, err := os.ReadFile(path)
-	if errors.Is(err, fs.ErrNotExist) {
-		fmt.Printf("%s file does not exist. No %s will be loaded.\n", path, things)
-		return
-	}
-
-	if err != nil {
-		fmt.Printf("Failed to read %s file: %v\n", path, err)
-		os.Exit(1)
-	}
-
-	for line := range strings.Lines(string(b)) {
-		if line = strings.TrimSpace(line); line != "" {
-			lines = append(lines, line)
-		}
-	}
-
-	if len(lines) == 0 {
-		fmt.Printf("%s file is empty. No %s will be loaded.\n", path, things)
-	}
-
-	return
-}
-
-func getPeers() (peers []*keys.Peer) {
-	for _, line := range readConfigLines("peers", "peers") {
-		peer, err := net.PeerFromFindString(line)
-		if err != nil {
-			fmt.Printf("Failed to parse peer from line %q: %v\n", line, err)
-			continue
-		}
-
-		fmt.Println("Found peer", peer.Pk.Encode())
-
-		peers = append(peers, peer)
-	}
-
-	return
-}
-
-// programName returns the name of the program in a directory, even if the path to it is something like "."
-func programName(path string) string {
-	if abs, err := filepath.Abs(path); err == nil {
-		path = abs
-	}
-
-	return filepath.Base(path)
-}
-
-func getPrograms() (programs []loadedProgram) {
-	for _, path := range readConfigLines("programs", "programs") {
-		name := programName(path)
-
-		b, err := bundle.Bundle(path)
-		if err != nil {
-			fmt.Printf("Failed to bundle program %s: %v\n", name, err)
-			continue
-		}
-
-		programs = append(programs, loadedProgram{name, b})
-	}
-
-	return
-}
-
 // IPv6 supremacy
 func getPublicIPs() (ips []gnet.IP, err error) {
 	addrs, err := gnet.InterfaceAddrs()
@@ -257,6 +190,73 @@ func getAddrs() (addrs []keys.Address) {
 	return
 }
 
+// programName returns the name of the program in a directory, even if the path to it is something like "."
+func programName(path string) string {
+	if abs, err := filepath.Abs(path); err == nil {
+		path = abs
+	}
+
+	return filepath.Base(path)
+}
+
+// readConfigLines reads the non-empty lines of a config file, which doesn't have to exist. The things it lists are only used in messages.
+func readConfigLines(path, things string) (lines []string) {
+	b, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		fmt.Printf("%s file does not exist. No %s will be loaded.\n", path, things)
+		return
+	}
+
+	if err != nil {
+		fmt.Printf("Failed to read %s file: %v\n", path, err)
+		os.Exit(1)
+	}
+
+	for line := range strings.Lines(string(b)) {
+		if line = strings.TrimSpace(line); line != "" {
+			lines = append(lines, line)
+		}
+	}
+
+	if len(lines) == 0 {
+		fmt.Printf("%s file is empty. No %s will be loaded.\n", path, things)
+	}
+
+	return
+}
+
+func getPeers() (peers []*keys.Peer) {
+	for _, line := range readConfigLines("peers", "peers") {
+		peer, err := net.PeerFromFindString(line)
+		if err != nil {
+			fmt.Printf("Failed to parse peer from line %q: %v\n", line, err)
+			continue
+		}
+
+		fmt.Println("Found peer", peer.Pk.Encode())
+
+		peers = append(peers, peer)
+	}
+
+	return
+}
+
+func getPrograms() (programs []loadedProgram) {
+	for _, path := range readConfigLines("programs", "programs") {
+		name := programName(path)
+		b, err := bundle.Bundle(path)
+
+		if err != nil {
+			fmt.Printf("Failed to bundle program %s: %v\n", name, err)
+			continue
+		}
+
+		programs = append(programs, loadedProgram{name, b})
+	}
+
+	return
+}
+
 func start() {
 	kp := getKeypair()
 	addrs := getAddrs()
@@ -290,10 +290,9 @@ func start() {
 		InsecureSkipVerify: true, // "tls: failed to verify certificate: x509: certificate signed by unknown authority"
 		// i've been in TLS hell for long enough today
 	}
-
 	resetKey := sha3.Sum256(append([]byte("stateless reset"), kp.Sk[:]...))
-
 	qnet, err := NewQuicNet(tlsConf, quicConf, resetKey)
+
 	if err != nil {
 		fmt.Println("Failed to create QUIC network:", err)
 		os.Exit(1)
@@ -348,7 +347,6 @@ func main() {
 		flag.CommandLine.Parse(os.Args[2:])
 
 		multiple, threads := *fmultiple, *fthreads
-
 		if threads < 1 {
 			fmt.Println("At least 1 thread is needed to generate keys.")
 			os.Exit(1)

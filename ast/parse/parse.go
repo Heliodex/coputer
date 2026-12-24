@@ -255,30 +255,6 @@ func ExprLValues(expr AstExpr) bool {
 	return false
 }
 
-// takeComments takes the comments contained in loc out of the pending list. Nested nodes are finalized before their parents, so every comment ends up on the deepest block or table that contains it.
-func (p *Parser) takeComments(loc lex.Location) (taken []Comment) {
-	remaining := p.pendingComments[:0]
-
-	for _, comment := range p.pendingComments {
-		if loc.Contains(comment.Location) {
-			taken = append(taken, comment)
-		} else {
-			remaining = append(remaining, comment)
-		}
-	}
-
-	p.pendingComments = remaining
-
-	return
-}
-
-// storeCst stores the CST of a node, when it was asked for.
-func (p *Parser) storeCst(node AstNode, cst CstNode) {
-	if p.storeCstData {
-		p.cstNodes[cstKeyOf(node)] = cst
-	}
-}
-
 func (p *Parser) extractStringDetails() (style CstQuotes, depth int) {
 	switch p.token_type {
 	case lex.InterpStringSimple:
@@ -314,7 +290,6 @@ func (p *Parser) extractStringDetails() (style CstQuotes, depth int) {
 func (p *Parser) fillNext() {
 	for {
 		next := p.lexer.Next0()
-
 		p.next_type = next.Type
 		p.next_location = next.Location
 		p.next_codepoint = next.Codepoint
@@ -373,6 +348,23 @@ func (p *Parser) get_lexeme() lex.Lexeme {
 
 func (p *Parser) getprev() lex.Location {
 	return p.prev_location
+}
+
+// missingName stands in for a name that isn't there, with an empty location where it was expected.
+func (p *Parser) missingName() Binding {
+	begin := p.token_location.Begin
+
+	return Binding{
+		NodeLoc: &NodeLoc{
+			lex.Location{
+				Begin: begin,
+				End: begin,
+			},
+		},
+		Name: lex.AstName{
+			Value: nameError,
+		},
+	}
 }
 
 func (p *Parser) nextLexeme() {
@@ -644,98 +636,15 @@ func (p *Parser) parseBreak() AstStatBreakOrError {
 	}
 }
 
-// parseRadix parses the digits of a hexadecimal or binary literal, saturating a value that is too large.
-func parseRadix(digits string, base int) (value uint64, result NumberParseResult) {
-	value, err := strconv.ParseUint(digits, base, 64)
-	if err == nil {
-		return value, NumberParseResult_Ok
-	}
-
-	// strconv stops at the digit that overflows, so the rest of the literal still has to be checked
-	if _, ok := new(big.Int).SetString(digits, base); !ok {
-		return 0, NumberParseResult_Malformed
-	}
-
-	if base == 2 {
-		return value, NumberParseResult_BinOverflow
-	}
-
-	return value, NumberParseResult_HexOverflow
+func (p *Parser) reportAmbiguousCallError() {
+	p.report(p.snapshot(), "Ambiguous syntax: this looks like an argument list for a function call, but could also be a start of new statement; use ';' to separate statements")
 }
 
-// cutBasePrefix cuts the `0x' or `0b' prefix of a number literal, giving its base.
-func cutBasePrefix(data string) (digits string, base int) {
-	if len(data) >= 2 && data[0] == '0' {
-		switch data[1] {
-		case 'x', 'X':
-			return data[2:], 16
-		case 'b', 'B':
-			return data[2:], 2
-		}
+// storeCst stores the CST of a node, when it was asked for.
+func (p *Parser) storeCst(node AstNode, cst CstNode) {
+	if p.storeCstData {
+		p.cstNodes[cstKeyOf(node)] = cst
 	}
-
-	return data, 10
-}
-
-// parseDouble parses a number literal.
-func parseDouble(data string) (float64, NumberParseResult) {
-	// doubles represent every integer up to this one
-	const maxPrecise = 1 << 53
-
-	if digits, base := cutBasePrefix(data); base != 10 {
-		integer, result := parseRadix(digits, base)
-		value := float64(integer)
-
-		if result == NumberParseResult_Ok && integer >= maxPrecise && (integer > math.MaxUint64-1<<10 || uint64(value) != integer) {
-			result = NumberParseResult_Imprecise
-		}
-
-		return value, result
-	}
-
-	value, err := strconv.ParseFloat(data, 64)
-	// a value out of range is infinity
-	if err != nil && !errors.Is(err, strconv.ErrRange) {
-		return 0, NumberParseResult_Malformed
-	}
-
-	if value >= maxPrecise && strings.Trim(data, "0123456789") == "" && strconv.FormatFloat(value, 'f', 0, 64) != data {
-		return value, NumberParseResult_Imprecise
-	}
-
-	return value, NumberParseResult_Ok
-}
-
-// parseNumber parses a number literal expression
-func (p *Parser) parseNumber() AstExprConstantNumberOrError {
-	start := p.snapshot()
-
-	var sourceData string
-
-	if p.token_string != nil {
-		sourceData = *p.token_string
-	}
-
-	p.nextLexeme()
-
-	data := strings.ReplaceAll(sourceData, "_", "")
-
-	value, result := parseDouble(data)
-	if result == NumberParseResult_Malformed {
-		return p.reportExprError(start, nil, "Malformed number")
-	}
-
-	node := AstExprConstantNumber{
-		NodeLoc: &NodeLoc{start},
-		Value: value,
-		ParseResult: result,
-	}
-
-	p.storeCst(node, CstExprConstantNumber{
-		Value: sourceData,
-	})
-
-	return node
 }
 
 // parseString parses a string literal expression
@@ -791,10 +700,6 @@ func (p *Parser) parseString() AstExprConstantStringOrError {
 	return p.reportExprError(location, nil, "String literal contains malformed escape sequence")
 }
 
-func (p *Parser) reportAmbiguousCallError() {
-	p.report(p.snapshot(), "Ambiguous syntax: this looks like an argument list for a function call, but could also be a start of new statement; use ';' to separate statements")
-}
-
 func (p *Parser) tableSeparator() *int {
 	switch p.token_type {
 	case ',':
@@ -804,6 +709,23 @@ func (p *Parser) tableSeparator() *int {
 	}
 
 	return nil
+}
+
+// takeComments takes the comments contained in loc out of the pending list. Nested nodes are finalized before their parents, so every comment ends up on the deepest block or table that contains it.
+func (p *Parser) takeComments(loc lex.Location) (taken []Comment) {
+	remaining := p.pendingComments[:0]
+
+	for _, comment := range p.pendingComments {
+		if loc.Contains(comment.Location) {
+			taken = append(taken, comment)
+		} else {
+			remaining = append(remaining, comment)
+		}
+	}
+
+	p.pendingComments = remaining
+
+	return
 }
 
 // validateAttribute checks an attribute and its arguments, giving the attribute's type.
@@ -1027,23 +949,6 @@ func (p *Parser) parseNameOpt(context string) *Binding {
 	return result
 }
 
-// missingName stands in for a name that isn't there, with an empty location where it was expected.
-func (p *Parser) missingName() Binding {
-	begin := p.token_location.Begin
-
-	return Binding{
-		Name: lex.AstName{
-			Value: nameError,
-		},
-		NodeLoc: &NodeLoc{
-			lex.Location{
-				Begin: begin,
-				End: begin,
-			},
-		},
-	}
-}
-
 // parseIndexName parses a field name, accepting keywords if on same line
 func (p *Parser) parseIndexName(context string, prev lex.Position) Binding {
 	if nameOpt := p.parseNameOpt(context); nameOpt != nil {
@@ -1180,6 +1085,20 @@ func (p *Parser) parseFunctionName(hasRef []bool, debugNameRef *[]*string) AstEx
 	return expr
 }
 
+// cutBasePrefix cuts the `0x' or `0b' prefix of a number literal, giving its base.
+func cutBasePrefix(data string) (digits string, base int) {
+	if len(data) >= 2 && data[0] == '0' {
+		switch data[1] {
+		case 'X', 'x':
+			return data[2:], 16
+		case 'B', 'b':
+			return data[2:], 2
+		}
+	}
+
+	return data, 10
+}
+
 // Attributes
 
 func deprecatedArgsValidator(attrLoc lex.Location, args []AstExpr) (errors []ParseError) {
@@ -1290,6 +1209,86 @@ func isLiteralTable(aexpr AstExpr) bool {
 	}
 
 	return true
+}
+
+// parseRadix parses the digits of a hexadecimal or binary literal, saturating a value that is too large.
+func parseRadix(digits string, base int) (value uint64, result NumberParseResult) {
+	value, err := strconv.ParseUint(digits, base, 64)
+	if err == nil {
+		return value, NumberParseResult_Ok
+	}
+
+	// strconv stops at the digit that overflows, so the rest of the literal still has to be checked
+	if _, ok := new(big.Int).SetString(digits, base); !ok {
+		return 0, NumberParseResult_Malformed
+	}
+
+	if base == 2 {
+		return value, NumberParseResult_BinOverflow
+	}
+
+	return value, NumberParseResult_HexOverflow
+}
+
+// parseDouble parses a number literal.
+func parseDouble(data string) (float64, NumberParseResult) {
+	// doubles represent every integer up to this one
+	const maxPrecise = 1 << 53
+
+	if digits, base := cutBasePrefix(data); base != 10 {
+		integer, result := parseRadix(digits, base)
+		value := float64(integer)
+
+		if result == NumberParseResult_Ok && integer >= maxPrecise && (integer > math.MaxUint64-1<<10 || uint64(value) != integer) {
+			result = NumberParseResult_Imprecise
+		}
+
+		return value, result
+	}
+
+	value, err := strconv.ParseFloat(data, 64)
+	// a value out of range is infinity
+	if err != nil && !errors.Is(err, strconv.ErrRange) {
+		return 0, NumberParseResult_Malformed
+	}
+
+	if value >= maxPrecise && strings.Trim(data, "0123456789") == "" && strconv.FormatFloat(value, 'f', 0, 64) != data {
+		return value, NumberParseResult_Imprecise
+	}
+
+	return value, NumberParseResult_Ok
+}
+
+// parseNumber parses a number literal expression
+func (p *Parser) parseNumber() AstExprConstantNumberOrError {
+	start := p.snapshot()
+
+	var sourceData string
+
+	if p.token_string != nil {
+		sourceData = *p.token_string
+	}
+
+	p.nextLexeme()
+
+	data := strings.ReplaceAll(sourceData, "_", "")
+	value, result := parseDouble(data)
+
+	if result == NumberParseResult_Malformed {
+		return p.reportExprError(start, nil, "Malformed number")
+	}
+
+	node := AstExprConstantNumber{
+		NodeLoc: &NodeLoc{start},
+		Value: value,
+		ParseResult: result,
+	}
+
+	p.storeCst(node, CstExprConstantNumber{
+		Value: sourceData,
+	})
+
+	return node
 }
 
 // parseTableConstructor parses `{' [fieldlist] `}'

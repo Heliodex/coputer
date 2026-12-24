@@ -1,8 +1,6 @@
 package main
 
-import (
-	"strings"
-)
+import "strings"
 
 // This file implements Minify() for every AST node. Each Minify() renders the node as compact Luau, stripping non-directive comments and all optional whitespace.
 //

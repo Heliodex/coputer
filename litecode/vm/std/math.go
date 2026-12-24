@@ -339,6 +339,17 @@ func lerp(t, a, b float32) float32 {
 	return a + t*(b-a)
 }
 
+// log is math.Log, which is wrong for subnormal numbers on some architectures.
+func log(x float64) float64 {
+	const smallestNormal = 0x1p-1022
+
+	if 0 < x && x < smallestNormal {
+		return math.Log(x*(1<<52)) - 52*math.Ln2
+	}
+
+	return math.Log(x)
+}
+
 func math_abs(args Args) (r []Val, err error) {
 	x := args.GetNumber()
 
@@ -448,21 +459,10 @@ func math_lerp(args Args) (r []Val, err error) {
 	return args.Rets(Num(a + (b-a)*t)), nil
 }
 
-// log is math.Log, which is wrong for subnormal numbers on some architectures.
-func log(x float64) float64 {
-	const smallestNormal = 0x1p-1022
-
-	if 0 < x && x < smallestNormal {
-		return math.Log(x*(1<<52)) - 52*math.Ln2
-	}
-
-	return math.Log(x)
-}
-
 func math_log(args Args) (r []Val, err error) {
 	x := args.GetNumber()
-
 	base := args.GetNumber(math.E)
+
 	if base == math.E {
 		return args.Rets(Num(log(x))), nil
 	}

@@ -31,17 +31,17 @@ func MakeCompiler(o uint8) Compiler {
 	}
 }
 
-func luauCompile(path string, o uint8) (bytecode []byte, err error) {
-	cmd := exec.Command("luau-compile", "--binary", fmt.Sprintf("-O%d", o), path)
-
-	return cmd.Output()
-}
-
 // Within reports whether a path is in a root directory.
 func Within(root, path string) bool {
 	rel, err := filepath.Rel(root, path)
 
 	return err == nil && filepath.IsLocal(rel)
+}
+
+func luauCompile(path string, o uint8) (bytecode []byte, err error) {
+	cmd := exec.Command("luau-compile", "--binary", fmt.Sprintf("-O%d", o), path)
+
+	return cmd.Output()
 }
 
 func compilePath(c Compiler, path string) (dp internal.Deserpath, err error) {

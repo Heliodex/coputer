@@ -12,6 +12,138 @@ func (n AstExprBinary) Source() string {
 	return sourceBinaryInline(n)
 }
 
+func (n AstExprError) Source() string {
+	if len(n.Expressions) > 0 {
+		return sourceExprPrec(n.Expressions[0], 0)
+	}
+
+	return "nil"
+}
+
+func (n AstExprIndexExpr) Source() string {
+	index := sourceExprPrec(n.Index, 0)
+	if strings.Contains(index, "\n") {
+		return sourceExprPostfix(n.Expr) + "[\n" + sourceIndent(index, 1) + "\n]"
+	}
+
+	return sourceExprPostfix(n.Expr) + "[" + index + "]"
+}
+
+func (n AstExprIndexName) Source() string {
+	return sourceExprPostfix(n.Expr) + string(n.Op) + n.Index
+}
+
+func (n AstExprInstantiate) Source() string {
+	return sourceExprPostfix(n.Expr) + "<<" + sourceTypeOrPackList(n.TypeArguments) + ">>"
+}
+
+func (n AstExprInterpString) Source() string {
+	var b strings.Builder
+
+	b.WriteByte('`')
+
+	for i, str := range n.Strings {
+		b.WriteString(sourceInterpStringPart(str))
+
+		if i < len(n.Expressions) {
+			if expr := sourceExprPrec(n.Expressions[i], 0); strings.Contains(expr, "\n") {
+				b.WriteString("{\n")
+				b.WriteString(sourceIndent(expr, 1))
+				b.WriteString("\n}")
+			} else {
+				b.WriteByte('{')
+
+				// Luau rejects {{ in an interpolated string
+				if expr[0] == '{' {
+					b.WriteByte(' ')
+				}
+
+				b.WriteString(expr)
+				b.WriteByte('}')
+			}
+		}
+	}
+
+	b.WriteByte('`')
+
+	return b.String()
+}
+
+func (n AstExprTable) Source() string {
+	// a table is on one line unless it has a comment, a trailing comma, or an item over several lines
+	if len(n.Items) > 0 && len(n.Comments) == 0 && n.Items[len(n.Items)-1].Separator != CommaSeparator {
+		if inline := sourceTableItemsInline(n.Items); !strings.Contains(inline, "\n") {
+			return "{ " + inline + " }"
+		}
+	}
+
+	body := sourceTableItems(n.Items, n.Comments)
+	if body == "" {
+		return "{}"
+	}
+
+	return "{\n" + sourceIndent(body, 1) + "\n}"
+}
+
+func (n AstExprTableItem) Source() string {
+	return sourceTableItem(n, false)
+}
+
+func (n AstExprUnary) Source() string {
+	op := sourceUnaryOp(n.Op)
+	expr := sourceExpr(n.Expr, precUnaryOperand, false)
+
+	// avoid producing a `--` comment from `- -x`
+	if op == "-" && strings.HasPrefix(expr, "-") {
+		return op + " " + expr
+	}
+
+	return op + expr
+}
+
+func writeConditionLocal(b *strings.Builder, local *AstLocal, isConst bool) {
+	if local == nil {
+		return
+	}
+
+	if isConst {
+		b.WriteString("const ")
+	} else {
+		b.WriteString("local ")
+	}
+
+	b.WriteString(local.Name)
+	b.WriteString(" = ")
+}
+
+// sourceIf renders an if-then-else expression with the given leading keyword, so nested else-if expressions can be rendered as `elseif` chains. Each if/elseif/else section is placed on its own line.
+func (n AstExprIfElse) sourceIf(keyword string) string {
+	var b strings.Builder
+
+	b.WriteString(keyword)
+	b.WriteByte(' ')
+	writeConditionLocal(&b, n.ConditionLocal, n.ConditionIsConst)
+	b.WriteString(sourceExprPrec(n.Condition, 0))
+	b.WriteString(" then")
+	writeIfBranch(&b, n.TrueExpr)
+
+	if falseExpr, ok := asIfElseExpr(sourceUnwrapGroup(n.FalseExpr)); ok {
+		// `else` + `if ...` renders as an `elseif ...` chain
+		b.WriteByte('\n')
+		b.WriteString(falseExpr.sourceIf("elseif"))
+	} else {
+		b.WriteByte('\n')
+		b.WriteString("else")
+		writeIfBranch(&b, n.FalseExpr)
+	}
+
+	return b.String()
+}
+
+func (n AstExprIfElse) Source() string {
+	return n.sourceIf("if")
+}
+
 func (n AstExprCall) Source() string {
 	if method, ok := asMethodCall(n); ok {
 		return method.Source()
@@ -48,14 +180,6 @@ func (n AstExprCall) Source() string {
 	}
 
 	return b.String()
-}
-
-func (n AstExprError) Source() string {
-	if len(n.Expressions) > 0 {
-		return sourceExprPrec(n.Expressions[0], 0)
-	}
-
-	return "nil"
 }
 
 func (n AstExprFunction) Source() string {
@@ -117,136 +241,10 @@ func (n AstExprFunction) sourceRest() string {
 	return b.String()
 }
 
-func writeConditionLocal(b *strings.Builder, local *AstLocal, isConst bool) {
-	if local == nil {
-		return
-	}
-
-	if isConst {
-		b.WriteString("const ")
-	} else {
-		b.WriteString("local ")
-	}
-
-	b.WriteString(local.Name)
-	b.WriteString(" = ")
-}
-
 func (n AstExprGroup) Source() string {
 	return "(" + n.Expr.Source() + ")"
 }
 
-func (n AstExprIfElse) Source() string {
-	return n.sourceIf("if")
-}
-
-// sourceIf renders an if-then-else expression with the given leading keyword, so nested else-if expressions can be rendered as `elseif` chains. Each if/elseif/else section is placed on its own line.
-func (n AstExprIfElse) sourceIf(keyword string) string {
-	var b strings.Builder
-
-	b.WriteString(keyword)
-	b.WriteByte(' ')
-
-	writeConditionLocal(&b, n.ConditionLocal, n.ConditionIsConst)
-
-	b.WriteString(sourceExprPrec(n.Condition, 0))
-	b.WriteString(" then")
-	writeIfBranch(&b, n.TrueExpr)
-
-	if falseExpr, ok := asIfElseExpr(sourceUnwrapGroup(n.FalseExpr)); ok {
-		// `else` + `if ...` renders as an `elseif ...` chain
-		b.WriteByte('\n')
-		b.WriteString(falseExpr.sourceIf("elseif"))
-	} else {
-		b.WriteByte('\n')
-		b.WriteString("else")
-		writeIfBranch(&b, n.FalseExpr)
-	}
-
-	return b.String()
-}
-
-func (n AstExprIndexExpr) Source() string {
-	index := sourceExprPrec(n.Index, 0)
-	if strings.Contains(index, "\n") {
-		return sourceExprPostfix(n.Expr) + "[\n" + sourceIndent(index, 1) + "\n]"
-	}
-
-	return sourceExprPostfix(n.Expr) + "[" + index + "]"
-}
-
-func (n AstExprIndexName) Source() string {
-	return sourceExprPostfix(n.Expr) + string(n.Op) + n.Index
-}
-
-func (n AstExprInterpString) Source() string {
-	var b strings.Builder
-
-	b.WriteByte('`')
-
-	for i, str := range n.Strings {
-		b.WriteString(sourceInterpStringPart(str))
-
-		if i < len(n.Expressions) {
-			if expr := sourceExprPrec(n.Expressions[i], 0); strings.Contains(expr, "\n") {
-				b.WriteString("{\n")
-				b.WriteString(sourceIndent(expr, 1))
-				b.WriteString("\n}")
-			} else {
-				b.WriteByte('{')
-
-				// Luau rejects {{ in an interpolated string
-				if expr[0] == '{' {
-					b.WriteByte(' ')
-				}
-
-				b.WriteString(expr)
-				b.WriteByte('}')
-			}
-		}
-	}
-
-	b.WriteByte('`')
-
-	return b.String()
-}
-
-func (n AstExprInstantiate) Source() string {
-	return sourceExprPostfix(n.Expr) + "<<" + sourceTypeOrPackList(n.TypeArguments) + ">>"
-}
-
-func (n AstExprTable) Source() string {
-	// a table is on one line unless it has a comment, a trailing comma, or an item over several lines
-	if len(n.Items) > 0 && len(n.Comments) == 0 && n.Items[len(n.Items)-1].Separator != CommaSeparator {
-		if inline := sourceTableItemsInline(n.Items); !strings.Contains(inline, "\n") {
-			return "{ " + inline + " }"
-		}
-	}
-
-	body := sourceTableItems(n.Items, n.Comments)
-	if body == "" {
-		return "{}"
-	}
-
-	return "{\n" + sourceIndent(body, 1) + "\n}"
-}
-
-func (n AstExprTableItem) Source() string {
-	return sourceTableItem(n, false)
-}
-
 func (n AstExprTypeAssertion) Source() string {
 	return sourceExpr(n.Expr, precPrimary, false) + " :: " + n.Annotation.Source()
-}
-
-func (n AstExprUnary) Source() string {
-	op := sourceUnaryOp(n.Op)
-	expr := sourceExpr(n.Expr, precUnaryOperand, false)
-
-	// avoid producing a `--` comment from `- -x`
-	if op == "-" && strings.HasPrefix(expr, "-") {
-		return op + " " + expr
-	}
-
-	return op + expr
 }

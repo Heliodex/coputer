@@ -9,6 +9,36 @@ import (
 	"github.com/Heliodex/coputer/wallflower/client"
 )
 
+func TestStatusCodes(t *testing.T) {
+	var rets WebRets
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Write(rets.Encode())
+	}))
+
+	defer server.Close()
+
+	old := client.Communication
+	client.Communication.Addr = server.URL
+
+	defer func() {
+		client.Communication = old
+	}()
+
+	for code, want := range map[int]int{-1: 502, 0: 502, 200: 200, 404: 404, 99999: 502} {
+		rets = WebRets{
+			StatusCode: code,
+		}
+		w := httptest.NewRecorder()
+
+		handleRoute(w, httptest.NewRequest("GET", "http://prog-"+egPk+".localhost/", nil))
+
+		if w.Code != want {
+			t.Errorf("program status %d: expected %d, got %d", code, want, w.Code)
+		}
+	}
+}
+
 func TestValidateSubdomain(t *testing.T) {
 	tests := []struct {
 		hostname, name string
@@ -28,40 +58,13 @@ func TestValidateSubdomain(t *testing.T) {
 
 	for _, test := range tests {
 		pk, name, err := validateSubdomain(test.hostname)
-		if (err == nil) != test.ok {
+		if err == nil != test.ok {
 			t.Errorf("%s: unexpected error: %v", test.hostname, err)
 			continue
 		}
 
 		if test.ok && (name != test.name || pk.EncodeNoPrefix() != egPk) {
 			t.Errorf("%s: got name %q, public key %s", test.hostname, name, pk.Encode())
-		}
-	}
-}
-
-func TestStatusCodes(t *testing.T) {
-	var rets WebRets
-
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.Write(rets.Encode())
-	}))
-	defer server.Close()
-
-	old := client.Communication
-	client.Communication.Addr = server.URL
-
-	defer func() {
-		client.Communication = old
-	}()
-
-	for code, want := range map[int]int{200: 200, 404: 404, 0: 502, -1: 502, 99999: 502} {
-		rets = WebRets{StatusCode: code}
-		w := httptest.NewRecorder()
-
-		handleRoute(w, httptest.NewRequest("GET", "http://prog-"+egPk+".localhost/", nil))
-
-		if w.Code != want {
-			t.Errorf("program status %d: expected %d, got %d", code, want, w.Code)
 		}
 	}
 }

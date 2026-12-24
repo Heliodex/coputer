@@ -43,6 +43,59 @@ func asLocalFunction(n *AstStatLocal) (*AstStatLocalFunction, bool) {
 	}, true
 }
 
+// canReorder reports whether a run of declarations, each of one local with one value, means the same in any order: no two share a name, and none uses another's name.
+func canReorder(run []sourceStatUnit) bool {
+	for i := range run {
+		name := asStatLocal(run[i].stat).Vars[0].Name
+
+		for j := range run {
+			if other := asStatLocal(run[j].stat); i != j && (other.Vars[0].Name == name || referencesOuter(other.Values[0], name)) {
+				return false
+			}
+		}
+	}
+
+	return true
+}
+
+// exprEndsCallable reports whether a ( straight after expr, even on the next line, is parsed as calling it.
+func exprEndsCallable(expr AstExpr) bool {
+	switch e := expr.(type) {
+	case AstExprBinary:
+		return exprEndsCallable(e.Right)
+	case AstExprGroup:
+		return true
+	case AstExprIfElse:
+		return exprEndsCallable(e.FalseExpr)
+	case AstExprUnary:
+		return exprEndsCallable(e.Expr)
+	}
+
+	return sourcePostfixBase(expr)
+}
+
+// exprStartsParens reports whether expr is rendered with a ( at its start.
+func exprStartsParens(expr AstExpr) bool {
+	for {
+		switch e := expr.(type) {
+		case AstExprCall:
+			expr = e.Func
+		case AstExprGroup:
+			if expr = sourceUnwrapGroup(e); !sourcePostfixBase(expr) {
+				return true
+			}
+		case AstExprIndexExpr:
+			expr = e.Expr
+		case AstExprIndexName:
+			expr = e.Expr
+		case AstExprInstantiate:
+			expr = e.Expr
+		default:
+			return false
+		}
+	}
+}
+
 // flattenStatUnits lays units back out as a statement list and a comment list, assigning fresh line numbers in order so the units re-derive identically when rendering. Columns are preserved. Statements are retargeted in place; each comment gets a fresh location, leaving any shared locations untouched.
 func flattenStatUnits(header []Comment, units []sourceStatUnit) ([]AstStat, []Comment) {
 	var (
@@ -143,22 +196,6 @@ func asStatFunction(n *AstStatAssign) (*AstStatFunction, bool) {
 	}, true
 }
 
-// exprEndsCallable reports whether a ( straight after expr, even on the next line, is parsed as calling it.
-func exprEndsCallable(expr AstExpr) bool {
-	switch e := expr.(type) {
-	case AstExprBinary:
-		return exprEndsCallable(e.Right)
-	case AstExprGroup:
-		return true
-	case AstExprIfElse:
-		return exprEndsCallable(e.FalseExpr)
-	case AstExprUnary:
-		return exprEndsCallable(e.Expr)
-	}
-
-	return sourcePostfixBase(expr)
-}
-
 // statEndsCallable reports whether a statement starting with ( after stat is parsed as a call of the end of stat, unless a semicolon separates them.
 func statEndsCallable(stat AstStat) bool {
 	var exprs []AstExpr
@@ -177,28 +214,6 @@ func statEndsCallable(stat AstStat) bool {
 	}
 
 	return len(exprs) > 0 && exprEndsCallable(exprs[len(exprs)-1])
-}
-
-// exprStartsParens reports whether expr is rendered with a ( at its start.
-func exprStartsParens(expr AstExpr) bool {
-	for {
-		switch e := expr.(type) {
-		case AstExprCall:
-			expr = e.Func
-		case AstExprGroup:
-			if expr = sourceUnwrapGroup(e); !sourcePostfixBase(expr) {
-				return true
-			}
-		case AstExprIndexExpr:
-			expr = e.Expr
-		case AstExprIndexName:
-			expr = e.Expr
-		case AstExprInstantiate:
-			expr = e.Expr
-		default:
-			return false
-		}
-	}
 }
 
 // statStartsParens reports whether stat is rendered with a ( at its start.
@@ -454,21 +469,6 @@ func formatFuncValueBodies(attrs *[]AstAttr, body *AstStatBlock) {
 	formatBlock(body)
 }
 
-// canReorder reports whether a run of declarations, each of one local with one value, means the same in any order: no two share a name, and none uses another's name.
-func canReorder(run []sourceStatUnit) bool {
-	for i := range run {
-		name := asStatLocal(run[i].stat).Vars[0].Name
-
-		for j := range run {
-			if other := asStatLocal(run[j].stat); i != j && (other.Vars[0].Name == name || referencesOuter(other.Values[0], name)) {
-				return false
-			}
-		}
-	}
-
-	return true
-}
-
 // This file implements formatAST, the AST-to-AST transformation step of formatting. Parsing produces statements and comments in source order; formatAST reorders the top-level chunk (comment directives, `game:GetService` declarations and `require` declarations are each sorted) so that rendering only lays out already-ordered code. Run it between Parse and Source; Minify intentionally skips it and keeps source order.
 
 // formatAST returns result with its top-level block transformed, mirroring what renderRoot used to do while rendering: the header directives are pulled together and sorted, the leading runs of `game:GetService` and `require` declarations are sorted, and the header section is split off. Plain function assignments anywhere in the tree are rewritten as function declarations first, and empty `do end` blocks are dropped entirely. The statements and comments keep travelling together as units, so every comment stays attached to its statement.
@@ -484,7 +484,6 @@ func formatAST(result Result) Result {
 	sortHeaderDirectives(units)
 
 	header, serviceEnd, requireEnd := splitHeader(units)
-
 	if serviceEnd >= 2 {
 		run := units[:serviceEnd]
 

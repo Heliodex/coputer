@@ -60,6 +60,21 @@ type (
 	}
 )
 
+// DecodeAddrs reads addresses joined together by EncodeAddrs.
+func DecodeAddrs(b []byte) (mainAddr Address, altAddrs []Address, err error) {
+	if len(b) == 0 || len(b)%AddressLen != 0 {
+		return Address{}, nil, fmt.Errorf("invalid addresses length %d", len(b))
+	}
+
+	altAddrs = make([]Address, 0, len(b)/AddressLen-1)
+
+	for addr := range slices.Chunk(b[AddressLen:], AddressLen) {
+		altAddrs = append(altAddrs, Address(addr))
+	}
+
+	return Address(b[:AddressLen]), altAddrs, nil
+}
+
 // box returns the public key at its full size, with the leading zeroes that its proof of work guarantees.
 func (pk PK) box() *[32]byte {
 	b := new([32]byte)
@@ -85,10 +100,6 @@ func (pk PK) VerifyHash(sig HashSig, b []byte) (ok bool) {
 	return bytes.Equal(msg, hash[:])
 }
 
-func (p Peer) Equals(p2 Peer) bool {
-	return p.Pk == p2.Pk && p.MainAddr == p2.MainAddr && slices.Equal(p.AltAddrs, p2.AltAddrs)
-}
-
 // EncodeAddrs returns the peer's addresses joined together. The main address is always first.
 func (p Peer) EncodeAddrs() []byte {
 	b := make([]byte, 0, AddressLen*(1+len(p.AltAddrs)))
@@ -101,19 +112,8 @@ func (p Peer) EncodeAddrs() []byte {
 	return b
 }
 
-// DecodeAddrs reads addresses joined together by EncodeAddrs.
-func DecodeAddrs(b []byte) (mainAddr Address, altAddrs []Address, err error) {
-	if len(b) == 0 || len(b)%AddressLen != 0 {
-		return Address{}, nil, fmt.Errorf("invalid addresses length %d", len(b))
-	}
-
-	altAddrs = make([]Address, 0, len(b)/AddressLen-1)
-
-	for addr := range slices.Chunk(b[AddressLen:], AddressLen) {
-		altAddrs = append(altAddrs, Address(addr))
-	}
-
-	return Address(b[:AddressLen]), altAddrs, nil
+func (p Peer) Equals(p2 Peer) bool {
+	return p.Pk == p2.Pk && p.MainAddr == p2.MainAddr && slices.Equal(p.AltAddrs, p2.AltAddrs)
 }
 
 func (sk SK) Sign(msg []byte) (sig []byte) {
@@ -167,7 +167,6 @@ func Decrypt(kp Keypair, emsg []byte) (from Peer, msg []byte, err error) {
 	encryptedAddrs, ct := ct[:addrsEnc], ct[addrsEnc:]
 	// encrypted [16] with recipient pk
 	addrs, ok := box.Open(nil, encryptedAddrs, ZeroNonce, peerpk, &sk)
-
 	if !ok {
 		return Peer{}, nil, errors.New("addresses decryption failed")
 	}

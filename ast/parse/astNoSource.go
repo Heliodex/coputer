@@ -1196,7 +1196,6 @@ func (n AstExprError) String() string {
 	b.WriteString("ExprError\n")
 	b.WriteString(n.NodeLoc.String())
 	writeChildren(&b, "Expressions", n.Expressions)
-
 	fmt.Fprintf(&b, "MessageIndex: %d\n", n.MessageIndex)
 
 	return b.String()

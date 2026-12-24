@@ -82,7 +82,6 @@ func (e *CoError) Error() string {
 		sub, ok := e.Sub.(*CoError)
 		if !ok {
 			b.WriteString(e.Sub.Error())
-
 			return b.String()
 		}
 

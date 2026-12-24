@@ -37,7 +37,7 @@ func TestGetProfile(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			got, err := testClient(t, test.status, test.body).GetProfile(keys.PK{})
-			if (err == nil) != test.ok {
+			if err == nil != test.ok {
 				t.Fatal("unexpected error:", err)
 			}
 
@@ -55,7 +55,7 @@ func TestStatus(t *testing.T) {
 		http.StatusConflict: true,
 		http.StatusBadRequest: false,
 	} {
-		if _, err := testClient(t, status, "").StoreProgram(keys.PK{}, "a", nil); (err == nil) != ok {
+		if _, err := testClient(t, status, "").StoreProgram(keys.PK{}, "a", nil); err == nil != ok {
 			t.Errorf("store with status %d: %v", status, err)
 		}
 	}

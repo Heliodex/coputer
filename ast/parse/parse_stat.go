@@ -6,6 +6,98 @@ import (
 	"github.com/Heliodex/coputer/ast/lex"
 )
 
+// attribute ::= '@' NAME
+func (p *Parser) parseAttribute(attributes *Attrs) {
+	if p.token_type == lex.Attribute {
+		loc := p.snapshot()
+
+		var name string
+
+		if p.token_string != nil {
+			name = *p.token_string
+		}
+
+		type_ := p.validateAttribute(loc, name, *attributes, nil)
+
+		p.nextLexeme()
+
+		*attributes = append(*attributes, AstAttr{
+			NodeLoc: &NodeLoc{loc},
+			Type: type_,
+			Name: &name,
+		})
+
+		return
+	}
+
+	// attribute list ::= `@[' NAME [args] {`,' NAME [args]} `]'
+	open := p.get_lexeme()
+
+	p.nextLexeme()
+
+	if p.token_type == ']' {
+		loc := lex.Location{
+			Begin: open.Location.Begin,
+			End: p.token_location.End,
+		}
+
+		p.report(loc, "Attribute list cannot be empty")
+
+		// autocomplete expects at least one unknown attribute
+		*attributes = append(*attributes, AstAttr{
+			NodeLoc: &NodeLoc{loc},
+			Type: "Unknown",
+			Name: new(nameError),
+		})
+	} else {
+		for {
+			name := p.parseName("attribute name")
+			loc := name.Location
+
+			var args []AstExpr
+
+			switch p.token_type {
+			case lex.RawString, lex.QuotedString, '{', '(':
+				var argsLocation lex.Location
+
+				args, argsLocation = p.parseCallList()
+				loc.End = argsLocation.End
+
+				for _, arg := range args {
+					if !ConstantLiteral(arg) && !isLiteralTable(arg) {
+						p.report(argsLocation, "Only literals can be passed as arguments for attributes")
+					}
+				}
+			}
+
+			type_ := p.validateAttribute(name.Location, name.Name.Value, *attributes, args)
+			*attributes = append(*attributes, AstAttr{
+				NodeLoc: &NodeLoc{loc},
+				Type: type_,
+				Args: args,
+				Name: &name.Name.Value,
+			})
+
+			if p.token_type != ',' {
+				break
+			}
+
+			p.nextLexeme()
+		}
+	}
+
+	p.expectMatchAndConsume(']', open.Type, open.Location.Begin, nil)
+}
+
+// attributes ::= {attribute}
+func (p *Parser) parseAttributes() (attributes Attrs) {
+	for p.token_type == lex.Attribute || p.token_type == lex.AttributeOpen {
+		p.parseAttribute(&attributes)
+	}
+
+	return
+}
+
 // The core of the code
 
 func (p *Parser) parseBinding(isConst bool) Binding {
@@ -87,6 +179,163 @@ func (p *Parser) parseBindingList(result *[]Binding, allowDot3 bool, commaPositi
 	}
 
 	return false, nil, nil
+}
+
+// parseCompoundAssignment handles compound assignment operators
+func (p *Parser) parseCompoundAssignment(initial AstExpr, op BinaryOp) *AstStatCompoundAssign {
+	if !ExprLValues(initial) {
+		initial = p.reportLValueError(initial)
+	}
+
+	opPosition := p.token_location.Begin
+
+	p.nextLexeme()
+
+	value := p.parseExpr(0)
+	node := &AstStatCompoundAssign{
+		NodeLoc: &NodeLoc{
+			lex.Location{
+				Begin: initial.GetLocation().Begin,
+				End: value.GetLocation().End,
+			},
+		},
+		Op: op,
+		Var: initial,
+		Value: value,
+	}
+
+	p.storeCst(node, CstStatCompoundAssign{
+		OpPosition: opPosition,
+	})
+
+	return node
+}
+
+// explist ::= {exp `,'} exp
+func (p *Parser) parseExprList(result *[]AstExpr, commaPositions *[]lex.Position) {
+	*result = append(*result, p.parseExpr(0))
+
+	for p.token_type == ',' {
+		if commaPositions != nil {
+			*commaPositions = append(*commaPositions, p.token_location.Begin)
+		}
+
+		p.nextLexeme()
+
+		if p.token_type == ')' {
+			p.report(p.snapshot(), "Expected expression after ',' but got ')' instead")
+			break
+		}
+
+		*result = append(*result, p.parseExpr(0))
+	}
+}
+
+// parseAssignment handles varlist `=' explist
+func (p *Parser) parseAssignment(initial AstExpr) *AstStatAssign {
+	if !ExprLValues(initial) {
+		initial = p.reportLValueError(initial)
+	}
+
+	vars := []AstExpr{initial}
+
+	var varsCommaPositions []lex.Position
+
+	for p.token_type == ',' {
+		if p.storeCstData {
+			varsCommaPositions = append(varsCommaPositions, p.token_location.Begin)
+		}
+
+		p.nextLexeme()
+
+		expr := p.parsePrimaryExpr(true)
+		if !ExprLValues(expr) {
+			expr = p.reportLValueError(expr)
+		}
+
+		vars = append(vars, expr)
+	}
+
+	equalsPosition := p.token_location.Begin
+
+	p.expectAndConsume('=', "assignment")
+
+	var (
+		values []AstExpr
+		valuesCommaPositions []lex.Position
+	)
+	p.parseExprList(&values, &valuesCommaPositions)
+
+	endLoc := initial.GetLocation()
+
+	if len(values) > 0 {
+		endLoc = values[len(values)-1].GetLocation()
+	}
+
+	node := &AstStatAssign{
+		NodeLoc: &NodeLoc{
+			lex.Location{
+				Begin: initial.GetLocation().Begin,
+				End: endLoc.End,
+			},
+		},
+		Vars: vars,
+		Values: values,
+	}
+
+	p.storeCst(node, CstStatAssign{
+		VarsCommaPositions: varsCommaPositions,
+		EqualsPosition: equalsPosition,
+		ValuesCommaPositions: valuesCommaPositions,
+	})
+
+	return node
+}
+
+// parseReturn parses `return [explist]'
+func (p *Parser) parseReturn() *AstStatReturn {
+	start := p.snapshot()
+
+	p.nextLexeme()
+
+	var (
+		list []AstExpr
+		commaPositions []lex.Position
+	)
+
+	if !BlockFollow[p.token_type] && p.token_type != ';' {
+		p.parseExprList(&list, &commaPositions)
+	}
+
+	end := start.End
+
+	if len(list) > 0 {
+		end = list[len(list)-1].GetLocation().End
+	}
+
+	node := &AstStatReturn{
+		NodeLoc: &NodeLoc{
+			lex.Location{
+				Begin: start.Begin,
+				End: end,
+			},
+		},
+		List: list,
+	}
+
+	p.storeCst(node, CstStatReturn{
+		CommaPositions: commaPositions,
+	})
+
+	if len(p.functionStack) == 1 {
+		if len(p.declaredExportBindings) > 0 {
+			p.report(node.GetLocation(), "Exporting values is not compatible with top-level return (export/return conflict)")
+		}
+
+		p.hasModuleReturn = true
+	}
+
+	return node
 }
 
 // stat ::=
@@ -673,98 +922,6 @@ func (p *Parser) parseFunctionStat(attributes Attrs) *AstStatFunction {
 	return node
 }
 
-// attribute ::= '@' NAME
-func (p *Parser) parseAttribute(attributes *Attrs) {
-	if p.token_type == lex.Attribute {
-		loc := p.snapshot()
-
-		var name string
-
-		if p.token_string != nil {
-			name = *p.token_string
-		}
-
-		type_ := p.validateAttribute(loc, name, *attributes, nil)
-
-		p.nextLexeme()
-
-		*attributes = append(*attributes, AstAttr{
-			NodeLoc: &NodeLoc{loc},
-			Type: type_,
-			Name: &name,
-		})
-
-		return
-	}
-
-	// attribute list ::= `@[' NAME [args] {`,' NAME [args]} `]'
-	open := p.get_lexeme()
-
-	p.nextLexeme()
-
-	if p.token_type == ']' {
-		loc := lex.Location{
-			Begin: open.Location.Begin,
-			End: p.token_location.End,
-		}
-
-		p.report(loc, "Attribute list cannot be empty")
-
-		// autocomplete expects at least one unknown attribute
-		*attributes = append(*attributes, AstAttr{
-			NodeLoc: &NodeLoc{loc},
-			Type: "Unknown",
-			Name: new(nameError),
-		})
-	} else {
-		for {
-			name := p.parseName("attribute name")
-			loc := name.Location
-
-			var args []AstExpr
-
-			switch p.token_type {
-			case lex.RawString, lex.QuotedString, '{', '(':
-				var argsLocation lex.Location
-
-				args, argsLocation = p.parseCallList()
-				loc.End = argsLocation.End
-
-				for _, arg := range args {
-					if !ConstantLiteral(arg) && !isLiteralTable(arg) {
-						p.report(argsLocation, "Only literals can be passed as arguments for attributes")
-					}
-				}
-			}
-
-			type_ := p.validateAttribute(name.Location, name.Name.Value, *attributes, args)
-			*attributes = append(*attributes, AstAttr{
-				NodeLoc: &NodeLoc{loc},
-				Type: type_,
-				Args: args,
-				Name: &name.Name.Value,
-			})
-
-			if p.token_type != ',' {
-				break
-			}
-
-			p.nextLexeme()
-		}
-	}
-
-	p.expectMatchAndConsume(']', open.Type, open.Location.Begin, nil)
-}
-
-// attributes ::= {attribute}
-func (p *Parser) parseAttributes() (attributes Attrs) {
-	for p.token_type == lex.Attribute || p.token_type == lex.AttributeOpen {
-		p.parseAttribute(&attributes)
-	}
-
-	return
-}
-
 // attributes local function Name funcbody
 // attributes function funcname funcbody
 // attributes `declare function' Name`(' [parlist] `)' [`:` Type]
@@ -954,7 +1111,6 @@ func (p *Parser) parseLocal(start lex.Location, keywordPosition lex.Position, at
 		names []Binding
 		varsCommaPositions []lex.Position
 	)
-
 	p.parseBindingList(&names, false, &varsCommaPositions, nil, nil, isConst)
 
 	p.matchRecovery['=']--
@@ -970,7 +1126,6 @@ func (p *Parser) parseLocal(start lex.Location, keywordPosition lex.Position, at
 		equalsSignLocation = &loc
 
 		p.nextLexeme()
-
 		p.parseExprList(&values, &valuesCommaPositions)
 	}
 
@@ -1017,52 +1172,6 @@ func (p *Parser) parseLocal(start lex.Location, keywordPosition lex.Position, at
 	// declaration as-is, as it's still reasonable syntactically.
 	if isConst && !isEnoughValues(values, len(vars)) {
 		p.report(node.GetLocation(), "Missing initializer in const declaration")
-	}
-
-	return node
-}
-
-// parseReturn parses `return [explist]'
-func (p *Parser) parseReturn() *AstStatReturn {
-	start := p.snapshot()
-
-	p.nextLexeme()
-
-	var (
-		list []AstExpr
-		commaPositions []lex.Position
-	)
-
-	if !BlockFollow[p.token_type] && p.token_type != ';' {
-		p.parseExprList(&list, &commaPositions)
-	}
-
-	end := start.End
-
-	if len(list) > 0 {
-		end = list[len(list)-1].GetLocation().End
-	}
-
-	node := &AstStatReturn{
-		NodeLoc: &NodeLoc{
-			lex.Location{
-				Begin: start.Begin,
-				End: end,
-			},
-		},
-		List: list,
-	}
-
-	p.storeCst(node, CstStatReturn{
-		CommaPositions: commaPositions,
-	})
-
-	if len(p.functionStack) == 1 {
-		if len(p.declaredExportBindings) > 0 {
-			p.report(node.GetLocation(), "Exporting values is not compatible with top-level return (export/return conflict)")
-		}
-
-		p.hasModuleReturn = true
 	}
 
 	return node
@@ -1181,118 +1290,6 @@ func (p *Parser) parseTypeFunction(start lex.Location, exported bool, typeKeywor
 	p.storeCst(node, CstStatTypeFunction{
 		TypeKeywordPosition: typeKeywordPosition,
 		FunctionKeywordPosition: matchFn.Location.Begin,
-	})
-
-	return node
-}
-
-// explist ::= {exp `,'} exp
-func (p *Parser) parseExprList(result *[]AstExpr, commaPositions *[]lex.Position) {
-	*result = append(*result, p.parseExpr(0))
-
-	for p.token_type == ',' {
-		if commaPositions != nil {
-			*commaPositions = append(*commaPositions, p.token_location.Begin)
-		}
-
-		p.nextLexeme()
-
-		if p.token_type == ')' {
-			p.report(p.snapshot(), "Expected expression after ',' but got ')' instead")
-			break
-		}
-
-		*result = append(*result, p.parseExpr(0))
-	}
-}
-
-// parseAssignment handles varlist `=' explist
-func (p *Parser) parseAssignment(initial AstExpr) *AstStatAssign {
-	if !ExprLValues(initial) {
-		initial = p.reportLValueError(initial)
-	}
-
-	vars := []AstExpr{initial}
-
-	var varsCommaPositions []lex.Position
-
-	for p.token_type == ',' {
-		if p.storeCstData {
-			varsCommaPositions = append(varsCommaPositions, p.token_location.Begin)
-		}
-
-		p.nextLexeme()
-
-		expr := p.parsePrimaryExpr(true)
-		if !ExprLValues(expr) {
-			expr = p.reportLValueError(expr)
-		}
-
-		vars = append(vars, expr)
-	}
-
-	equalsPosition := p.token_location.Begin
-
-	p.expectAndConsume('=', "assignment")
-
-	var (
-		values []AstExpr
-		valuesCommaPositions []lex.Position
-	)
-
-	p.parseExprList(&values, &valuesCommaPositions)
-
-	endLoc := initial.GetLocation()
-
-	if len(values) > 0 {
-		endLoc = values[len(values)-1].GetLocation()
-	}
-
-	node := &AstStatAssign{
-		NodeLoc: &NodeLoc{
-			lex.Location{
-				Begin: initial.GetLocation().Begin,
-				End: endLoc.End,
-			},
-		},
-		Vars: vars,
-		Values: values,
-	}
-
-	p.storeCst(node, CstStatAssign{
-		VarsCommaPositions: varsCommaPositions,
-		EqualsPosition: equalsPosition,
-		ValuesCommaPositions: valuesCommaPositions,
-	})
-
-	return node
-}
-
-// parseCompoundAssignment handles compound assignment operators
-func (p *Parser) parseCompoundAssignment(initial AstExpr, op BinaryOp) *AstStatCompoundAssign {
-	if !ExprLValues(initial) {
-		initial = p.reportLValueError(initial)
-	}
-
-	opPosition := p.token_location.Begin
-
-	p.nextLexeme()
-
-	value := p.parseExpr(0)
-	node := &AstStatCompoundAssign{
-		NodeLoc: &NodeLoc{
-			lex.Location{
-				Begin: initial.GetLocation().Begin,
-				End: value.GetLocation().End,
-			},
-		},
-		Op: op,
-		Var: initial,
-		Value: value,
-	}
-
-	p.storeCst(node, CstStatCompoundAssign{
-		OpPosition: opPosition,
 	})
 
 	return node

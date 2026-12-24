@@ -55,6 +55,12 @@ func TestBundle(t *testing.T) {
 	}
 }
 
+func TestBundleEmptyDir(t *testing.T) {
+	if _, err := Bundle(t.TempDir()); err == nil {
+		t.Error("expected an error for a directory without an entrypoint")
+	}
+}
+
 func TestBundlePaths(t *testing.T) {
 	want, err := Bundle(testpath + "/web1")
 	if err != nil {
@@ -69,18 +75,11 @@ func TestBundlePaths(t *testing.T) {
 	t.Chdir(testpath)
 
 	for _, path := range []string{"web1", "web1/", "./web1", "../programs/web1", filepath.Join(abs, "web1")} {
-		b, err := Bundle(path)
-		if err != nil {
+		if b, err := Bundle(path); err != nil {
 			t.Errorf("bundle %s: %v", path, err)
 		} else if !bytes.Equal(b, want) {
 			t.Errorf("bundle %s differs from the others", path)
 		}
-	}
-}
-
-func TestBundleEmptyDir(t *testing.T) {
-	if _, err := Bundle(t.TempDir()); err == nil {
-		t.Error("expected an error for a directory without an entrypoint")
 	}
 }
 

@@ -15,6 +15,70 @@ import (
 	"github.com/Heliodex/coputer/litecode/vm/compile"
 )
 
+// Programs share the libraries and a compiler's cache, and run at the same time. This is only useful with the race detector.
+func TestConcurrent(t *testing.T) {
+	dir := t.TempDir()
+
+	for name, src := range map[string]string{
+		"main": "local n = 0\nfor _, lib in { math, string, table } do for k in lib do n += 1 end end\nreturn require('./module') and n\n",
+		"module": "return {}\n",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name)+compile.Ext, []byte(src), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	c := compile.MakeCompiler(1)
+
+	var wg sync.WaitGroup
+
+	for range 8 {
+		wg.Go(func() {
+			p, err := compile.Compile(c, filepath.Join(dir, "main"))
+			if err != nil {
+				t.Error(err)
+				return
+			}
+
+			co, _ := Load(p, nil, TestArgs{})
+
+			if _, err := co.Resume(); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+
+	wg.Wait()
+}
+
+func TestPanic(t *testing.T) {
+	co := Coroutine{
+		YieldChan: make(chan internal.Yield, 1),
+	}
+	co.Function = fn(func(*Coroutine, ...Val) ([]Val, error) {
+		panic("oh no")
+	})
+
+	if _, err := co.Resume(); err == nil || err.Error() != "internal error: oh no" {
+		t.Errorf("expected internal error, got %v", err)
+	}
+}
+
+// expectGoroutines waits for the number of goroutines to go back down to n.
+func expectGoroutines(t *testing.T, n int) {
+	t.Helper()
+
+	for range 200 {
+		if runtime.NumGoroutine() <= n {
+			return
+		}
+
+		time.Sleep(10 * time.Millisecond)
+	}
+
+	t.Errorf("%d goroutines left, expected %d", runtime.NumGoroutine(), n)
+}
+
 // loadSource loads a program from its files, the first of which is called main.
 func loadSource(t *testing.T, files map[string]string) (*Coroutine, func()) {
 	t.Helper()
@@ -37,35 +101,30 @@ func loadSource(t *testing.T, files map[string]string) (*Coroutine, func()) {
 	return &co, cancel
 }
 
-// expectGoroutines waits for the number of goroutines to go back down to n.
-func expectGoroutines(t *testing.T, n int) {
-	t.Helper()
-
-	for range 200 {
-		if runtime.NumGoroutine() <= n {
-			return
-		}
-
-		time.Sleep(10 * time.Millisecond)
-	}
-
-	t.Errorf("%d goroutines left, expected %d", runtime.NumGoroutine(), n)
-}
-
 // A cancelled program must stop even if it never calls anything. The cancellation check lives at loop back-edges, so this covers each loop form the compiler emits: JUMPBACK (while/repeat), FORNLOOP (numeric for) and FORGLOOP (generic for). It must also stop wherever the loop is.
 func TestCancel(t *testing.T) {
 	const loop = "local n = 0\nwhile true do n += 1 end\n"
 
 	programs := map[string]map[string]string{
-		"coroutine": {"main": "coroutine.wrap(function() " + loop + " end)()\n"},
-		"forgen": {"main": "local function it() return 1 end\nlocal n = 0\nfor v in it do n += v end\n"},
-		"fornum": {"main": "local n = 0\nfor i = 1, math.huge do n += 1 end\n"},
+		"coroutine": {
+			"main": "coroutine.wrap(function() " + loop + " end)()\n",
+		},
+		"forgen": {
+			"main": "local function it() return 1 end\nlocal n = 0\nfor v in it do n += v end\n",
+		},
+		"fornum": {
+			"main": "local n = 0\nfor i = 1, math.huge do n += 1 end\n",
+		},
 		"module": {
 			"main": "require('./module')\n",
 			"module": loop,
 		},
-		"repeat": {"main": "local n = 0\nrepeat n += 1 until false\n"},
-		"while": {"main": loop},
+		"repeat": {
+			"main": "local n = 0\nrepeat n += 1 until false\n",
+		},
+		"while": {
+			"main": loop,
+		},
 	}
 
 	for name, files := range programs {
@@ -112,9 +171,8 @@ func TestGoroutinesEnd(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			before := runtime.NumGoroutine()
 			co, cancel := loadSource(t, map[string]string{"main": src})
-			_, err := co.Resume()
 
-			if strings.Contains(name, "error") != (err != nil) {
+			if _, err := co.Resume(); strings.Contains(name, "error") != (err != nil) {
 				t.Errorf("unexpected error: %v", err)
 			}
 
@@ -141,52 +199,5 @@ func TestStackOverflow(t *testing.T) {
 				t.Error("expected stack overflow")
 			}
 		})
-	}
-}
-
-// Programs share the libraries and a compiler's cache, and run at the same time. This is only useful with the race detector.
-func TestConcurrent(t *testing.T) {
-	dir := t.TempDir()
-
-	for name, src := range map[string]string{
-		"main": "local n = 0\nfor _, lib in { math, string, table } do for k in lib do n += 1 end end\nreturn require('./module') and n\n",
-		"module": "return {}\n",
-	} {
-		if err := os.WriteFile(filepath.Join(dir, name)+compile.Ext, []byte(src), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-
-	c := compile.MakeCompiler(1)
-
-	var wg sync.WaitGroup
-
-	for range 8 {
-		wg.Go(func() {
-			p, err := compile.Compile(c, filepath.Join(dir, "main"))
-			if err != nil {
-				t.Error(err)
-				return
-			}
-
-			co, _ := Load(p, nil, TestArgs{})
-
-			if _, err := co.Resume(); err != nil {
-				t.Error(err)
-			}
-		})
-	}
-
-	wg.Wait()
-}
-
-func TestPanic(t *testing.T) {
-	co := Coroutine{YieldChan: make(chan internal.Yield, 1)}
-	co.Function = fn(func(*Coroutine, ...Val) ([]Val, error) {
-		panic("oh no")
-	})
-
-	if _, err := co.Resume(); err == nil || err.Error() != "internal error: oh no" {
-		t.Errorf("expected internal error, got %v", err)
 	}
 }

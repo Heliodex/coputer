@@ -31,35 +31,6 @@ const (
 
 var errInvalidKeyType = errors.New("invalid key type")
 
-// encodeKey returns the digits of a key, in hyphen-separated sections.
-func encodeKey(k []byte, sectionLength int) string {
-	digits := make([]byte, keySections*sectionLength) // least significant first
-
-	for _, b := range k {
-		carry := uint(b)
-
-		for i := range digits {
-			carry += uint(digits[i]) << 8
-			digits[i] = byte(carry % base)
-			carry /= base
-		}
-	}
-
-	for i, d := range digits {
-		digits[i] = alphabet[d]
-	}
-
-	slices.Reverse(digits)
-
-	sections := make([]string, 0, keySections)
-
-	for section := range slices.Chunk(digits, sectionLength) {
-		sections = append(sections, string(section))
-	}
-
-	return strings.Join(sections, "-")
-}
-
 // decodeKey fills k with the key represented by the hyphen-separated sections of a string.
 func decodeKey(k []byte, key string, sectionLength int) error {
 	if expectedLength := keySections*(sectionLength+1) - 1; len(key) != expectedLength {
@@ -130,6 +101,35 @@ func DecodeSK(key string) (SK, error) {
 	}
 
 	return DecodeSKNoPrefix(k)
+}
+
+// encodeKey returns the digits of a key, in hyphen-separated sections.
+func encodeKey(k []byte, sectionLength int) string {
+	digits := make([]byte, keySections*sectionLength) // least significant first
+
+	for _, b := range k {
+		carry := uint(b)
+
+		for i := range digits {
+			carry += uint(digits[i]) << 8
+			digits[i] = byte(carry % base)
+			carry /= base
+		}
+	}
+
+	for i, d := range digits {
+		digits[i] = alphabet[d]
+	}
+
+	slices.Reverse(digits)
+
+	sections := make([]string, 0, keySections)
+
+	for section := range slices.Chunk(digits, sectionLength) {
+		sections = append(sections, string(section))
+	}
+
+	return strings.Join(sections, "-")
 }
 
 func (pk PK) EncodeNoPrefix() string {

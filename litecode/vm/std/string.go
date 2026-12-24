@@ -44,41 +44,6 @@ var Libstring = NewLib([]Function{
 	MakeFn("upper", string_upper),
 })
 
-// writeString adds to a string being built, unless it would get longer than strings can be.
-func writeString(b *strings.Builder, s string) error {
-	if len(s) > maxStringSize-b.Len() {
-		return errTooBig
-	}
-
-	b.WriteString(s)
-
-	return nil
-}
-
-func quote(s string) string {
-	var b strings.Builder
-
-	b.WriteByte('"')
-
-	for i := range len(s) {
-		switch w := s[i]; w {
-		case '\n', '"', '\\':
-			b.WriteByte('\\')
-			b.WriteByte(w)
-		case '\r':
-			b.WriteString("\\r")
-		case 0:
-			b.WriteString("\\000")
-		default:
-			b.WriteByte(w)
-		}
-	}
-
-	b.WriteByte('"')
-
-	return b.String()
-}
-
 // pad fills an item to the width of the format, putting zeros between the sign or base prefix and the rest.
 func (f formatSpec) pad(prefix, body string, zero bool) string {
 	n := f.width - len(prefix) - len(body)
@@ -93,19 +58,6 @@ func (f formatSpec) pad(prefix, body string, zero bool) string {
 	}
 
 	return strings.Repeat(" ", n) + prefix + body
-}
-
-func (f formatSpec) sign(negative bool) string {
-	switch {
-	case negative:
-		return "-"
-	case f.plus:
-		return "+"
-	case f.space:
-		return " "
-	}
-
-	return ""
 }
 
 func (f formatSpec) integer(prefix string, v uint64, base int) string {
@@ -126,6 +78,19 @@ func (f formatSpec) integer(prefix string, v uint64, base int) string {
 	}
 
 	return f.pad(prefix, digits, f.zero && f.prec < 0)
+}
+
+func (f formatSpec) sign(negative bool) string {
+	switch {
+	case negative:
+		return "-"
+	case f.plus:
+		return "+"
+	case f.space:
+		return " "
+	}
+
+	return ""
 }
 
 func (f formatSpec) float(n float64, verb byte) string {
@@ -153,6 +118,296 @@ func (f formatSpec) float(n float64, verb byte) string {
 	return f.pad(sign, strconv.FormatFloat(n, verb, prec, 64), f.zero)
 }
 
+// stole from ctype
+func isalpha(c byte) bool {
+	return c|32-'a' < 26
+}
+
+func iscntrl(c byte) bool {
+	return c < ' ' || c == 127
+}
+
+func isdigit(c byte) bool {
+	return c-'0' < 10
+}
+
+func isalnum(c byte) bool {
+	return isalpha(c) || isdigit(c)
+}
+
+func isgraph(c byte) bool {
+	return c-'!' < 94
+}
+
+func islower(c byte) bool {
+	return c-'a' < 26
+}
+
+func ispunct(c byte) bool {
+	return isgraph(c) && !isalnum(c)
+}
+
+func isspace(c byte) bool {
+	return c == ' ' || c-'\t' < 5
+}
+
+func isupper(c byte) bool {
+	return c-'A' < 26
+}
+
+func isxdigit(c byte) bool {
+	return isdigit(c) || c|32-'a' < 6
+}
+
+// mapBytes applies a function to every byte of a string, as strings are not necessarily UTF-8.
+func mapBytes(s string, f func(byte) byte) string {
+	bs := []byte(s)
+
+	for i, c := range bs {
+		bs[i] = f(c)
+	}
+
+	return string(bs)
+}
+
+func quote(s string) string {
+	var b strings.Builder
+
+	b.WriteByte('"')
+
+	for i := range len(s) {
+		switch w := s[i]; w {
+		case '\n', '"', '\\':
+			b.WriteByte('\\')
+			b.WriteByte(w)
+		case '\r':
+			b.WriteString("\\r")
+		case 0:
+			b.WriteString("\\000")
+		default:
+			b.WriteByte(w)
+		}
+	}
+
+	b.WriteByte('"')
+
+	return b.String()
+}
+
+// scanDigits reads a number of up to 2 digits from i, returning the index after it.
+func scanDigits(s string, i int) (n, end int) {
+	for end = i; end < min(i+2, len(s)) && isdigit(s[end]); end++ {
+		n = n*10 + int(s[end]-'0')
+	}
+
+	return
+}
+
+// scanformat parses the part of a format item before the conversion, returning the index of the conversion. This is the length of the format if the conversion is missing.
+func scanformat(strfrmt string) (f formatSpec, p int, err error) {
+	const flags = "-+ #0"
+
+	for ; p < len(strfrmt) && strings.IndexByte(flags, strfrmt[p]) != -1; p++ {
+		switch strfrmt[p] {
+		case '-':
+			f.minus = true
+		case '+':
+			f.plus = true
+		case ' ':
+			f.space = true
+		case '#':
+			f.alt = true
+		case '0':
+			f.zero = true
+		}
+	}
+
+	if p > len(flags) {
+		return f, 0, errors.New("invalid format (repeated flags)")
+	}
+
+	f.width, p = scanDigits(strfrmt, p)
+	f.prec = -1
+
+	if p < len(strfrmt) && strfrmt[p] == '.' {
+		f.prec, p = scanDigits(strfrmt, p+1)
+	}
+
+	if p < len(strfrmt) && isdigit(strfrmt[p]) {
+		return f, 0, errors.New("invalid format (width or precision too long)")
+	}
+
+	return
+}
+
+func string_char(args Args) (r []Val, err error) {
+	l := len(args.List)
+	bytes := make([]byte, l)
+
+	for i := range l {
+		c := args.getInt()
+		if c != int(byte(c)) {
+			return nil, args.invalidArg(i+1, "invalid value")
+		}
+
+		bytes[i] = byte(c)
+	}
+
+	return args.Rets(Str(string(bytes))), nil
+}
+
+func string_find(args Args) (r []Val, err error) {
+	s, p := args.GetString(), args.GetString()
+	i := args.getInt(1)
+	plain := !falsy(args.GetAny(NilVal))
+
+	return stringFindAux(s, p, i, plain, true)
+}
+
+func string_gmatch(args Args) (r []Val, err error) {
+	s, p := args.GetString(), args.GetString()
+	ls := len(s)
+
+	var start int
+
+	gmatch := func(args Args) (r []Val, err error) {
+		for caps := (&captures{}); start <= ls; start++ {
+			caps.level = 0
+
+			end, err := matchPos(s, p, start, 0, caps)
+			if err != nil {
+				return nil, err
+			}
+
+			if end == -1 {
+				continue
+			}
+
+			// we got a match
+			r, err = pushCaptures(caps, s, start, end, false)
+			start = max(start+1, end)
+
+			return r, err
+		}
+
+		return
+	}
+
+	return args.Rets(FnVal(MakeFn("gmatch", gmatch))), nil
+}
+
+func string_len(args Args) (r []Val, err error) {
+	s := args.GetString()
+
+	return args.Rets(Num(float64(len(s)))), nil
+}
+
+func string_match(args Args) (r []Val, err error) {
+	s, p := args.GetString(), args.GetString()
+	i := args.getInt(1)
+
+	return stringFindAux(s, p, i, false, false)
+}
+
+func string_posrelat(pos, l int) int {
+	// relative string position: negative means back from end
+	if pos < 0 {
+		pos += l + 1
+	}
+
+	return max(0, pos)
+}
+
+func string_byte(args Args) (bytes []Val, err error) {
+	s := args.GetString()
+	posi := string_posrelat(args.getInt(1), len(s))
+	pose := string_posrelat(args.getInt(float64(posi)), len(s))
+	posi, pose = max(posi, 1), min(pose, len(s))
+
+	if posi > pose {
+		return // empty interval; return no values
+	}
+
+	if pose-posi >= maxResults {
+		return nil, errSliceTooLong
+	}
+
+	bytes = make([]Val, pose-posi+1)
+
+	for i := range bytes {
+		bytes[i] = Num(float64(s[posi-1+i]))
+	}
+
+	return
+}
+
+func string_rep(args Args) (r []Val, err error) {
+	s := args.GetString()
+	n := max(args.getInt(), 0)
+
+	if len(s)*n > maxStringSize {
+		return nil, errors.New("resulting string too large")
+	}
+
+	return args.Rets(Str(strings.Repeat(s, n))), nil
+}
+
+func string_reverse(args Args) (r []Val, err error) {
+	s := args.GetString()
+	rs := []byte(s) // []rune(s)
+
+	for i, j := 0, len(rs)-1; i < j; i, j = i+1, j-1 {
+		rs[i], rs[j] = rs[j], rs[i]
+	}
+
+	return args.Rets(Str(string(rs))), nil
+}
+
+func string_split(args Args) (r []Val, err error) {
+	s := args.GetString()
+	separator := args.GetString(",")
+	n := len(s) // an empty separator splits every byte
+
+	if separator != "" {
+		n = strings.Count(s, separator) + 1
+	}
+
+	if n > maxTableSize {
+		return nil, errTableOverflow
+	}
+
+	a := make([]Val, n)
+
+	for i := range a {
+		if separator == "" {
+			a[i] = Str(s[i:][:1])
+			continue
+		}
+
+		var part string
+
+		part, s, _ = strings.Cut(s, separator)
+		a[i] = Str(part)
+	}
+
+	return args.Rets(TableVal(&Table{
+		List: a,
+	})), nil
+}
+
+func string_sub(args Args) (r []Val, err error) {
+	s := args.GetString()
+	l := len(s)
+	start, end := string_posrelat(args.getInt(), l), string_posrelat(args.getInt(-1), l)
+	start, end = max(start, 1), min(end, l)
+
+	if end < start {
+		return args.Rets(Str("")), nil
+	}
+
+	return args.Rets(Str(s[start-1 : end])), nil
+}
+
 // toUint64 converts a number to a 64-bit integer, wrapping negative numbers.
 func toUint64(n float64) uint64 {
 	switch {
@@ -168,6 +423,7 @@ func toUint64(n float64) uint64 {
 // formatItem formats the next argument. The conversion is empty if the format ends before it.
 func formatItem(args *Args, f formatSpec, conversion string) (string, error) {
 	var verb byte
+
 	if conversion != "" {
 		verb = conversion[0]
 	}
@@ -199,7 +455,9 @@ func formatItem(args *Args, f formatSpec, conversion string) (string, error) {
 	case 's':
 		s := args.GetString()
 		// no format necessary to begin with, or no precision and string is too long to be formatted
-		if f == (formatSpec{prec: -1}) || f.prec < 0 && len(s) >= 100 {
+		if f == (formatSpec{
+			prec: -1,
+		}) || f.prec < 0 && len(s) >= 100 {
 			return s, nil
 		}
 
@@ -220,17 +478,94 @@ func formatItem(args *Args, f formatSpec, conversion string) (string, error) {
 	return "", errors.New("invalid option '%" + conversion + "' to 'format'")
 }
 
-// stole from ctype
-func isalpha(c byte) bool {
-	return c|32-'a' < 26
+func tolower(c byte) byte {
+	if isupper(c) {
+		return c + 'a' - 'A'
+	}
+
+	return c
 }
 
-func iscntrl(c byte) bool {
-	return c < ' ' || c == 127
+func string_lower(args Args) (r []Val, err error) {
+	s := args.GetString()
+
+	return args.Rets(Str(mapBytes(s, tolower))), nil
 }
 
-func isdigit(c byte) bool {
-	return c-'0' < 10
+func toupper(c byte) byte {
+	if islower(c) {
+		return c + 'A' - 'a'
+	}
+
+	return c
+}
+
+func string_upper(args Args) (r []Val, err error) {
+	s := args.GetString()
+
+	return args.Rets(Str(mapBytes(s, toupper))), nil
+}
+
+// writeString adds to a string being built, unless it would get longer than strings can be.
+func writeString(b *strings.Builder, s string) error {
+	if len(s) > maxStringSize-b.Len() {
+		return errTooBig
+	}
+
+	b.WriteString(s)
+
+	return nil
+}
+
+func Fmtstring(strfrmt string, args Args) (string, error) {
+	var b strings.Builder
+
+	for {
+		text, rest, found := strings.Cut(strfrmt, "%")
+
+		if err := writeString(&b, text); err != nil {
+			return "", err
+		}
+
+		if !found {
+			return b.String(), nil
+		}
+
+		if strings.HasPrefix(rest, "%") {
+			b.WriteByte(l_esc) // %%
+
+			strfrmt = rest[1:]
+
+			continue
+		}
+
+		var sub string
+
+		if strings.HasPrefix(rest, "*") {
+			sub = ToString(args.GetAny())
+			strfrmt = rest[1:]
+		} else {
+			// format item
+			args.CheckNextArg()
+
+			f, p, err := scanformat(rest)
+			if err != nil {
+				return "", err
+			}
+
+			end := min(p+1, len(rest))
+
+			if sub, err = formatItem(&args, f, rest[p:end]); err != nil {
+				return "", err
+			}
+
+			strfrmt = rest[end:]
+		}
+
+		if err := writeString(&b, sub); err != nil {
+			return "", err
+		}
+	}
 }
 
 func add_s(caps *captures, b *strings.Builder, s string, si, ei int, news string) error {
@@ -306,154 +641,6 @@ func add_value(caps *captures, b *strings.Builder, co *Coroutine, s string, si, 
 	return writeString(b, news) // add result to accumulator
 }
 
-func isalnum(c byte) bool {
-	return isalpha(c) || isdigit(c)
-}
-
-func isgraph(c byte) bool {
-	return c-'!' < 94
-}
-
-func islower(c byte) bool {
-	return c-'a' < 26
-}
-
-func ispunct(c byte) bool {
-	return isgraph(c) && !isalnum(c)
-}
-
-func isspace(c byte) bool {
-	return c == ' ' || c-'\t' < 5
-}
-
-func isupper(c byte) bool {
-	return c-'A' < 26
-}
-
-func isxdigit(c byte) bool {
-	return isdigit(c) || c|32-'a' < 6
-}
-
-// scanDigits reads a number of up to 2 digits from i, returning the index after it.
-func scanDigits(s string, i int) (n, end int) {
-	for end = i; end < min(i+2, len(s)) && isdigit(s[end]); end++ {
-		n = n*10 + int(s[end]-'0')
-	}
-
-	return
-}
-
-// scanformat parses the part of a format item before the conversion, returning the index of the conversion. This is the length of the format if the conversion is missing.
-func scanformat(strfrmt string) (f formatSpec, p int, err error) {
-	const flags = "-+ #0"
-
-	for ; p < len(strfrmt) && strings.IndexByte(flags, strfrmt[p]) != -1; p++ {
-		switch strfrmt[p] {
-		case '-':
-			f.minus = true
-		case '+':
-			f.plus = true
-		case ' ':
-			f.space = true
-		case '#':
-			f.alt = true
-		case '0':
-			f.zero = true
-		}
-	}
-
-	if p > len(flags) {
-		return f, 0, errors.New("invalid format (repeated flags)")
-	}
-
-	f.width, p = scanDigits(strfrmt, p)
-	f.prec = -1
-
-	if p < len(strfrmt) && strfrmt[p] == '.' {
-		f.prec, p = scanDigits(strfrmt, p+1)
-	}
-
-	if p < len(strfrmt) && isdigit(strfrmt[p]) {
-		return f, 0, errors.New("invalid format (width or precision too long)")
-	}
-
-	return
-}
-
-func Fmtstring(strfrmt string, args Args) (string, error) {
-	var b strings.Builder
-
-	for {
-		text, rest, found := strings.Cut(strfrmt, "%")
-		if err := writeString(&b, text); err != nil {
-			return "", err
-		}
-
-		if !found {
-			return b.String(), nil
-		}
-
-		if strings.HasPrefix(rest, "%") {
-			b.WriteByte(l_esc) // %%
-
-			strfrmt = rest[1:]
-
-			continue
-		}
-
-		var sub string
-
-		if strings.HasPrefix(rest, "*") {
-			sub = ToString(args.GetAny())
-			strfrmt = rest[1:]
-		} else {
-			// format item
-			args.CheckNextArg()
-
-			f, p, err := scanformat(rest)
-			if err != nil {
-				return "", err
-			}
-
-			end := min(p+1, len(rest))
-
-			if sub, err = formatItem(&args, f, rest[p:end]); err != nil {
-				return "", err
-			}
-
-			strfrmt = rest[end:]
-		}
-
-		if err := writeString(&b, sub); err != nil {
-			return "", err
-		}
-	}
-}
-
-func string_char(args Args) (r []Val, err error) {
-	l := len(args.List)
-	bytes := make([]byte, l)
-
-	for i := range l {
-		c := args.getInt()
-		if c != int(byte(c)) {
-			return nil, args.invalidArg(i+1, "invalid value")
-		}
-
-		bytes[i] = byte(c)
-	}
-
-	return args.Rets(Str(string(bytes))), nil
-}
-
-func string_find(args Args) (r []Val, err error) {
-	s, p := args.GetString(), args.GetString()
-	i := args.getInt(1)
-	plain := !falsy(args.GetAny(NilVal))
-
-	return stringFindAux(s, p, i, plain, true)
-}
-
 func string_format(args Args) (r []Val, err error) {
 	strfrmt := args.GetString()
 
@@ -463,38 +650,6 @@ func string_format(args Args) (r []Val, err error) {
 	}
 
 	return args.Rets(Str(res)), nil
-}
-
-func string_gmatch(args Args) (r []Val, err error) {
-	s, p := args.GetString(), args.GetString()
-	ls := len(s)
-
-	var start int
-
-	gmatch := func(args Args) (r []Val, err error) {
-		for caps := (&captures{}); start <= ls; start++ {
-			caps.level = 0
-
-			end, err := matchPos(s, p, start, 0, caps)
-			if err != nil {
-				return nil, err
-			}
-
-			if end == -1 {
-				continue
-			}
-
-			// we got a match
-			r, err = pushCaptures(caps, s, start, end, false)
-			start = max(start+1, end)
-
-			return r, err
-		}
-
-		return
-	}
-
-	return args.Rets(FnVal(MakeFn("gmatch", gmatch))), nil
 }
 
 func string_gsub(args Args) (r []Val, err error) {
@@ -559,155 +714,4 @@ func string_gsub(args Args) (r []Val, err error) {
 	}
 
 	return args.Rets(Str(b.String()), Num(float64(n))), nil
-}
-
-func string_len(args Args) (r []Val, err error) {
-	s := args.GetString()
-
-	return args.Rets(Num(float64(len(s)))), nil
-}
-
-func tolower(c byte) byte {
-	if isupper(c) {
-		return c + 'a' - 'A'
-	}
-
-	return c
-}
-
-// mapBytes applies a function to every byte of a string, as strings are not necessarily UTF-8.
-func mapBytes(s string, f func(byte) byte) string {
-	bs := []byte(s)
-
-	for i, c := range bs {
-		bs[i] = f(c)
-	}
-
-	return string(bs)
-}
-
-func string_lower(args Args) (r []Val, err error) {
-	s := args.GetString()
-
-	return args.Rets(Str(mapBytes(s, tolower))), nil
-}
-
-func string_match(args Args) (r []Val, err error) {
-	s, p := args.GetString(), args.GetString()
-	i := args.getInt(1)
-
-	return stringFindAux(s, p, i, false, false)
-}
-
-func string_posrelat(pos, l int) int {
-	// relative string position: negative means back from end
-	if pos < 0 {
-		pos += l + 1
-	}
-
-	return max(0, pos)
-}
-
-func string_byte(args Args) (bytes []Val, err error) {
-	s := args.GetString()
-	posi := string_posrelat(args.getInt(1), len(s))
-	pose := string_posrelat(args.getInt(float64(posi)), len(s))
-	posi, pose = max(posi, 1), min(pose, len(s))
-
-	if posi > pose {
-		return // empty interval; return no values
-	}
-
-	if pose-posi >= maxResults {
-		return nil, errSliceTooLong
-	}
-
-	bytes = make([]Val, pose-posi+1)
-
-	for i := range bytes {
-		bytes[i] = Num(float64(s[posi-1+i]))
-	}
-
-	return
-}
-
-func string_rep(args Args) (r []Val, err error) {
-	s := args.GetString()
-	n := max(args.getInt(), 0)
-
-	if len(s)*n > maxStringSize {
-		return nil, errors.New("resulting string too large")
-	}
-
-	return args.Rets(Str(strings.Repeat(s, n))), nil
-}
-
-func string_reverse(args Args) (r []Val, err error) {
-	s := args.GetString()
-	rs := []byte(s) // []rune(s)
-
-	for i, j := 0, len(rs)-1; i < j; i, j = i+1, j-1 {
-		rs[i], rs[j] = rs[j], rs[i]
-	}
-
-	return args.Rets(Str(string(rs))), nil
-}
-
-func string_split(args Args) (r []Val, err error) {
-	s := args.GetString()
-	separator := args.GetString(",")
-
-	n := len(s) // an empty separator splits every byte
-	if separator != "" {
-		n = strings.Count(s, separator) + 1
-	}
-
-	if n > maxTableSize {
-		return nil, errTableOverflow
-	}
-
-	a := make([]Val, n)
-
-	for i := range a {
-		if separator == "" {
-			a[i] = Str(s[i:][:1])
-			continue
-		}
-
-		var part string
-
-		part, s, _ = strings.Cut(s, separator)
-		a[i] = Str(part)
-	}
-
-	return args.Rets(TableVal(&Table{
-		List: a,
-	})), nil
-}
-
-func string_sub(args Args) (r []Val, err error) {
-	s := args.GetString()
-	l := len(s)
-	start, end := string_posrelat(args.getInt(), l), string_posrelat(args.getInt(-1), l)
-	start, end = max(start, 1), min(end, l)
-
-	if end < start {
-		return args.Rets(Str("")), nil
-	}
-
-	return args.Rets(Str(s[start-1 : end])), nil
-}
-
-func toupper(c byte) byte {
-	if islower(c) {
-		return c + 'A' - 'a'
-	}
-
-	return c
-}
-
-func string_upper(args Args) (r []Val, err error) {
-	s := args.GetString()
-
-	return args.Rets(Str(mapBytes(s, toupper))), nil
 }

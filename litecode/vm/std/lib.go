@@ -8,19 +8,6 @@ import (
 	. "github.com/Heliodex/coputer/litecode/types"
 )
 
-// size limits of strings and tables in the reference implementation
-const (
-	maxStringSize = 1 << 30
-	maxTableSize = 1 << 26
-	maxResults = 8000
-)
-
-var (
-	errTooBig = errors.New("memory allocation error: block too big")
-	errTableOverflow = errors.New("table overflow")
-	errSliceTooLong = errors.New("stack overflow (string slice too long)")
-)
-
 // Args represents the arguments passed to a user-defined native function.
 //
 // A number of helper functions are provided to extract arguments from the list. If these functions fail to extract the argument, the coroutine yields an invalid/missing argument error.
@@ -33,9 +20,28 @@ type Args struct {
 	pos int
 }
 
+const (
+	maxResults = 8000
+
+	// size limits of strings and tables in the reference implementation
+	maxStringSize = 1 << 30
+	maxTableSize = 1 << 26
+)
+
+var (
+	errTooBig = errors.New("memory allocation error: block too big")
+	errTableOverflow = errors.New("table overflow")
+	errSliceTooLong = errors.New("stack overflow (string slice too long)")
+)
+
 // Rets returns a reusable buffer containing vals, so a native function can return a small result list without allocating. The caller must consume it before the next native call.
 func (a *Args) Rets(vals ...Val) []Val {
 	return a.Co.Rets(vals...)
+}
+
+// invalidArg is the error for an argument with the right type but an unacceptable value.
+func (a *Args) invalidArg(n int, reason string) error {
+	return fmt.Errorf("invalid argument #%d to '%s' (%s)", n, a.Name, reason)
 }
 
 // MakeFn creates a new function with a given name and body. Functions created by MakeFn can be added to a library using NewLib.
@@ -235,6 +241,11 @@ func toInt(f float64) int {
 	return math.MinInt32
 }
 
+// getInt returns the next argument as a 32-bit integer.
+func (a *Args) getInt(optV ...float64) int {
+	return toInt(a.GetNumber(optV...))
+}
+
 // toInt64 converts a number to a 64-bit integer, or the minimum one if it is out of range.
 func toInt64(f float64) int64 {
 	if f >= math.MinInt64 && f < math.MaxInt64 {
@@ -249,17 +260,7 @@ func toUint32(f float64) uint32 {
 	return uint32(toInt64(f))
 }
 
-// getInt returns the next argument as a 32-bit integer.
-func (a *Args) getInt(optV ...float64) int {
-	return toInt(a.GetNumber(optV...))
-}
-
 // getUint32 returns the next argument as an integer modulo 2^32.
 func (a *Args) getUint32() uint32 {
 	return toUint32(a.GetNumber())
-}
-
-// invalidArg is the error for an argument with the right type but an unacceptable value.
-func (a *Args) invalidArg(n int, reason string) error {
-	return fmt.Errorf("invalid argument #%d to '%s' (%s)", n, a.Name, reason)
 }

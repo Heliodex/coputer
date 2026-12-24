@@ -92,8 +92,8 @@ func Start(c Compiler, hash string, args ProgramArgs) (output ProgramRets, err e
 
 	co, cancel := vm.Load(p, nil, args)
 	timer := time.AfterFunc(runTimeout, cancel)
-
 	r, err := co.Resume()
+
 	if !timer.Stop() {
 		return nil, errTimeout
 	}

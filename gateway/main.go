@@ -76,8 +76,8 @@ func serveWeb(w http.ResponseWriter, r *http.Request, pk keys.PK, name string) {
 		Headers: headers,
 		Body: body,
 	}
-
 	rets, err := client.Communication.StartWebProgram(pk, name, args)
+
 	if err != nil {
 		http.Error(w, fmt.Sprintf("Failed to start web program: %v", err), http.StatusInternalServerError)
 		return

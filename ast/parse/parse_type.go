@@ -28,7 +28,6 @@ func (p *Parser) parseGenericTypeList(withDefaultValues bool, openPosRef *lex.Po
 
 		for {
 			nameLoc := p.snapshot()
-
 			nameBinding := p.parseName("")
 
 			if name := nameBinding.Name.Value; p.token_type == lex.Dot3 || seenPack {
@@ -134,16 +133,6 @@ func (p *Parser) parseGenericTypeList(withDefaultValues bool, openPosRef *lex.Po
 	return names, namePacks
 }
 
-// parseOptionalType parses an optional`: Type' annotation
-func (p *Parser) parseOptionalType() AstType {
-	if p.token_type == ':' {
-		p.nextLexeme()
-		return p.parseType()
-	}
-
-	return nil
-}
-
 // parseTypeList parses TypeList in function/tuple types
 func (p *Parser) parseTypeList(result *[]AstType, resultNames *[]*AstArgumentName, commaPositions *[]lex.Position, nameColonPositions *[]*lex.Position) AstTypePack {
 	for {
@@ -205,34 +194,6 @@ func (p *Parser) parseTypeList(result *[]AstType, resultNames *[]*AstArgumentNam
 			p.report(p.snapshot(), "Expected type after ',' but got ')' instead")
 			break
 		}
-	}
-
-	return nil
-}
-
-// parseOptionalReturnType parses optional return type after `:'
-func (p *Parser) parseOptionalReturnType(returnSpecifierPosRef *lex.Position) *AstTypePack {
-	if p.token_type == ':' || p.token_type == lex.SkinnyArrow {
-		if p.token_type == lex.SkinnyArrow {
-			p.report(p.snapshot(), "Function return type annotations are written after ':' instead of '->'")
-		}
-
-		if returnSpecifierPosRef != nil {
-			*returnSpecifierPosRef = p.token_location.Begin
-		}
-
-		p.nextLexeme()
-
-		oldRecursion := p.recursionCounter
-		res := p.parseReturnType()
-		p.recursionCounter = oldRecursion
-
-		if p.token_type == ',' {
-			p.report(p.snapshot(), "Expected a statement, got ','; did you forget to wrap the list of return types in parentheses?")
-			p.nextLexeme()
-		}
-
-		return &res
 	}
 
 	return nil
@@ -357,8 +318,6 @@ func (p *Parser) parseReturnType() AstTypePack {
 			tailPtr = &varargAnnotation
 		}
 
-		openPos := begin.Location.Begin
-
 		node := AstTypePackExplicit{
 			NodeLoc: &NodeLoc{
 				lex.Location{
@@ -371,6 +330,7 @@ func (p *Parser) parseReturnType() AstTypePack {
 				TailType: tailPtr,
 			},
 		}
+		openPos := begin.Location.Begin
 
 		if p.storeCstData {
 			cp := commaPositions
@@ -618,7 +578,6 @@ func (p *Parser) parseTableType() AstTypeTable {
 			break
 		} else {
 			nameOpt := p.parseNameOpt("table field")
-
 			if nameOpt == nil {
 				break
 			}
@@ -670,9 +629,8 @@ func (p *Parser) parseTableType() AstTypeTable {
 	}
 
 	endLoc := p.snapshot()
-	searchTrue := true
 
-	if !p.expectMatchAndConsume('}', matchBrace.Type, matchBrace.Location.Begin, &searchTrue) {
+	if searchTrue := true; !p.expectMatchAndConsume('}', matchBrace.Type, matchBrace.Location.Begin, &searchTrue) {
 		endLoc = p.getprev()
 	}
 
@@ -690,7 +648,6 @@ func (p *Parser) parseTableType() AstTypeTable {
 		Props: props,
 		Indexer: indexer,
 	}
-
 	node.Comments = p.takeComments(node.Location)
 
 	p.storeCst(node, CstTypeTable{
@@ -1036,11 +993,9 @@ func (p *Parser) parseSimpleTypeOrPack() (AstType, AstTypePack) {
 }
 
 // parseType parses a full type expression
-func (p *Parser) parseType() AstType {
+func (p *Parser) parseType() (type_ AstType) {
 	oldRecursion := p.recursionCounter
 	begin := p.snapshot()
-
-	var type_ AstType
 
 	if p.token_type != '|' && p.token_type != '&' {
 		type_, _ = p.parseSimpleType(false)
@@ -1050,7 +1005,7 @@ func (p *Parser) parseType() AstType {
 	type_ = p.parseTypeSuffix(type_, begin)
 	p.recursionCounter = oldRecursion
 
-	return type_
+	return
 }
 
 // parseSimpleType parses an atomic type, possibly returning a type pack
@@ -1222,40 +1177,6 @@ func (p *Parser) parseSimpleType(allowPack bool) (AstType, AstTypePack) {
 	}, nil
 }
 
-// parseVariadicArgumentTypePack parses T... or Name...
-func (p *Parser) parseVariadicArgumentTypePack() AstTypePackVariadicOrGeneric {
-	if p.token_type == lex.Name && p.next_type == lex.Dot3 {
-		name := p.parseName("generic name")
-		ellipsisPos := p.token_location.Begin
-
-		p.nextLexeme() // consume ...
-
-		node := AstTypePackGeneric{
-			NodeLoc: &NodeLoc{
-				lex.Location{
-					Begin: name.Location.Begin,
-					End: p.prev_location.End,
-				},
-			},
-			GenericName: name.Name.Value,
-		}
-
-		p.storeCst(node, CstTypePackGeneric{
-			EllipsisPosition: ellipsisPos,
-		})
-
-		return node
-	}
-
-	varTy := p.parseType()
-	varLoc := varTy.GetLocation()
-
-	return AstTypePackVariadic{
-		NodeLoc: &NodeLoc{varLoc},
-		VariadicType: varTy,
-	}
-}
-
 // parseTypePack parses `...' Type or Name `...'
 func (p *Parser) parseTypePack() AstTypePackVariadicOrGeneric {
 	if p.token_type == lex.Dot3 {
@@ -1372,4 +1293,76 @@ func (p *Parser) parseTypeParams(openingPosRef *lex.Position, commaPosRef *[]lex
 	}
 
 	return
+}
+
+// parseOptionalReturnType parses optional return type after `:'
+func (p *Parser) parseOptionalReturnType(returnSpecifierPosRef *lex.Position) *AstTypePack {
+	if p.token_type == ':' || p.token_type == lex.SkinnyArrow {
+		if p.token_type == lex.SkinnyArrow {
+			p.report(p.snapshot(), "Function return type annotations are written after ':' instead of '->'")
+		}
+
+		if returnSpecifierPosRef != nil {
+			*returnSpecifierPosRef = p.token_location.Begin
+		}
+
+		p.nextLexeme()
+
+		oldRecursion := p.recursionCounter
+		res := p.parseReturnType()
+		p.recursionCounter = oldRecursion
+
+		if p.token_type == ',' {
+			p.report(p.snapshot(), "Expected a statement, got ','; did you forget to wrap the list of return types in parentheses?")
+			p.nextLexeme()
+		}
+
+		return &res
+	}
+
+	return nil
+}
+
+// parseOptionalType parses an optional`: Type' annotation
+func (p *Parser) parseOptionalType() AstType {
+	if p.token_type == ':' {
+		p.nextLexeme()
+		return p.parseType()
+	}
+
+	return nil
+}
+
+// parseVariadicArgumentTypePack parses T... or Name...
+func (p *Parser) parseVariadicArgumentTypePack() AstTypePackVariadicOrGeneric {
+	if p.token_type == lex.Name && p.next_type == lex.Dot3 {
+		name := p.parseName("generic name")
+		ellipsisPos := p.token_location.Begin
+
+		p.nextLexeme() // consume ...
+
+		node := AstTypePackGeneric{
+			NodeLoc: &NodeLoc{
+				lex.Location{
+					Begin: name.Location.Begin,
+					End: p.prev_location.End,
+				},
+			},
+			GenericName: name.Name.Value,
+		}
+
+		p.storeCst(node, CstTypePackGeneric{
+			EllipsisPosition: ellipsisPos,
+		})
+
+		return node
+	}
+
+	varTy := p.parseType()
+	varLoc := varTy.GetLocation()
+
+	return AstTypePackVariadic{
+		NodeLoc: &NodeLoc{varLoc},
+		VariadicType: varTy,
+	}
 }

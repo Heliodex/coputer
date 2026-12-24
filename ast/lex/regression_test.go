@@ -4,7 +4,6 @@ import "testing"
 
 func TestAttributes(t *testing.T) {
 	lexer := NewLexer("@native @[a] @1")
-
 	attribute := lexer.Next0()
 
 	CHECK_EQ(t, attribute.Type, Attribute)
@@ -37,11 +36,7 @@ func TestBrokenLongBracketLocation(t *testing.T) {
 func TestMultilineStringNewlines(t *testing.T) {
 	lexer := NewLexer("")
 
-	for _, test := range [][2]string{
-		{"\r", "\r"},
-		{"\r\na\r\nb", "a\nb"},
-		{"\ra\rb\nc\n\rd", "\ra\rb\nc\n\rd"},
-	} {
+	for _, test := range [][2]string{{"\r", "\r"}, {"\r\na\r\nb", "a\nb"}, {"\ra\rb\nc\n\rd", "\ra\rb\nc\n\rd"}} {
 		CHECK_EQ(t, string(lexer.FixupMultilineString([]byte(test[0]))), test[1])
 	}
 }

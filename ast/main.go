@@ -41,28 +41,6 @@ func formatFile(path string) (string, error) {
 	return format(content)
 }
 
-func printSource(source string) error {
-	if _, err := fmt.Print(source); err != nil {
-		return fmt.Errorf("write output: %w", err)
-	}
-
-	return nil
-}
-
-func cmdInput() error {
-	content, err := io.ReadAll(os.Stdin)
-	if err != nil {
-		return fmt.Errorf("read stdin: %w", err)
-	}
-
-	source, err := format(content)
-	if err != nil {
-		return err
-	}
-
-	return printSource(source)
-}
-
 // cmdDir formats each .luau file directly inside a directory in place, carrying on past files that fail.
 func cmdDir(path string) error {
 	entries, err := os.ReadDir(path)
@@ -94,6 +72,14 @@ func cmdDir(path string) error {
 	return errors.Join(errs...)
 }
 
+func printSource(source string) error {
+	if _, err := fmt.Print(source); err != nil {
+		return fmt.Errorf("write output: %w", err)
+	}
+
+	return nil
+}
+
 func cmdFile(path string) error {
 	info, err := os.Stat(path)
 	if err != nil {
@@ -111,6 +97,20 @@ func cmdFile(path string) error {
 	source, err := formatFile(path)
 	if err != nil {
 		return fmt.Errorf("process file: %w", err)
+	}
+
+	return printSource(source)
+}
+
+func cmdInput() error {
+	content, err := io.ReadAll(os.Stdin)
+	if err != nil {
+		return fmt.Errorf("read stdin: %w", err)
+	}
+
+	source, err := format(content)
+	if err != nil {
+		return err
 	}
 
 	return printSource(source)

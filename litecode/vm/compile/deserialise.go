@@ -295,10 +295,10 @@ func (s *stream) readInst(code *[]internal.Inst) (bool, error) {
 		return false, fmt.Errorf("invalid opcode %d", opcode)
 	}
 
-	opinfo := opList[opcode]
 	i := internal.Inst{
 		Opcode: opcode,
 	}
+	opinfo := opList[opcode]
 
 	// value >>= 8 // uint24 I guess
 	switch opinfo.mode {

@@ -74,6 +74,26 @@ func appendName(b []byte, name string) ([]byte, error) {
 	return append(append(b, byte(len(name))), name...), nil
 }
 
+func (m mHi) Serialise() ([]byte, error) {
+	return []byte{tHi}, nil
+}
+
+func (m mStore) Serialise() ([]byte, error) {
+	b, err := appendName([]byte{tStore}, m.Name)
+	if err != nil {
+		return nil, err
+	}
+
+	b = append(b, m.Pk[:]...)
+	b = append(b, m.Sig[:]...)
+
+	return append(b, m.Bundled...), nil
+}
+
+func (m mStoreResult) Serialise() ([]byte, error) {
+	return append([]byte{tStoreResult}, m.Hash[:]...), nil
+}
+
 func readName(b []byte) (name string, rest []byte, err error) {
 	if len(b) == 0 {
 		return "", nil, errors.New("missing name")
@@ -85,11 +105,6 @@ func readName(b []byte) (name string, rest []byte, err error) {
 	}
 
 	return string(rest[:l]), rest[l:], nil
-}
-
-// runHeader returns the start of a message about running a program, which readRunHeader reads.
-func runHeader(t MessageType, ptype ProgramType, pk keys.PK, name string) ([]byte, error) {
-	return appendName(append([]byte{t, byte(ptype)}, pk[:]...), name)
 }
 
 func readRunHeader(body []byte) (ptype ProgramType, pk keys.PK, name string, rest []byte, err error) {
@@ -104,8 +119,9 @@ func readRunHeader(body []byte) (ptype ProgramType, pk keys.PK, name string, res
 	return
 }
 
-func (m mHi) Serialise() ([]byte, error) {
-	return []byte{tHi}, nil
+// runHeader returns the start of a message about running a program, which readRunHeader reads.
+func runHeader(t MessageType, ptype ProgramType, pk keys.PK, name string) ([]byte, error) {
+	return appendName(append([]byte{t, byte(ptype)}, pk[:]...), name)
 }
 
 func (m mRun) Serialise() ([]byte, error) {
@@ -130,22 +146,6 @@ func (m mRunResult) Serialise() ([]byte, error) {
 	}
 
 	return b, nil
-}
-
-func (m mStore) Serialise() ([]byte, error) {
-	b, err := appendName([]byte{tStore}, m.Name)
-	if err != nil {
-		return nil, err
-	}
-
-	b = append(b, m.Pk[:]...)
-	b = append(b, m.Sig[:]...)
-
-	return append(b, m.Bundled...), nil
-}
-
-func (m mStoreResult) Serialise() ([]byte, error) {
-	return append([]byte{tStoreResult}, m.Hash[:]...), nil
 }
 
 func unmarshalInput(ptype ProgramType, rest []byte) (ProgramArgs, error) {
@@ -223,7 +223,6 @@ func (m AnyMsg) Deserialise() (SentMsg, error) {
 		}
 
 		inputhash, rest := [32]byte(rest[:32]), rest[32:]
-
 		if len(rest) == 0 {
 			return mRunResult{ptype, pk, name, inputhash, nil}, nil
 		}

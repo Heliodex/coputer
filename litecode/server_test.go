@@ -16,6 +16,23 @@ import (
 
 const testPK = "1mdy2o0f9-s1a9rdjkt-vwut3s6fv-gd1nv0ezr-it04zc2le"
 
+func bundleSource(t *testing.T, src string) []byte {
+	t.Helper()
+
+	dir := t.TempDir()
+
+	if err := os.WriteFile(filepath.Join(dir, bundle.EntrypointFilename), []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	b, err := bundle.Bundle(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return b
+}
+
 func request(t *testing.T, method, url string, body []byte) (status int, res string) {
 	t.Helper()
 
@@ -50,28 +67,44 @@ func testServer(t *testing.T) (url string) {
 	return s.URL
 }
 
-func bundleSource(t *testing.T, src string) []byte {
-	t.Helper()
+// Requests are handled at the same time, so should be run with -race.
+func TestServerConcurrentRuns(t *testing.T) {
+	url := testServer(t)
+	progs := map[string]string{"bad": `undefined()`, "ok": `return { body = buffer.fromstring("hi") }`}
 
-	dir := t.TempDir()
-
-	if err := os.WriteFile(filepath.Join(dir, bundle.EntrypointFilename), []byte(src), 0o644); err != nil {
-		t.Fatal(err)
+	for name, src := range progs {
+		if status, res := request(t, "PUT", url+"/store/"+testPK+"/"+name, bundleSource(t, src)); status != http.StatusCreated {
+			t.Fatal("failed to store:", status, res)
+		}
 	}
 
-	b, err := bundle.Bundle(dir)
-	if err != nil {
-		t.Fatal(err)
+	var wg sync.WaitGroup
+
+	for i := range 40 {
+		args := WebArgs{
+			Method: strings.Repeat("A", i%4),
+		}.Encode()
+
+		wg.Go(func() {
+			status, res := request(t, "POST", url+"/web/"+testPK+"/ok", args)
+			if rets, err := DecodeRets[WebRets]([]byte(res)); err != nil || status != http.StatusOK || string(rets.Body) != "hi" {
+				t.Errorf("unexpected response: %d %q", status, res)
+			}
+		})
+		wg.Go(func() {
+			if status, res := request(t, "POST", url+"/web/"+testPK+"/bad", args); status != http.StatusBadRequest || !strings.Contains(res, "attempt to call a nil value") {
+				t.Errorf("unexpected response: %d %q", status, res)
+			}
+		})
 	}
 
-	return b
+	wg.Wait()
 }
 
 func TestServerStore(t *testing.T) {
 	url := testServer(t)
 	b := bundleSource(t, "return 1")
 	store := url + "/store/" + testPK + "/"
-
 	steps := []struct {
 		method, url string
 		body []byte
@@ -99,46 +132,10 @@ func TestServerStore(t *testing.T) {
 	}
 
 	for _, step := range steps {
-		status, res := request(t, step.method, step.url, step.body)
-		if status != step.status || step.res != "" && res != step.res {
+		if status, res := request(t, step.method, step.url, step.body); status != step.status || step.res != "" && res != step.res {
 			t.Errorf("%s %s: expected %d %q, got %d %q", step.method, step.url, step.status, step.res, status, res)
 		}
 	}
-}
-
-// Requests are handled at the same time, so should be run with -race.
-func TestServerConcurrentRuns(t *testing.T) {
-	url := testServer(t)
-	progs := map[string]string{
-		"ok": `return { body = buffer.fromstring("hi") }`,
-		"bad": `undefined()`,
-	}
-
-	for name, src := range progs {
-		if status, res := request(t, "PUT", url+"/store/"+testPK+"/"+name, bundleSource(t, src)); status != http.StatusCreated {
-			t.Fatal("failed to store:", status, res)
-		}
-	}
-
-	var wg sync.WaitGroup
-
-	for i := range 40 {
-		args := WebArgs{Method: strings.Repeat("A", i%4)}.Encode()
-
-		wg.Go(func() {
-			status, res := request(t, "POST", url+"/web/"+testPK+"/ok", args)
-			if rets, err := DecodeRets[WebRets]([]byte(res)); err != nil || status != http.StatusOK || string(rets.Body) != "hi" {
-				t.Errorf("unexpected response: %d %q", status, res)
-			}
-		})
-		wg.Go(func() {
-			if status, res := request(t, "POST", url+"/web/"+testPK+"/bad", args); status != http.StatusBadRequest || !strings.Contains(res, "attempt to call a nil value") {
-				t.Errorf("unexpected response: %d %q", status, res)
-			}
-		})
-	}
-
-	wg.Wait()
 }
 
 func TestServerTimeout(t *testing.T) {

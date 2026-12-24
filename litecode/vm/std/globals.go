@@ -18,8 +18,8 @@ type bufPos struct {
 }
 
 const (
-	spaces = " \t\n\v\f\r"
 	kPow10TableMin = -292
+	spaces = " \t\n\v\f\r"
 )
 
 var (
@@ -157,86 +157,6 @@ func global_pairs(args Args) (r []Val, err error) {
 	return args.Rets(FnVal(pairsNext), TableVal(t)), nil
 }
 
-// parseNumber parses a decimal or hexadecimal number like the reference implementation, which leaves it to C.
-func parseNumber(s string) (float64, bool) {
-	s = strings.Trim(s, spaces)
-
-	if strings.Contains(s, "_") { // which Go allows
-		return 0, false
-	}
-
-	// Go needs an exponent for hexadecimal numbers
-	if digits := strings.ToLower(strings.TrimLeft(s, "+-")); strings.HasPrefix(digits, "0x") && !strings.Contains(digits, "p") {
-		s += "p0"
-	}
-
-	f, err := strconv.ParseFloat(s, 64)
-
-	// numbers out of range are infinite
-	return f, err == nil || errors.Is(err, strconv.ErrRange)
-}
-
-// parseInteger parses an integer in any base. Negative numbers wrap to 64 bits, and numbers out of range give the largest one.
-func parseInteger(s string, base int) (float64, bool) {
-	s = strings.Trim(s, spaces)
-	digits, negative := strings.CutPrefix(s, "-")
-
-	if !negative {
-		digits = strings.TrimPrefix(digits, "+")
-	}
-
-	if base == 16 && len(digits) > 2 && strings.EqualFold(digits[:2], "0x") {
-		digits = digits[2:]
-	}
-
-	n, err := strconv.ParseUint(digits, base, 64)
-	if err != nil && !errors.Is(err, strconv.ErrRange) {
-		return 0, false
-	}
-
-	if negative && err == nil { // the limit has no sign
-		n = -n
-	}
-
-	return float64(n), true
-}
-
-func global_tonumber(args Args) (r []Val, err error) {
-	value := args.GetAny()
-
-	base := args.getInt(10)
-	if base < 2 || base > 36 {
-		return nil, args.invalidArg(2, "base out of range")
-	}
-
-	if base == 10 && IsNum(value) {
-		return args.Rets(value), nil
-	}
-
-	str, ok := AsString(value)
-	if !ok {
-		if base == 10 {
-			return args.Rets(NilVal), nil
-		}
-
-		return nil, invalidArgType(1, args.Name, "string", TypeOf(value))
-	}
-
-	var n float64
-
-	if base == 10 {
-		n, ok = parseNumber(str)
-	} else {
-		n, ok = parseInteger(str, base)
-	}
-
-	if !ok {
-		return args.Rets(NilVal), nil
-	}
-
-	return args.Rets(Num(n)), nil
-}
-
 func global_tostring(args Args) (r []Val, err error) {
 	value := args.GetAny()
 
@@ -336,6 +256,86 @@ func mul192hi(xhi, xlo, y uint64) (uint64, uint64) {
 	z1 += z1c
 
 	return z2 + b2i(z1 < z1c), z1
+}
+
+// parseInteger parses an integer in any base. Negative numbers wrap to 64 bits, and numbers out of range give the largest one.
+func parseInteger(s string, base int) (float64, bool) {
+	s = strings.Trim(s, spaces)
+	digits, negative := strings.CutPrefix(s, "-")
+
+	if !negative {
+		digits = strings.TrimPrefix(digits, "+")
+	}
+
+	if base == 16 && len(digits) > 2 && strings.EqualFold(digits[:2], "0x") {
+		digits = digits[2:]
+	}
+
+	n, err := strconv.ParseUint(digits, base, 64)
+	if err != nil && !errors.Is(err, strconv.ErrRange) {
+		return 0, false
+	}
+
+	if negative && err == nil { // the limit has no sign
+		n = -n
+	}
+
+	return float64(n), true
+}
+
+// parseNumber parses a decimal or hexadecimal number like the reference implementation, which leaves it to C.
+func parseNumber(s string) (float64, bool) {
+	s = strings.Trim(s, spaces)
+
+	if strings.Contains(s, "_") { // which Go allows
+		return 0, false
+	}
+
+	// Go needs an exponent for hexadecimal numbers
+	if digits := strings.ToLower(strings.TrimLeft(s, "+-")); strings.HasPrefix(digits, "0x") && !strings.Contains(digits, "p") {
+		s += "p0"
+	}
+
+	f, err := strconv.ParseFloat(s, 64)
+
+	// numbers out of range are infinite
+	return f, err == nil || errors.Is(err, strconv.ErrRange)
+}
+
+func global_tonumber(args Args) (r []Val, err error) {
+	value := args.GetAny()
+	base := args.getInt(10)
+
+	if base < 2 || base > 36 {
+		return nil, args.invalidArg(2, "base out of range")
+	}
+
+	if base == 10 && IsNum(value) {
+		return args.Rets(value), nil
+	}
+
+	str, ok := AsString(value)
+	if !ok {
+		if base == 10 {
+			return args.Rets(NilVal), nil
+		}
+
+		return nil, invalidArgType(1, args.Name, "string", TypeOf(value))
+	}
+
+	var n float64
+
+	if base == 10 {
+		n, ok = parseNumber(str)
+	} else {
+		n, ok = parseInteger(str, base)
+	}
+
+	if !ok {
+		return args.Rets(NilVal), nil
+	}
+
+	return args.Rets(Num(n)), nil
 }
 
 func printexp(buf *bufPos, v int) string {

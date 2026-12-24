@@ -103,7 +103,6 @@ func writeBackup(path, content string) (backup string, err error) {
 
 	if err = errors.Join(err, f.Close()); err != nil {
 		os.Remove(f.Name())
-
 		return "", err
 	}
 

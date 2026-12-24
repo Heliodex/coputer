@@ -7,6 +7,8 @@ import (
 	"golang.org/x/crypto/nacl/box"
 )
 
+const skf2 = "cosec:0aqouiilz3-ynmmxunwx1-7u6e5xppqa-hmz7q8yd3f-5l92e17yos"
+
 func testPeer(t *testing.T, sks string, alts int) ThisPeer {
 	t.Helper()
 
@@ -31,38 +33,6 @@ func testPeer(t *testing.T, sks string, alts int) ThisPeer {
 	}
 
 	return p
-}
-
-const skf2 = "cosec:0aqouiilz3-ynmmxunwx1-7u6e5xppqa-hmz7q8yd3f-5l92e17yos"
-
-func TestEncrypt(t *testing.T) {
-	to := testPeer(t, skf2, 0)
-
-	for _, alts := range []int{0, 1, 255} {
-		from := testPeer(t, skf1, alts)
-
-		for _, size := range []int{0, 1, chunkSize - 1, chunkSize, chunkSize + 1, chunkSize*2 + 5} {
-			msg := bytes.Repeat([]byte{42}, size)
-
-			ct, err := from.Encrypt(msg, to.Pk)
-			if err != nil {
-				t.Fatal(err)
-			}
-
-			peer, got, err := Decrypt(to.Kp, ct)
-			if err != nil {
-				t.Fatalf("decrypt %d bytes with %d alternate addresses: %v", size, alts, err)
-			}
-
-			if !peer.Equals(from.Peer) || !bytes.Equal(got, msg) {
-				t.Errorf("message of %d bytes with %d alternate addresses changed", size, alts)
-			}
-		}
-	}
-
-	if _, err := testPeer(t, skf1, 256).Encrypt(nil, to.Pk); err == nil {
-		t.Error("expected an error for too many addresses")
-	}
 }
 
 // Anyone can send us anything, so no message may cause a panic.
@@ -93,5 +63,35 @@ func TestDecryptMalformed(t *testing.T) {
 
 	if _, _, err := Decrypt(to.Kp, append(key, ct[keyEnc:]...)); err == nil {
 		t.Error("expected an error for missing addresses")
+	}
+}
+
+func TestEncrypt(t *testing.T) {
+	to := testPeer(t, skf2, 0)
+
+	for _, alts := range []int{0, 1, 255} {
+		from := testPeer(t, skf1, alts)
+
+		for _, size := range []int{0, 1, chunkSize - 1, chunkSize, chunkSize + 1, chunkSize*2 + 5} {
+			msg := bytes.Repeat([]byte{42}, size)
+
+			ct, err := from.Encrypt(msg, to.Pk)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			peer, got, err := Decrypt(to.Kp, ct)
+			if err != nil {
+				t.Fatalf("decrypt %d bytes with %d alternate addresses: %v", size, alts, err)
+			}
+
+			if !peer.Equals(from.Peer) || !bytes.Equal(got, msg) {
+				t.Errorf("message of %d bytes with %d alternate addresses changed", size, alts)
+			}
+		}
+	}
+
+	if _, err := testPeer(t, skf1, 256).Encrypt(nil, to.Pk); err == nil {
+		t.Error("expected an error for too many addresses")
 	}
 }

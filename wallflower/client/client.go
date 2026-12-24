@@ -26,8 +26,8 @@ var (
 	Communication = Client{"http://localhost:2507", "communication"}
 )
 
-func programPath(pk keys.PK, name string) string {
-	return "/" + pk.EncodeNoPrefix() + "/" + url.PathEscape(name)
+func (c Client) badStatus(status int, body []byte) error {
+	return fmt.Errorf("bad status from %s server: %d %s, %s", c.Name, status, http.StatusText(status), bytes.TrimSpace(body))
 }
 
 // do sends a request, and returns the response's status and body.
@@ -51,10 +51,6 @@ func (c Client) do(method, path string, body []byte) (status int, b []byte, err 
 	return res.StatusCode, b, nil
 }
 
-func (c Client) badStatus(status int, body []byte) error {
-	return fmt.Errorf("bad status from %s server: %d %s, %s", c.Name, status, http.StatusText(status), bytes.TrimSpace(body))
-}
-
 // GetProfile returns the names of the programs stored for a public key.
 func (c Client) GetProfile(pk keys.PK) (programs []string, err error) {
 	status, b, err := c.do(http.MethodGet, "/"+pk.EncodeNoPrefix(), nil)
@@ -73,6 +69,10 @@ func (c Client) GetProfile(pk keys.PK) (programs []string, err error) {
 	return strings.FieldsFunc(string(b), func(r rune) bool {
 		return r == '\n'
 	}), nil
+}
+
+func programPath(pk keys.PK, name string) string {
+	return "/" + pk.EncodeNoPrefix() + "/" + url.PathEscape(name)
 }
 
 // StartWebProgram runs a web program and returns its response.

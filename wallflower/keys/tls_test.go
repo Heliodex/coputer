@@ -27,9 +27,13 @@ func TestTLS(t *testing.T) {
 	// make sure the certificate actually works in a handshake
 	c, s := net.Pipe()
 
-	go tls.Server(s, &tls.Config{Certificates: []tls.Certificate{cert1}}).Handshake()
+	go tls.Server(s, &tls.Config{
+		Certificates: []tls.Certificate{cert1},
+	}).Handshake()
 
-	if err = tls.Client(c, &tls.Config{InsecureSkipVerify: true}).Handshake(); err != nil {
+	if err = tls.Client(c, &tls.Config{
+		InsecureSkipVerify: true,
+	}).Handshake(); err != nil {
 		t.Error("handshake failed:", err)
 	}
 }

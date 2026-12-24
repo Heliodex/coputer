@@ -6,6 +6,81 @@ import (
 	"testing"
 )
 
+func TestTableOrder(t *testing.T) {
+	ref := TableVal(&Table{})
+	tests := map[string][]Val{
+		"empty string": {Str(""), Str("a")},
+		"strings": {Str(""), Str("B"), Str("a"), Str("ab"), Str("b")},
+		"mixed": {
+			Str(""),
+			Num(-1),
+			Num(0),
+			Num(0.5),
+			ref,
+			Num(1.5),
+			Str("1.5"),
+			Num(10),
+			Num(5),
+			Str("a"),
+			Bool(false),
+			Str("falser"),
+			Bool(true),
+			Str("z"),
+		},
+	}
+
+	for name, want := range tests {
+		t.Run(name, func(t *testing.T) {
+			tb := &Table{}
+
+			for _, i := range rand.Perm(len(want)) {
+				tb.Set(want[i], Bool(true))
+			}
+
+			var got []Val
+
+			for k := range tb.Iter() {
+				got = append(got, k)
+			}
+
+			if !slices.Equal(got, want) {
+				t.Errorf("expected order %v, got %v", want, got)
+			}
+		})
+	}
+}
+
+// Keys compared by reference must be ordered by insertion, as their addresses differ between runs.
+func TestTableRefOrder(t *testing.T) {
+	keys := make([]Val, 100)
+
+	for i := range keys {
+		keys[i] = TableVal(&Table{})
+	}
+
+	rand.Shuffle(len(keys), func(i, j int) {
+		keys[i], keys[j] = keys[j], keys[i]
+	})
+
+	tb := &Table{}
+
+	for _, k := range keys {
+		tb.Set(k, Bool(true))
+	}
+
+	for _, tb := range []*Table{tb, tb.Clone()} {
+		var got []Val
+
+		for k := range tb.Iter() {
+			got = append(got, k)
+		}
+
+		if !slices.Equal(got, keys) {
+			t.Error("reference keys not in insertion order")
+		}
+	}
+}
+
 func randomKey(r *rand.Rand, refs []Val) Val {
 	switch r.IntN(8) {
 	case 0:
@@ -21,7 +96,14 @@ func randomKey(r *rand.Rand, refs []Val) Val {
 
 // TestTableModel runs random operations on a table and on a Go map, which must always agree.
 func TestTableModel(t *testing.T) {
-	refs := []Val{TableVal(&Table{}), TableVal(&Table{}), CoVal(&Coroutine{}), BufVal(&Buffer{}), Bool(true), Bool(false)}
+	refs := []Val{
+		TableVal(&Table{}),
+		TableVal(&Table{}),
+		CoVal(&Coroutine{}),
+		BufVal(&Buffer{}),
+		Bool(true),
+		Bool(false),
+	}
 
 	for seed := range uint64(300) {
 		r := rand.New(rand.NewPCG(seed, 0))
@@ -45,6 +127,7 @@ func TestTableModel(t *testing.T) {
 
 			if r.IntN(2) == 0 {
 				v = NilVal
+
 				delete(model, k)
 			} else {
 				model[k] = v
@@ -88,7 +171,6 @@ func TestTableModel(t *testing.T) {
 			tb.Set(k, NilVal)
 
 			var found bool
-
 			if k, _, found, ok = tb.Next(k); !found {
 				t.Fatalf("seed %d: cleared key %v not found", seed, k)
 			}
@@ -101,65 +183,5 @@ func TestTableModel(t *testing.T) {
 		if _, _, _, ok := tb.Next(NilVal); ok || tb.Len() != 0 {
 			t.Fatalf("seed %d: table not empty after clearing", seed)
 		}
-	}
-}
-
-// Keys compared by reference must be ordered by insertion, as their addresses differ between runs.
-func TestTableRefOrder(t *testing.T) {
-	keys := make([]Val, 100)
-
-	for i := range keys {
-		keys[i] = TableVal(&Table{})
-	}
-
-	rand.Shuffle(len(keys), func(i, j int) {
-		keys[i], keys[j] = keys[j], keys[i]
-	})
-
-	tb := &Table{}
-
-	for _, k := range keys {
-		tb.Set(k, Bool(true))
-	}
-
-	for _, tb := range []*Table{tb, tb.Clone()} {
-		var got []Val
-
-		for k := range tb.Iter() {
-			got = append(got, k)
-		}
-
-		if !slices.Equal(got, keys) {
-			t.Error("reference keys not in insertion order")
-		}
-	}
-}
-
-func TestTableOrder(t *testing.T) {
-	ref := TableVal(&Table{})
-	tests := map[string][]Val{
-		"empty string": {Str(""), Str("a")},
-		"strings": {Str(""), Str("B"), Str("a"), Str("ab"), Str("b")},
-		"mixed": {Str(""), Num(-1), Num(0), Num(0.5), ref, Num(1.5), Str("1.5"), Num(10), Num(5), Str("a"), Bool(false), Str("falser"), Bool(true), Str("z")},
-	}
-
-	for name, want := range tests {
-		t.Run(name, func(t *testing.T) {
-			tb := &Table{}
-
-			for _, i := range rand.Perm(len(want)) {
-				tb.Set(want[i], Bool(true))
-			}
-
-			var got []Val
-
-			for k := range tb.Iter() {
-				got = append(got, k)
-			}
-
-			if !slices.Equal(got, want) {
-				t.Errorf("expected order %v, got %v", want, got)
-			}
-		})
 	}
 }

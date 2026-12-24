@@ -6,6 +6,57 @@ import (
 	"github.com/Heliodex/coputer/ast/lex"
 )
 
+// parseTypeInstantiationExpr parses `<<' type params `>>'
+func (p *Parser) parseTypeInstantiationExpr() ([]AstTypeOrPack, CstTypeInstantiation, lex.Location) {
+	beginPos := p.token_location.Begin
+	beginType := p.token_type
+	leftArrow1 := p.token_location.Begin
+
+	p.nextLexeme()
+
+	var (
+		leftArrow2 lex.Position
+		commaPositions []lex.Position
+		rightArrow1 lex.Position
+	)
+
+	typesOrPacks := p.parseTypeParams(&leftArrow2, &commaPositions, &rightArrow1)
+	end := p.token_location
+
+	p.expectMatchAndConsume('>', beginType, beginPos, nil)
+
+	cstData := CstTypeInstantiation{
+		LeftArrow1Position: leftArrow1,
+		LeftArrow2Position: leftArrow2,
+		RightArrow1Position: rightArrow1,
+		RightArrow2Position: end.Begin,
+		CommaPositions: commaPositions,
+	}
+
+	return typesOrPacks, cstData, end
+}
+
+// parseExplicitTypeInstantiationExpr parses expr `<<' TypeParams `>>'
+func (p *Parser) parseExplicitTypeInstantiationExpr(start lex.Position, basedOnExpr AstExpr) AstExprInstantiate {
+	typesOrPacks, cstInstantiation, end := p.parseTypeInstantiationExpr()
+	expr := AstExprInstantiate{
+		NodeLoc: &NodeLoc{
+			lex.Location{
+				Begin: start,
+				End: end.End,
+			},
+		},
+		Expr: basedOnExpr,
+		TypeArguments: typesOrPacks,
+	}
+
+	p.storeCst(expr, CstExprExplicitTypeInstantiation{
+		Instantiation: cstInstantiation,
+	})
+
+	return expr
+}
+
 // parseExpr parses binary expressions at priority > limit
 func (p *Parser) parseExpr(limit int) (expr AstExpr) {
 	oldRecursion := p.recursionCounter
@@ -134,57 +185,6 @@ func (p *Parser) parsePrefixExpr() AstExpr {
 	}
 
 	return p.parseNameExpr("expression")
-}
-
-// parseTypeInstantiationExpr parses `<<' type params `>>'
-func (p *Parser) parseTypeInstantiationExpr() ([]AstTypeOrPack, CstTypeInstantiation, lex.Location) {
-	beginPos := p.token_location.Begin
-	beginType := p.token_type
-	leftArrow1 := p.token_location.Begin
-
-	p.nextLexeme()
-
-	var (
-		leftArrow2 lex.Position
-		commaPositions []lex.Position
-		rightArrow1 lex.Position
-	)
-
-	typesOrPacks := p.parseTypeParams(&leftArrow2, &commaPositions, &rightArrow1)
-	end := p.token_location
-
-	p.expectMatchAndConsume('>', beginType, beginPos, nil)
-
-	cstData := CstTypeInstantiation{
-		LeftArrow1Position: leftArrow1,
-		LeftArrow2Position: leftArrow2,
-		RightArrow1Position: rightArrow1,
-		RightArrow2Position: end.Begin,
-		CommaPositions: commaPositions,
-	}
-
-	return typesOrPacks, cstData, end
-}
-
-// parseExplicitTypeInstantiationExpr parses expr `<<' TypeParams `>>'
-func (p *Parser) parseExplicitTypeInstantiationExpr(start lex.Position, basedOnExpr AstExpr) AstExprInstantiate {
-	typesOrPacks, cstInstantiation, end := p.parseTypeInstantiationExpr()
-	expr := AstExprInstantiate{
-		NodeLoc: &NodeLoc{
-			lex.Location{
-				Begin: start,
-				End: end.End,
-			},
-		},
-		Expr: basedOnExpr,
-		TypeArguments: typesOrPacks,
-	}
-
-	p.storeCst(expr, CstExprExplicitTypeInstantiation{
-		Instantiation: cstInstantiation,
-	})
-
-	return expr
 }
 
 // parsePrimaryExpr parses primary expression (field access, indexing, calls)
@@ -530,35 +530,6 @@ func (p *Parser) parseFunctionArgs(funcExpr AstExpr, selfCall bool) AstExpr {
 	return p.reportFunctionArgsError(funcExpr, selfCall)
 }
 
-// parseCallList parses the arguments of an attribute, giving them and their location without the opening token.
-func (p *Parser) parseCallList() (args []AstExpr, argLocation lex.Location) {
-	argLocation = p.snapshot()
-
-	switch p.token_type {
-	case '(':
-		paren := p.get_lexeme()
-		argLocation.Begin = argLocation.End
-
-		p.nextLexeme()
-
-		if p.token_type != ')' {
-			p.parseExprList(&args, nil)
-		}
-
-		argLocation.End = p.token_location.End
-
-		p.expectMatchAndConsume(')', paren.Type, paren.Location.Begin, nil)
-	case '{':
-		argLocation.Begin = argLocation.End
-		args = []AstExpr{p.parseTableConstructor()}
-		argLocation.End = p.prev_location.End
-	default:
-		args = []AstExpr{p.parseString()}
-	}
-
-	return
-}
-
 func (p *Parser) parseTableConstructor() AstExprTable {
 	var (
 		items []AstExprTableItem
@@ -694,7 +665,6 @@ func (p *Parser) parseTableConstructor() AstExprTable {
 		},
 		Items: items,
 	}
-
 	node.Comments = p.takeComments(node.Location)
 
 	p.storeCst(node, CstExprTable{
@@ -964,4 +934,33 @@ func (p *Parser) parseInterpString() AstExprInterpStringOrError {
 	})
 
 	return node
+}
+
+// parseCallList parses the arguments of an attribute, giving them and their location without the opening token.
+func (p *Parser) parseCallList() (args []AstExpr, argLocation lex.Location) {
+	argLocation = p.snapshot()
+
+	switch p.token_type {
+	case '(':
+		paren := p.get_lexeme()
+		argLocation.Begin = argLocation.End
+
+		p.nextLexeme()
+
+		if p.token_type != ')' {
+			p.parseExprList(&args, nil)
+		}
+
+		argLocation.End = p.token_location.End
+
+		p.expectMatchAndConsume(')', paren.Type, paren.Location.Begin, nil)
+	case '{':
+		argLocation.Begin = argLocation.End
+		args = []AstExpr{p.parseTableConstructor()}
+		argLocation.End = p.prev_location.End
+	default:
+		args = []AstExpr{p.parseString()}
+	}
+
+	return
 }

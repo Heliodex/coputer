@@ -55,8 +55,8 @@ func TestFormatting(t *testing.T) {
 		t.Log(" -- Testing", name, "--")
 
 		filename := fmt.Sprintf("../%s/%s", FormattingDir, name)
-
 		content, err := os.ReadFile(filename + Ext)
+
 		if err != nil {
 			t.Fatal("error reading test file:", err)
 		}
@@ -69,8 +69,8 @@ func TestFormatting(t *testing.T) {
 
 		// formatted files are expected to end with a newline
 		got := formatAST(res).Root.Source() + "\n"
-
 		expectedBytes, err := os.ReadFile(filename + FormattingOutSuffix + Ext)
+
 		if err != nil {
 			t.Fatal("error reading expected output:", err)
 		}
@@ -105,8 +105,8 @@ func TestFormattingIdempotent(t *testing.T) {
 		t.Log(" -- Testing", name, "--")
 
 		filename := fmt.Sprintf("../%s/%s%s", FormattingDir, name, FormattingOutSuffix)
-
 		content, err := os.ReadFile(filename + Ext)
+
 		if err != nil {
 			t.Fatal("error reading formatted file:", err)
 		}

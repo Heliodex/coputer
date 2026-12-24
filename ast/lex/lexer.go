@@ -91,6 +91,17 @@ func (l *Lexer) Current() Lexeme {
 	return l.lexeme
 }
 
+// PeekBraceStackTop gives the type of the innermost brace open inside an interpolated string, or nil when there is none.
+func (l *Lexer) PeekBraceStackTop() *BraceType {
+	if len(l.braceStack) == 0 {
+		return nil
+	}
+
+	top := l.braceStack[len(l.braceStack)-1]
+
+	return &top
+}
+
 func (l *Lexer) consume() {
 	// consume() assumes current character is known to not be a newline; use consumeAny if this is not guaranteed
 	LUAU_ASSERT(!isNewline(l.buffer[l.offset]))
@@ -774,17 +785,6 @@ func (l *Lexer) readNext() Lexeme {
 		Location: LocationLen(start, 1),
 		Type: LexemeType(ch),
 	}
-}
-
-// PeekBraceStackTop gives the type of the innermost brace open inside an interpolated string, or nil when there is none.
-func (l *Lexer) PeekBraceStackTop() *BraceType {
-	if len(l.braceStack) == 0 {
-		return nil
-	}
-
-	top := l.braceStack[len(l.braceStack)-1]
-
-	return &top
 }
 
 func (l *Lexer) next(skipComments, updatePrevLocation bool) Lexeme {

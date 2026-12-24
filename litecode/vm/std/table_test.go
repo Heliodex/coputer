@@ -252,24 +252,56 @@ func TestTableErrors(t *testing.T) {
 		{Libtable, "create", nums(1<<26 + 1), "table overflow"},
 		{Libtable, "create", nums(1 << 31), "invalid argument #1 to 'create' (size out of range)"},
 		{Libtable, "create", nums(math.NaN()), "invalid argument #1 to 'create' (size out of range)"},
-		{Libtable, "find", []Val{list(), Num(1), Num(1e300)}, "invalid argument #3 to 'find' (index out of range)"},
+		{
+			Libtable,
+			"find",
+			[]Val{list(), Num(1), Num(1e300)},
+			"invalid argument #3 to 'find' (index out of range)",
+		},
 		{Libtable, "freeze", []Val{frozen}, "invalid argument #1 to 'freeze' (table is already frozen)"},
 		{Libtable, "insert", []Val{frozen, Num(1)}, "attempt to modify a readonly table"},
 		{Libtable, "move", append([]Val{list()}, nums(1, 1<<31-1, 1)...), "table overflow"},
-		{Libtable, "move", append([]Val{list()}, nums(-5, 1<<31-1, 1)...), "invalid argument #3 to 'move' (too many elements to move)"},
-		{Libtable, "move", append([]Val{list()}, nums(1, 10, 1<<31-1)...), "invalid argument #4 to 'move' (destination wrap around)"},
+		{
+			Libtable,
+			"move",
+			append([]Val{list()}, nums(-5, 1<<31-1, 1)...),
+			"invalid argument #3 to 'move' (too many elements to move)",
+		},
+		{
+			Libtable,
+			"move",
+			append([]Val{list()}, nums(1, 10, 1<<31-1)...),
+			"invalid argument #4 to 'move' (destination wrap around)",
+		},
 		{Libtable, "remove", []Val{frozen}, "attempt to modify a readonly table"},
-		{Libtable, "sort", []Val{modified, FnVal(MakeFn("insert", func(Args) ([]Val, error) {
-			tb := MustTable(modified)
-			tb.SetInt(tb.Len()+1, Num(1))
+		{
+			Libtable,
+			"sort",
+			[]Val{
+				modified,
+				FnVal(MakeFn("insert", func(Args) ([]Val, error) {
+					tb := MustTable(modified)
 
-			return nil, nil
-		}))}, "table modified during sorting"},
-		{Libtable, "sort", []Val{modified, FnVal(MakeFn("clear", func(Args) ([]Val, error) {
-			MustTable(modified).List = nil
+					tb.SetInt(tb.Len()+1, Num(1))
 
-			return nil, nil
-		}))}, "table modified during sorting"},
+					return nil, nil
+				})),
+			},
+			"table modified during sorting",
+		},
+		{
+			Libtable,
+			"sort",
+			[]Val{
+				modified,
+				FnVal(MakeFn("clear", func(Args) ([]Val, error) {
+					MustTable(modified).List = nil
+
+					return nil, nil
+				})),
+			},
+			"table modified during sorting",
+		},
 		{Libtable, "unpack", []Val{list(), Num(-1e300), Num(1)}, "too many results to unpack"},
 	})
 }

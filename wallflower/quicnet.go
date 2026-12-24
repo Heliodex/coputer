@@ -83,7 +83,6 @@ func (n *QuicNet) dialStream(addr keys.Address) (err error) {
 	stream, err := qc.OpenUniStream()
 	if err != nil {
 		qc.CloseWithError(0, "")
-
 		return fmt.Errorf("open QUIC stream: %w", err)
 	}
 
@@ -122,39 +121,6 @@ func readMsgs(stream io.Reader, receive func(net.EncryptedMsg) bool) error {
 		if !receive(msg.Bytes()) { // send it off!!!!!!!
 			return nil
 		}
-	}
-}
-
-func serveConn(qc *quic.Conn, node *net.Node) {
-	defer qc.CloseWithError(0, "")
-
-	for {
-		stream, err := qc.AcceptUniStream(context.TODO())
-		if err != nil {
-			fmt.Println("Connection from ", qc.RemoteAddr(), "ended:", err)
-			return
-		}
-
-		go func() {
-			if err := readMsgs(stream, node.Receive); err != nil {
-				fmt.Println("Error reading from", qc.RemoteAddr(), ":", err)
-				stream.CancelRead(0) // so that the peer finds out, and opens a new stream
-			}
-		}()
-	}
-}
-
-func (n *QuicNet) serveToReceiver(node *net.Node) {
-	for {
-		qc, err := n.listener.Accept(context.TODO())
-		if err != nil {
-			fmt.Println("Error accepting connections:", err) // only happens once the listener is closed
-			return
-		}
-
-		fmt.Println("Accepted connection from", qc.RemoteAddr())
-
-		go serveConn(qc, node) // a peer that connects but doesn't open a stream shouldn't hold up the others
 	}
 }
 
@@ -216,6 +182,39 @@ mainloop:
 		}
 
 		fmt.Println("Failed to send message to any address", addrToReadable(msg.MainAddr))
+	}
+}
+
+func serveConn(qc *quic.Conn, node *net.Node) {
+	defer qc.CloseWithError(0, "")
+
+	for {
+		stream, err := qc.AcceptUniStream(context.TODO())
+		if err != nil {
+			fmt.Println("Connection from ", qc.RemoteAddr(), "ended:", err)
+			return
+		}
+
+		go func() {
+			if err := readMsgs(stream, node.Receive); err != nil {
+				fmt.Println("Error reading from", qc.RemoteAddr(), ":", err)
+				stream.CancelRead(0) // so that the peer finds out, and opens a new stream
+			}
+		}()
+	}
+}
+
+func (n *QuicNet) serveToReceiver(node *net.Node) {
+	for {
+		qc, err := n.listener.Accept(context.TODO())
+		if err != nil {
+			fmt.Println("Error accepting connections:", err) // only happens once the listener is closed
+			return
+		}
+
+		fmt.Println("Accepted connection from", qc.RemoteAddr())
+
+		go serveConn(qc, node) // a peer that connects but doesn't open a stream shouldn't hold up the others
 	}
 }
 

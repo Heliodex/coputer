@@ -52,8 +52,13 @@ const (
 	rawNewline = "\xff"
 )
 
-// splitMultilineLogical, set by -compat, also splits an and or or chain of two or more operators that is already on several lines in the source. Such a chain is split whatever its first operand is.
-var splitMultilineLogical bool
+var (
+	// splitMultilineLogical, set by -compat, also splits an and or or chain of two or more operators that is already on several lines in the source. Such a chain is split whatever its first operand is.
+	splitMultilineLogical bool
+
+	// splitMultilineTypes, set by -compat, splits a union or intersection that is over several lines in the source, with a leading symbol.
+	splitMultilineTypes bool
+)
 
 func (n AstArgumentName) Source() string {
 	return n.Name
@@ -475,10 +480,10 @@ func sourceExprHugsParens(expr AstExpr) bool {
 // sourceExprPrecedence returns the binding power of an expression, used to decide whether a parenthesised group can be dropped.
 func sourceExprPrecedence(expr AstExpr) int {
 	switch e := expr.(type) {
-	case AstExprFunction:
-		return precFunction
 	case AstExprBinary:
 		return BinaryPriority[BinaryOp(e.Op)][0]
+	case AstExprFunction:
+		return precFunction
 	case AstExprIfElse:
 		return precIfElse
 	case AstExprTypeAssertion:
@@ -584,6 +589,16 @@ func sourceIsBlock(stat AstStat) bool {
 func sourceIsBoolConstant(expr AstExpr, value bool) bool {
 	if e, ok := expr.(AstExprConstantBool); ok {
 		return e.Value == value
+	}
+
+	return false
+}
+
+// sourceIsComparison reports whether op is a comparison: ==, ~=, <, <=, > or >=.
+func sourceIsComparison(op BinaryOp) bool {
+	switch op {
+	case BinaryOp_CompareEq, BinaryOp_CompareGe, BinaryOp_CompareGt, BinaryOp_CompareLe, BinaryOp_CompareLt, BinaryOp_CompareNe:
+		return true
 	}
 
 	return false
@@ -735,6 +750,15 @@ func sourceInlineSeparator(sep TableSeparator) string {
 	}
 
 	return sourceSeparatorText(sep)
+}
+
+// sourceSplitsOperands reports whether a union or intersection is split onto several lines, one operand to a line. It is when its source had a leading symbol, or, with -compat, when it spans several lines.
+func sourceSplitsOperands(leading bool, loc *NodeLoc) bool {
+	if leading {
+		return true
+	}
+
+	return splitMultilineTypes && loc != nil && loc.Location.Begin.Line != loc.Location.End.Line
 }
 
 // sourceStatUnits splits statements and comments into per-statement units, preserving the existing comment attachment rules: comments before a statement lead it, comments on the statement's end line trail it, and comments after the last statement become a trailing commentless unit.
@@ -1016,6 +1040,28 @@ func sourceCallSugar(expr AstExpr) bool {
 	}
 
 	return false
+}
+
+// sourceEndsInCast reports whether expr is written with a bare cast at its end, as the last operand of its right side.
+func sourceEndsInCast(expr AstExpr) bool {
+	inner := sourceUnwrapGroup(expr)
+	if sourceIsTypeAssertion(inner) {
+		return true
+	}
+
+	var bin AstExprBinary
+
+	switch e := inner.(type) {
+	case AstExprBinary:
+		bin = e
+	default:
+		return false
+	}
+
+	// a right operand in parentheses closes off its cast
+	_, rightMin := sourceBinaryMins(BinaryOp(bin.Op))
+
+	return sourceExprPrecedence(sourceUnwrapGroup(bin.Right)) >= rightMin && sourceEndsInCast(bin.Right)
 }
 
 // sourceHasIfExpr reports whether any of the expressions is an if-then-else expression.
@@ -1341,167 +1387,93 @@ func (n AstTypeSingletonString) Source() string {
 	return sourceString(n.Value, QuoteStyle_QuotedSimple)
 }
 
-// sourceStat renders a statement, preserving a trailing semicolon when the source had one (semicolons can be semantically significant).
-func sourceStat(stat AstStat) string {
-	s := stat.Source()
+// sourceExpr renders expr in a context requiring at least minPrec. When expand is true the expression sits where a bare call or `...` would expand to multiple values, so parentheses around one are kept. Groups are dropped when they affect neither operator precedence nor the number of values.
+func sourceExpr(expr AstExpr, minPrec int, expand bool) string {
+	if group, ok := expr.(AstExprGroup); ok {
+		inner := group.Expr
 
-	if sourceHasSemicolon(stat) {
-		s += ";"
+		// a group around a call or `...` truncates it to a single value
+		if expand && sourceExprExpands(inner) {
+			return sourceParens(inner, sourceExpr(inner, 0, false))
+		}
+
+		return sourceExpr(inner, minPrec, expand)
+	}
+
+	s := expr.Source()
+
+	// a cast is written bare only where a whole expression is. As an operand, its type would run into the operator after it, as in `x :: number < 0`, so it is wrapped
+	if sourceExprPrecedence(expr) < minPrec || minPrec > 0 && sourceIsTypeAssertion(expr) {
+		return sourceParens(expr, s)
 	}
 
 	return s
 }
 
-// sourceStatList renders statements separated by newlines, interleaving the block's comments in their original positions: leading comments stay above the statement they precede and trailing comments stay on the same line.
-func sourceStatList(stats []AstStat, comments []Comment) string {
-	return sourceStatListSorted(stats, comments, false)
+// sourceExprList renders comma-separated expressions, allowing the last one to expand into multiple values.
+func sourceExprList(exprs []AstExpr) string {
+	parts := make([]string, len(exprs))
+
+	for i, expr := range exprs {
+		parts[i] = sourceExpr(expr, 0, i == len(exprs)-1)
+	}
+
+	return strings.Join(parts, ", ")
 }
 
-// sourceStatListSorted renders a statement list. When root is set (the top-level chunk), the directives, services, requires and remaining code sections (ordered beforehand by formatAST) are separated by blank lines.
-func sourceStatListSorted(stats []AstStat, comments []Comment, root bool) string {
-	units := sourceStatUnits(stats, comments)
-
-	if !root {
-		return renderScopedUnits(units)
+// writeTypeAnnotation writes `: type`, putting a multi-line type on its own indented lines.
+func writeTypeAnnotation(b *strings.Builder, annotation AstType) {
+	if annotation == nil {
+		return
 	}
 
-	return renderRoot(units)
+	writeAnnotation(b, annotation.Source())
 }
 
-// renderUnits renders units as newline-separated lines, with each unit's leading comments above its statement and trailing comments on the same line.
-func renderUnits(units []sourceStatUnit) string {
-	var lines []string
+// -------------------------------------------------------------------------------- -- LOCALS, GENERICS AND ATTRIBUTES --------------------------------------------------------------------------------
 
-	for _, unit := range units {
-		lines = append(lines, unitLines(unit)...)
+func (n AstAttr) Source() string {
+	name := n.Type
+
+	if n.Name != nil {
+		name = *n.Name
 	}
 
-	return strings.Join(lines, "\n")
+	if len(n.Args) > 0 {
+		return "@[" + name + "(" + sourceExprList(n.Args) + ")]"
+	}
+
+	return "@" + name
 }
 
-// renderScopedUnits renders a scope's units, giving each block statement (`if`/`for`/`while`/`repeat`/`do`) its own paragraph: consecutive non-block statements stay grouped, and groups are joined by a single blank line. Function declarations are blocks too, so they are set off as before. Top-level sections share this layout. A comment attached to the top of a unit stays with it, so the blank line lands above that comment.
-func renderScopedUnits(units []sourceStatUnit) string {
-	var (
-		blocks []string
-		run []sourceStatUnit
-	)
+func (n AstGenericType) Source() string {
+	s := n.Name
 
-	flush := func() {
-		if len(run) > 0 {
-			blocks = append(blocks, renderUnits(run))
-			run = nil
-		}
+	if n.DefaultValue != nil {
+		s += " = " + (*n.DefaultValue).Source()
 	}
 
-	for _, unit := range units {
-		if unit.stat == nil {
-			// A trailing comment with no statement stays glued to the preceding code.
-			flush()
-
-			if len(blocks) > 0 {
-				blocks[len(blocks)-1] += "\n" + renderUnits([]sourceStatUnit{unit})
-			} else {
-				run = append(run, unit)
-			}
-
-			continue
-		}
-
-		if isFunctionDecl(unit.stat) || sourceIsBlock(unit.stat) {
-			flush()
-
-			blocks = append(blocks, renderUnits([]sourceStatUnit{unit}))
-
-			continue
-		}
-
-		run = append(run, unit)
-	}
-
-	flush()
-
-	return strings.Join(blocks, "\n\n")
+	return s
 }
 
-// unitLines renders a single unit's lines.
-func unitLines(unit sourceStatUnit) []string {
-	lines := make([]string, 0, len(unit.leading)+1)
+func (n AstGenericTypePack) Source() string {
+	s := n.Name + "..."
 
-	for _, c := range unit.leading {
-		lines = append(lines, sourceComment(c))
+	if n.DefaultValue != nil {
+		s += " = " + (*n.DefaultValue).Source()
 	}
 
-	if unit.stat == nil {
-		return lines
-	}
-
-	var src strings.Builder
-
-	src.WriteString(sourceStat(unit.stat))
-
-	for _, c := range unit.trailing {
-		src.WriteString(" " + sourceComment(c))
-	}
-
-	return append(lines, src.String())
+	return s
 }
 
-// splitHeader finds the sections at the start of the root chunk: the service declarations end at serviceEnd, and the requires after them at requireEnd. The leading comments are taken off the first unit as header when they form their own section, which is when they hold a directive, or when a sorted section follows them, so they aren't glued to the first declaration.
-func splitHeader(units []sourceStatUnit) (header []Comment, serviceEnd, requireEnd int) {
-	serviceEnd = serviceSectionEnd(units)
-	requireEnd = serviceEnd
+// Source renders a binding, i.e. `name` or `name: type`.
+func (n AstLocal) Source() string {
+	var b strings.Builder
 
-	for requireEnd < len(units) {
-		if _, _, ok := requireDeclaration(units[requireEnd].stat); !ok {
-			break
-		}
+	b.WriteString(n.Name)
+	writeTypeAnnotation(&b, n.Annotation)
 
-		requireEnd++
-	}
-
-	if len(units) > 0 && len(units[0].leading) > 0 && (hasDirective(units[0].leading) || requireEnd > 0) {
-		header = units[0].leading
-		units[0].leading = nil
-	}
-
-	return
-}
-
-// renderRoot renders the top-level chunk, separating each present section (directives, services, requires and the remaining code, ordered beforehand by formatAST) with a blank line.
-func renderRoot(units []sourceStatUnit) string {
-	header, serviceEnd, requireEnd := splitHeader(units)
-
-	var blocks []string
-
-	appendBlock := func(u []sourceStatUnit) {
-		if s := renderScopedUnits(u); s != "" {
-			blocks = append(blocks, s)
-		}
-	}
-
-	if header != nil {
-		blocks = append(blocks, renderUnits([]sourceStatUnit{
-			{
-				leading: header,
-			},
-		}))
-	}
-
-	appendBlock(units[:serviceEnd])
-	appendBlock(units[serviceEnd:requireEnd])
-	appendBlock(units[requireEnd:])
-
-	return strings.Join(blocks, "\n\n")
-}
-
-// sourceBlockBody renders a block's statements indented one level, preceded by a newline. Empty blocks render as an empty string.
-func sourceBlockBody(body AstStatBlock) string {
-	s := sourceStatList(body.Body, body.Comments)
-	if s == "" {
-		return ""
-	}
-
-	return "\n" + sourceIndent(s, 1)
+	return b.String()
 }
 
 // requireDeclaration returns the sort key of a `local X = require "..."` (or instance path) declaration, whether the require is a string, and whether stat is a require declaration at all. String requires sort before instance-path ones; within a group the key is the filename or the rendered instance path.
@@ -1529,27 +1501,78 @@ func requireDeclaration(stat AstStat) (key string, isString, ok bool) {
 	return arg.Source(), false, true
 }
 
-// sourceExpr renders expr in a context requiring at least minPrec. When expand is true the expression sits where a bare call or `...` would expand to multiple values, so parentheses around one are kept. Groups are dropped when they affect neither operator precedence nor the number of values.
-func sourceExpr(expr AstExpr, minPrec int, expand bool) string {
-	if group, ok := expr.(AstExprGroup); ok {
-		inner := group.Expr
-
-		// a group around a call or `...` truncates it to a single value
-		if expand && sourceExprExpands(inner) {
-			return sourceParens(inner, sourceExpr(inner, 0, false))
-		}
-
-		return sourceExpr(inner, minPrec, expand)
+// sourceAttrs renders attributes followed by newlines, or "" when there are none.
+func sourceAttrs(attrs []AstAttr) string {
+	if len(attrs) == 0 {
+		return ""
 	}
 
-	s := expr.Source()
+	var b strings.Builder
 
-	// a cast is written bare only where a whole expression is. As an operand, its type would run into the operator after it, as in `x :: number < 0`, so it is wrapped
-	if sourceExprPrecedence(expr) < minPrec || minPrec > 0 && sourceIsTypeAssertion(expr) {
-		return sourceParens(expr, s)
+	for _, attr := range attrs {
+		b.WriteString(attr.Source())
+		b.WriteByte('\n')
+	}
+
+	return b.String()
+}
+
+// sourceBinaryInline renders a binary expression on one line.
+func sourceBinaryInline(n AstExprBinary) string {
+	op := BinaryOp(n.Op)
+	leftMin, rightMin := sourceBinaryMins(op)
+	left := sourceBinaryOperand(n.Left, leftMin, true, op)
+	right := sourceBinaryOperand(n.Right, rightMin, false, op)
+
+	return left + " " + sourceBinaryOp(op) + " " + right
+}
+
+// sourceBinaryOperand renders an operand of a binary expression on one line. Only a chain at the top of an expression is split, so an operand is never.
+func sourceBinaryOperand(expr AstExpr, minPrec int, left bool, op BinaryOp) string {
+	inner := sourceUnwrapGroup(expr)
+
+	// a cast ends where its type does, and the operator after it binds to the cast. Only a < after a type is a problem: the type parser reads it as type arguments, so a cast that is the left operand of < is wrapped.
+	if sourceIsTypeAssertion(inner) {
+		if left && op == BinaryOp_CompareLt {
+			return sourceParens(inner, inner.Source())
+		}
+
+		return inner.Source()
+	}
+
+	var bin AstExprBinary
+
+	switch e := inner.(type) {
+	case AstExprBinary:
+		bin = e
+	default:
+		return sourceExpr(expr, minPrec, false)
+	}
+
+	// the linter flags two comparisons in a row without parentheses, so a comparison under a comparison is wrapped
+	if sourceIsComparison(op) && sourceIsComparison(BinaryOp(bin.Op)) {
+		return sourceParens(inner, sourceBinaryInline(bin))
+	}
+
+	s := sourceBinaryInline(bin)
+
+	// a cast at the end of the left operand of < runs into it, like a cast that is the whole operand
+	if sourceExprPrecedence(inner) < minPrec || left && op == BinaryOp_CompareLt && sourceEndsInCast(inner) {
+		return sourceParens(inner, s)
 	}
 
 	return s
+}
+
+// sourceExprListLines renders comma-separated expressions one per line, for a list that has to break.
+func sourceExprListLines(exprs []AstExpr) string {
+	parts := make([]string, len(exprs))
+
+	for i, expr := range exprs {
+		parts[i] = sourceExpr(expr, 0, i == len(exprs)-1)
+	}
+
+	return strings.Join(parts, ",\n")
 }
 
 // sourceExprPrec renders expr in a single-value context requiring at least minPrec.
@@ -1568,39 +1591,6 @@ func sourceExprPostfix(expr AstExpr) string {
 	return sourceExprPrec(expr, precPrimary)
 }
 
-// sourceExprList renders comma-separated expressions, allowing the last one to expand into multiple values.
-func sourceExprList(exprs []AstExpr) string {
-	parts := make([]string, len(exprs))
-
-	for i, expr := range exprs {
-		parts[i] = sourceExpr(expr, 0, i == len(exprs)-1)
-	}
-
-	return strings.Join(parts, ", ")
-}
-
-// sourceExprListLines renders comma-separated expressions one per line, for a list that has to break.
-func sourceExprListLines(exprs []AstExpr) string {
-	parts := make([]string, len(exprs))
-
-	for i, expr := range exprs {
-		parts[i] = sourceExpr(expr, 0, i == len(exprs)-1)
-	}
-
-	return strings.Join(parts, ",\n")
-}
-
-// sourceTypeOrPackList renders comma-separated types/type packs.
-func sourceTypeOrPackList(items []AstTypeOrPack) string {
-	parts := make([]string, len(items))
-
-	for i, item := range items {
-		parts[i] = item.Source()
-	}
-
-	return strings.Join(parts, ", ")
-}
-
 // sourceGenerics renders a generic list, e.g. `T, U..., V = string`.
 func sourceGenerics(generics []AstGenericType, packs []AstGenericTypePack) string {
 	parts := make([]string, 0, len(generics)+len(packs))
@@ -1616,93 +1606,51 @@ func sourceGenerics(generics []AstGenericType, packs []AstGenericTypePack) strin
 	return strings.Join(parts, ", ")
 }
 
-// sourceAttrs renders attributes followed by newlines, or "" when there are none.
-func sourceAttrs(attrs []AstAttr) string {
-	if len(attrs) == 0 {
-		return ""
+// sourceLogicalChain renders an `and` chain that starts with `true`, or an `or` chain that starts with `false`, with each operand on a line of its own and the operator leading the line. It reports false for any other expression, which renders on one line.
+func sourceLogicalChain(n AstExprBinary) (string, bool) {
+	op := BinaryOp(n.Op)
+	operands := sourceChainOperands(n, n.Op)
+
+	// `and` starts with true, which does not change it; `or` starts with false, which does not change it either
+	startsWithConstant := sourceIsBoolConstant(operands[0], op == BinaryOp_And)
+	if multiline := splitMultilineLogical && len(operands) > 2 && n.NodeLoc != nil && n.Location.Begin.Line != n.Location.End.Line; !startsWithConstant && !multiline {
+		return "", false
 	}
 
-	var b strings.Builder
+	leftMin, rightMin := sourceBinaryMins(op)
 
-	for _, attr := range attrs {
-		b.WriteString(attr.Source())
-		b.WriteByte('\n')
-	}
+	var first string
 
-	return b.String()
-}
+	if startsWithConstant {
+		first = sourceBinaryOperand(operands[0], leftMin, true, op)
+		operands = operands[1:]
+	} else {
+		// a chain that is already on several lines gets a leading true for and, or false for or, which does not change its value
+		first = "true"
 
-// writeIfBranch writes an if-expression branch value on its own indented line, like an if statement body.
-func writeIfBranch(b *strings.Builder, expr AstExpr) {
-	b.WriteByte('\n')
-
-	if expr == nil {
-		b.WriteString(sourceIndent("nil", 1))
-		return
-	}
-
-	b.WriteString(sourceIndent(sourceExprPrec(expr, 0), 1))
-}
-
-// writeAssignedValue writes ` = values`, putting if-expressions on their own indented lines.
-func writeAssignedValue(b *strings.Builder, exprs []AstExpr) {
-	value := sourceExprList(exprs)
-
-	if sourceHasIfExpr(exprs) {
-		b.WriteString(" =\n")
-		b.WriteString(sourceIndent(value, 1))
-
-		return
-	}
-
-	b.WriteString(" = ")
-	b.WriteString(value)
-}
-
-// sourceVarargAnnotation renders a vararg annotation. The parser wraps parameter vararg annotations in a variadic type pack, but the `...` is already written as part of the parameter list.
-func sourceVarargAnnotation(pack AstTypePack) string {
-	if p, ok := pack.(AstTypePackVariadic); ok {
-		return p.VariadicType.Source()
-	}
-
-	return pack.Source()
-}
-
-func sourceDeclareParams(params AstTypeList, names []AstArgumentName, vararg bool) string {
-	parts := make([]string, 0, len(params.Types)+1)
-
-	for i, param := range params.Types {
-		p := param.Source()
-
-		if i < len(names) && names[i].Name != "" {
-			p = names[i].Name + ": " + p
+		if op == BinaryOp_Or {
+			first = "false"
 		}
-
-		parts = append(parts, p)
 	}
 
-	if vararg {
-		p := "..."
+	rest := make([]string, 0, len(operands))
 
-		if params.TailType != nil {
-			p += ": " + sourceVarargAnnotation(*params.TailType)
-		}
-
-		parts = append(parts, p)
-	} else if params.TailType != nil {
-		parts = append(parts, (*params.TailType).Source())
+	for _, operand := range operands {
+		rest = append(rest, sourceBinaryOp(op)+" "+sourceBinaryOperand(operand, rightMin, false, op))
 	}
 
-	return strings.Join(parts, ", ")
+	return first + "\n" + sourceIndent(strings.Join(rest, "\n"), 1), true
 }
 
-// writeTypeAnnotation writes `: type`, putting a multi-line type on its own indented lines.
-func writeTypeAnnotation(b *strings.Builder, annotation AstType) {
-	if annotation == nil {
-		return
+// sourceStat renders a statement, preserving a trailing semicolon when the source had one (semicolons can be semantically significant).
+func sourceStat(stat AstStat) string {
+	s := stat.Source()
+
+	if sourceHasSemicolon(stat) {
+		s += ";"
 	}
 
-	writeAnnotation(b, annotation.Source())
+	return s
 }
 
 // sourceTableItem renders a table item, allowing the value of a trailing list item to expand into multiple values.
@@ -1730,21 +1678,6 @@ func sourceTableItem(item AstExprTableItem, expand bool) string {
 	}
 
 	return value
-}
-
-// sourceTableItemsInline renders a table's items on one line, each keeping the separator written after it. The last item has none.
-func sourceTableItemsInline(items []AstExprTableItem) string {
-	parts := make([]string, len(items))
-
-	for i, item := range items {
-		parts[i] = sourceTableItem(item, i == len(items)-1 && item.Kind == List)
-
-		if i < len(items)-1 {
-			parts[i] += sourceInlineSeparator(item.Separator)
-		}
-	}
-
-	return strings.Join(parts, " ")
 }
 
 // sourceTableItems renders a table's items with their comments, one per line, each item followed by a comma. An item followed by a semicolon keeps the next item on its line, unless a comment comes between them.
@@ -1809,16 +1742,30 @@ func sourceTableItems(items []AstExprTableItem, comments []Comment) string {
 	return strings.Join(lines, "\n")
 }
 
-// splitMultilineTypes, set by -compat, splits a union or intersection that is over several lines in the source, with a leading symbol.
-var splitMultilineTypes bool
+// sourceTableItemsInline renders a table's items on one line, each keeping the separator written after it. The last item has none.
+func sourceTableItemsInline(items []AstExprTableItem) string {
+	parts := make([]string, len(items))
 
-// sourceSplitsOperands reports whether a union or intersection is split onto several lines, one operand to a line. It is when its source had a leading symbol, or, with -compat, when it spans several lines.
-func sourceSplitsOperands(leading bool, loc *NodeLoc) bool {
-	if leading {
-		return true
+	for i, item := range items {
+		parts[i] = sourceTableItem(item, i == len(items)-1 && item.Kind == List)
+
+		if i < len(items)-1 {
+			parts[i] += sourceInlineSeparator(item.Separator)
+		}
 	}
 
-	return splitMultilineTypes && loc != nil && loc.Location.Begin.Line != loc.Location.End.Line
+	return strings.Join(parts, " ")
+}
+
+// sourceTypeOrPackList renders comma-separated types/type packs.
+func sourceTypeOrPackList(items []AstTypeOrPack) string {
+	parts := make([]string, len(items))
+
+	for i, item := range items {
+		parts[i] = item.Source()
+	}
+
+	return strings.Join(parts, ", ")
 }
 
 // sourceUnionIntersection renders the operands of a union or intersection, on one line unless split is set.
@@ -1861,9 +1808,7 @@ func sourceUnionIntersection(types []AstType, op string, split bool) string {
 	}
 
 	// on one line, a union takes its trailing ? on its last part, so `(A | B)?` is written `A | B?`. Intersections, and a union whose last part is a function type, keep the split form for the ?.
-	_, lastIsFunction := nonOptional[len(nonOptional)-1].(AstTypeFunction)
-
-	if !split && (!seenOptional || (op == "|" && !lastIsFunction)) {
+	if _, lastIsFunction := nonOptional[len(nonOptional)-1].(AstTypeFunction); !split && (!seenOptional || op == "|" && !lastIsFunction) {
 		inline := strings.Join(parts, " "+op+" ")
 
 		if seenOptional {
@@ -1897,162 +1842,218 @@ func sourceUnionIntersection(types []AstType, op string, split bool) string {
 	return b.String()
 }
 
-// sourceLogicalChain renders an `and` chain that starts with `true`, or an `or` chain that starts with `false`, with each operand on a line of its own and the operator leading the line. It reports false for any other expression, which renders on one line.
-func sourceLogicalChain(n AstExprBinary) (string, bool) {
-	op := BinaryOp(n.Op)
-	operands := sourceChainOperands(n, n.Op)
-
-	// `and` starts with true, which does not change it; `or` starts with false, which does not change it either
-	startsWithConstant := sourceIsBoolConstant(operands[0], op == BinaryOp_And)
-	if multiline := splitMultilineLogical && len(operands) > 2 && n.NodeLoc != nil && n.Location.Begin.Line != n.Location.End.Line; !startsWithConstant && !multiline {
-		return "", false
+// sourceVarargAnnotation renders a vararg annotation. The parser wraps parameter vararg annotations in a variadic type pack, but the `...` is already written as part of the parameter list.
+func sourceVarargAnnotation(pack AstTypePack) string {
+	if p, ok := pack.(AstTypePackVariadic); ok {
+		return p.VariadicType.Source()
 	}
 
-	leftMin, rightMin := sourceBinaryMins(op)
-	var first string
+	return pack.Source()
+}
 
-	if startsWithConstant {
-		first = sourceBinaryOperand(operands[0], leftMin, true, op)
-		operands = operands[1:]
-	} else {
-		// a chain that is already on several lines gets a leading true for and, or false for or, which does not change its value
-		first = "true"
+func sourceDeclareParams(params AstTypeList, names []AstArgumentName, vararg bool) string {
+	parts := make([]string, 0, len(params.Types)+1)
 
-		if op == BinaryOp_Or {
-			first = "false"
+	for i, param := range params.Types {
+		p := param.Source()
+
+		if i < len(names) && names[i].Name != "" {
+			p = names[i].Name + ": " + p
+		}
+
+		parts = append(parts, p)
+	}
+
+	if vararg {
+		p := "..."
+
+		if params.TailType != nil {
+			p += ": " + sourceVarargAnnotation(*params.TailType)
+		}
+
+		parts = append(parts, p)
+	} else if params.TailType != nil {
+		parts = append(parts, (*params.TailType).Source())
+	}
+
+	return strings.Join(parts, ", ")
+}
+
+// splitHeader finds the sections at the start of the root chunk: the service declarations end at serviceEnd, and the requires after them at requireEnd. The leading comments are taken off the first unit as header when they form their own section, which is when they hold a directive, or when a sorted section follows them, so they aren't glued to the first declaration.
+func splitHeader(units []sourceStatUnit) (header []Comment, serviceEnd, requireEnd int) {
+	serviceEnd = serviceSectionEnd(units)
+	requireEnd = serviceEnd
+
+	for requireEnd < len(units) {
+		if _, _, ok := requireDeclaration(units[requireEnd].stat); !ok {
+			break
+		}
+
+		requireEnd++
+	}
+
+	if len(units) > 0 && len(units[0].leading) > 0 && (hasDirective(units[0].leading) || requireEnd > 0) {
+		header = units[0].leading
+		units[0].leading = nil
+	}
+
+	return
+}
+
+// unitLines renders a single unit's lines.
+func unitLines(unit sourceStatUnit) []string {
+	lines := make([]string, 0, len(unit.leading)+1)
+
+	for _, c := range unit.leading {
+		lines = append(lines, sourceComment(c))
+	}
+
+	if unit.stat == nil {
+		return lines
+	}
+
+	var src strings.Builder
+
+	src.WriteString(sourceStat(unit.stat))
+
+	for _, c := range unit.trailing {
+		src.WriteString(" " + sourceComment(c))
+	}
+
+	return append(lines, src.String())
+}
+
+// renderUnits renders units as newline-separated lines, with each unit's leading comments above its statement and trailing comments on the same line.
+func renderUnits(units []sourceStatUnit) string {
+	var lines []string
+
+	for _, unit := range units {
+		lines = append(lines, unitLines(unit)...)
+	}
+
+	return strings.Join(lines, "\n")
+}
+
+// renderScopedUnits renders a scope's units, giving each block statement (`if`/`for`/`while`/`repeat`/`do`) its own paragraph: consecutive non-block statements stay grouped, and groups are joined by a single blank line. Function declarations are blocks too, so they are set off as before. Top-level sections share this layout. A comment attached to the top of a unit stays with it, so the blank line lands above that comment.
+func renderScopedUnits(units []sourceStatUnit) string {
+	var (
+		blocks []string
+		run []sourceStatUnit
+	)
+
+	flush := func() {
+		if len(run) > 0 {
+			blocks = append(blocks, renderUnits(run))
+			run = nil
 		}
 	}
 
-	rest := make([]string, 0, len(operands))
+	for _, unit := range units {
+		if unit.stat == nil {
+			// A trailing comment with no statement stays glued to the preceding code.
+			flush()
 
-	for _, operand := range operands {
-		rest = append(rest, sourceBinaryOp(op)+" "+sourceBinaryOperand(operand, rightMin, false, op))
-	}
+			if len(blocks) > 0 {
+				blocks[len(blocks)-1] += "\n" + renderUnits([]sourceStatUnit{unit})
+			} else {
+				run = append(run, unit)
+			}
 
-	return first + "\n" + sourceIndent(strings.Join(rest, "\n"), 1), true
-}
-
-// sourceBinaryInline renders a binary expression on one line.
-func sourceBinaryInline(n AstExprBinary) string {
-	op := BinaryOp(n.Op)
-	leftMin, rightMin := sourceBinaryMins(op)
-	left := sourceBinaryOperand(n.Left, leftMin, true, op)
-	right := sourceBinaryOperand(n.Right, rightMin, false, op)
-
-	return left + " " + sourceBinaryOp(op) + " " + right
-}
-
-// sourceIsComparison reports whether op is a comparison: ==, ~=, <, <=, > or >=.
-func sourceIsComparison(op BinaryOp) bool {
-	switch op {
-	case BinaryOp_CompareEq, BinaryOp_CompareNe, BinaryOp_CompareLt, BinaryOp_CompareLe, BinaryOp_CompareGt, BinaryOp_CompareGe:
-		return true
-	}
-
-	return false
-}
-
-// sourceEndsInCast reports whether expr is written with a bare cast at its end, as the last operand of its right side.
-func sourceEndsInCast(expr AstExpr) bool {
-	inner := sourceUnwrapGroup(expr)
-	if sourceIsTypeAssertion(inner) {
-		return true
-	}
-
-	var bin AstExprBinary
-
-	switch e := inner.(type) {
-	case AstExprBinary:
-		bin = e
-	default:
-		return false
-	}
-
-	// a right operand in parentheses closes off its cast
-	_, rightMin := sourceBinaryMins(BinaryOp(bin.Op))
-
-	return sourceExprPrecedence(sourceUnwrapGroup(bin.Right)) >= rightMin && sourceEndsInCast(bin.Right)
-}
-
-// sourceBinaryOperand renders an operand of a binary expression on one line. Only a chain at the top of an expression is split, so an operand is never.
-func sourceBinaryOperand(expr AstExpr, minPrec int, left bool, op BinaryOp) string {
-	inner := sourceUnwrapGroup(expr)
-
-	// a cast ends where its type does, and the operator after it binds to the cast. Only a < after a type is a problem: the type parser reads it as type arguments, so a cast that is the left operand of < is wrapped.
-	if sourceIsTypeAssertion(inner) {
-		if left && op == BinaryOp_CompareLt {
-			return sourceParens(inner, inner.Source())
+			continue
 		}
 
-		return inner.Source()
+		if isFunctionDecl(unit.stat) || sourceIsBlock(unit.stat) {
+			flush()
+
+			blocks = append(blocks, renderUnits([]sourceStatUnit{unit}))
+
+			continue
+		}
+
+		run = append(run, unit)
 	}
 
-	var bin AstExprBinary
+	flush()
 
-	switch e := inner.(type) {
-	case AstExprBinary:
-		bin = e
-	default:
-		return sourceExpr(expr, minPrec, false)
-	}
-
-	// the linter flags two comparisons in a row without parentheses, so a comparison under a comparison is wrapped
-	if sourceIsComparison(op) && sourceIsComparison(BinaryOp(bin.Op)) {
-		return sourceParens(inner, sourceBinaryInline(bin))
-	}
-
-	s := sourceBinaryInline(bin)
-
-	// a cast at the end of the left operand of < runs into it, like a cast that is the whole operand
-	if sourceExprPrecedence(inner) < minPrec || left && op == BinaryOp_CompareLt && sourceEndsInCast(inner) {
-		return sourceParens(inner, s)
-	}
-
-	return s
+	return strings.Join(blocks, "\n\n")
 }
 
-// -------------------------------------------------------------------------------- -- LOCALS, GENERICS AND ATTRIBUTES --------------------------------------------------------------------------------
+// renderRoot renders the top-level chunk, separating each present section (directives, services, requires and the remaining code, ordered beforehand by formatAST) with a blank line.
+func renderRoot(units []sourceStatUnit) string {
+	header, serviceEnd, requireEnd := splitHeader(units)
 
-func (n AstAttr) Source() string {
-	name := n.Type
+	var blocks []string
 
-	if n.Name != nil {
-		name = *n.Name
+	appendBlock := func(u []sourceStatUnit) {
+		if s := renderScopedUnits(u); s != "" {
+			blocks = append(blocks, s)
+		}
 	}
 
-	if len(n.Args) > 0 {
-		return "@[" + name + "(" + sourceExprList(n.Args) + ")]"
+	if header != nil {
+		blocks = append(blocks, renderUnits([]sourceStatUnit{
+			{
+				leading: header,
+			},
+		}))
 	}
 
-	return "@" + name
+	appendBlock(units[:serviceEnd])
+	appendBlock(units[serviceEnd:requireEnd])
+	appendBlock(units[requireEnd:])
+
+	return strings.Join(blocks, "\n\n")
 }
 
-func (n AstGenericType) Source() string {
-	s := n.Name
+// sourceStatListSorted renders a statement list. When root is set (the top-level chunk), the directives, services, requires and remaining code sections (ordered beforehand by formatAST) are separated by blank lines.
+func sourceStatListSorted(stats []AstStat, comments []Comment, root bool) string {
+	units := sourceStatUnits(stats, comments)
 
-	if n.DefaultValue != nil {
-		s += " = " + (*n.DefaultValue).Source()
+	if !root {
+		return renderScopedUnits(units)
 	}
 
-	return s
+	return renderRoot(units)
 }
 
-func (n AstGenericTypePack) Source() string {
-	s := n.Name + "..."
+// sourceStatList renders statements separated by newlines, interleaving the block's comments in their original positions: leading comments stay above the statement they precede and trailing comments stay on the same line.
+func sourceStatList(stats []AstStat, comments []Comment) string {
+	return sourceStatListSorted(stats, comments, false)
+}
 
-	if n.DefaultValue != nil {
-		s += " = " + (*n.DefaultValue).Source()
+// sourceBlockBody renders a block's statements indented one level, preceded by a newline. Empty blocks render as an empty string.
+func sourceBlockBody(body AstStatBlock) string {
+	s := sourceStatList(body.Body, body.Comments)
+	if s == "" {
+		return ""
 	}
 
-	return s
+	return "\n" + sourceIndent(s, 1)
 }
 
-// Source renders a binding, i.e. `name` or `name: type`.
-func (n AstLocal) Source() string {
-	var b strings.Builder
+// writeAssignedValue writes ` = values`, putting if-expressions on their own indented lines.
+func writeAssignedValue(b *strings.Builder, exprs []AstExpr) {
+	value := sourceExprList(exprs)
 
-	b.WriteString(n.Name)
-	writeTypeAnnotation(&b, n.Annotation)
+	if sourceHasIfExpr(exprs) {
+		b.WriteString(" =\n")
+		b.WriteString(sourceIndent(value, 1))
 
-	return b.String()
+		return
+	}
+
+	b.WriteString(" = ")
+	b.WriteString(value)
+}
+
+// writeIfBranch writes an if-expression branch value on its own indented line, like an if statement body.
+func writeIfBranch(b *strings.Builder, expr AstExpr) {
+	b.WriteByte('\n')
+
+	if expr == nil {
+		b.WriteString(sourceIndent("nil", 1))
+		return
+	}
+
+	b.WriteString(sourceIndent(sourceExprPrec(expr, 0), 1))
 }

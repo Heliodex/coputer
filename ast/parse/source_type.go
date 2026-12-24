@@ -7,6 +7,75 @@ import (
 	"github.com/Heliodex/coputer/ast/lex"
 )
 
+func (n AstTypeIntersection) Source() string {
+	return sourceUnionIntersection(n.Types, "&", sourceSplitsOperands(n.LeadingSymbol, n.NodeLoc))
+}
+
+func (n AstTypeReference) Source() string {
+	var b strings.Builder
+
+	if n.Prefix != nil {
+		b.WriteString(*n.Prefix)
+		b.WriteByte('.')
+	}
+
+	b.WriteString(n.Name)
+
+	if n.HasParameterList || len(n.Parameters) > 0 {
+		b.WriteString("<")
+		b.WriteString(sourceTypeOrPackList(n.Parameters))
+		b.WriteString(">")
+	}
+
+	return b.String()
+}
+
+// isArray reports whether a type table can be written in the array form, e.g. { number }. An indexer that can only be read or written keeps its keyword, so it is written in full.
+func (n AstTypeTable) isArray() bool {
+	if len(n.Props) > 0 || n.Indexer == nil || n.Indexer.Access == "Read" || n.Indexer.Access == "Write" {
+		return false
+	}
+
+	ref, ok := n.Indexer.IndexType.(AstTypeReference)
+
+	return ok && ref.Prefix == nil && ref.Name == "number" && len(ref.Parameters) == 0
+}
+
+func (n AstTypeTypeof) Source() string {
+	return "typeof(" + sourceExprPrec(n.Expr, 0) + ")"
+}
+
+func (n AstTypeUnion) Source() string {
+	return sourceUnionIntersection(n.Types, "|", sourceSplitsOperands(n.LeadingSymbol, n.NodeLoc))
+}
+
+// -------------------------------------------------------------------------------- -- HELPERS FOR VALUE/POINTER UNION CASES --------------------------------------------------------------------------------
+
+// sourceTypeKey renders the name of a type table entry, which is written as a string key when it isn't a valid identifier.
+func sourceTypeKey(name string) string {
+	if sourceIsIdentifier(name) && !lex.IsReserved(name) {
+		return name
+	}
+
+	return "[" + sourceString(name, QuoteStyle_QuotedSimple) + "]"
+}
+
+func (n AstTableProp) Source() string {
+	var b strings.Builder
+
+	switch n.Access {
+	case "Read":
+		b.WriteString("read ")
+	case "Write":
+		b.WriteString("write ")
+	}
+
+	b.WriteString(sourceTypeKey(n.Name.Value))
+	writeTypeAnnotation(&b, n.Type)
+
+	return b.String()
+}
+
 // -------------------------------------------------------------------------------- -- TYPES --------------------------------------------------------------------------------
 
 func (n AstTableIndexer) Source() string {
@@ -31,31 +100,6 @@ func (n AstTableIndexer) Source() string {
 	}
 
 	writeTypeAnnotation(&b, n.ResultType)
-
-	return b.String()
-}
-
-// sourceTypeKey renders the name of a type table entry, which is written as a string key when it isn't a valid identifier.
-func sourceTypeKey(name string) string {
-	if sourceIsIdentifier(name) && !lex.IsReserved(name) {
-		return name
-	}
-
-	return "[" + sourceString(name, QuoteStyle_QuotedSimple) + "]"
-}
-
-func (n AstTableProp) Source() string {
-	var b strings.Builder
-
-	switch n.Access {
-	case "Read":
-		b.WriteString("read ")
-	case "Write":
-		b.WriteString("write ")
-	}
-
-	b.WriteString(sourceTypeKey(n.Name.Value))
-	writeTypeAnnotation(&b, n.Type)
 
 	return b.String()
 }
@@ -124,10 +168,6 @@ func (n AstTypeGroup) Source() string {
 	return "(" + inner + ")"
 }
 
-func (n AstTypeIntersection) Source() string {
-	return sourceUnionIntersection(n.Types, "&", sourceSplitsOperands(n.LeadingSymbol, n.NodeLoc))
-}
-
 func (n AstTypeList) Source() string {
 	parts := make([]string, 0, len(n.Types)+1)
 
@@ -176,25 +216,6 @@ func (n AstTypePackVariadic) Source() string {
 	return "..." + n.VariadicType.Source()
 }
 
-func (n AstTypeReference) Source() string {
-	var b strings.Builder
-
-	if n.Prefix != nil {
-		b.WriteString(*n.Prefix)
-		b.WriteByte('.')
-	}
-
-	b.WriteString(n.Name)
-
-	if n.HasParameterList || len(n.Parameters) > 0 {
-		b.WriteString("<")
-		b.WriteString(sourceTypeOrPackList(n.Parameters))
-		b.WriteString(">")
-	}
-
-	return b.String()
-}
-
 // sourceTypeTableInline renders a type table's entries on one line, the indexer first. Each entry keeps the separator written after it, and the last entry has none.
 func sourceTypeTableInline(indexer *AstTableIndexer, props []AstTableProp) string {
 	type entry struct {
@@ -223,17 +244,6 @@ func sourceTypeTableInline(indexer *AstTableIndexer, props []AstTableProp) strin
 	}
 
 	return strings.Join(parts, " ")
-}
-
-// isArray reports whether a type table can be written in the array form, e.g. { number }. An indexer that can only be read or written keeps its keyword, so it is written in full.
-func (n AstTypeTable) isArray() bool {
-	if len(n.Props) > 0 || n.Indexer == nil || n.Indexer.Access == "Read" || n.Indexer.Access == "Write" {
-		return false
-	}
-
-	ref, ok := n.Indexer.IndexType.(AstTypeReference)
-
-	return ok && ref.Prefix == nil && ref.Name == "number" && len(ref.Parameters) == 0
 }
 
 func (n AstTypeTable) Source() string {
@@ -351,13 +361,3 @@ func sourceTypeTableItems(indexer *AstTableIndexer, props []AstTableProp, commen
 
 	return strings.Join(lines, "\n")
 }
-
-func (n AstTypeTypeof) Source() string {
-	return "typeof(" + sourceExprPrec(n.Expr, 0) + ")"
-}
-
-func (n AstTypeUnion) Source() string {
-	return sourceUnionIntersection(n.Types, "|", sourceSplitsOperands(n.LeadingSymbol, n.NodeLoc))
-}
-
-// -------------------------------------------------------------------------------- -- HELPERS FOR VALUE/POINTER UNION CASES --------------------------------------------------------------------------------
