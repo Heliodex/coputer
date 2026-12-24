@@ -15,6 +15,7 @@ import (
 const (
 	egPk = "1mdy2o0f9-s1a9rdjkt-vwut3s6fv-gd1nv0ezr-it04zc2le"
 	hostPort = 2517
+	pkLength = len(egPk)
 )
 
 var host = "localhost"
@@ -82,6 +83,12 @@ func serveWeb(w http.ResponseWriter, r *http.Request, pk keys.PK, name string) {
 		return
 	}
 
+	// other peers can respond with anything, and invalid status codes panic
+	if rets.StatusCode < 100 || rets.StatusCode > 599 {
+		http.Error(w, fmt.Sprintf("Web program responded with invalid status code %d", rets.StatusCode), http.StatusBadGateway)
+		return
+	}
+
 	for k, v := range rets.Headers {
 		w.Header().Set(k, v)
 	}
@@ -91,26 +98,22 @@ func serveWeb(w http.ResponseWriter, r *http.Request, pk keys.PK, name string) {
 }
 
 func validateSubdomain(hn string) (pk keys.PK, name string, err error) {
-	if !strings.HasSuffix(hn, host) {
+	sub, ok := strings.CutSuffix(hn, "."+host)
+	if !ok {
 		return keys.PK{}, "", fmt.Errorf("invalid hostname: %s", hn)
 	}
 
-	sub := strings.TrimSuffix(hn, "."+host)
-	ls := len(sub)
-
 	// subdomain is either {name}-{pk} or just {pk}
-	if ls != 49 && ls <= 50 {
+	i := len(sub) - pkLength
+	if i < 0 {
 		return keys.PK{}, "", fmt.Errorf("invalid subdomain: %s", sub)
 	}
 
-	pks := sub[ls-49:] // last 49 characters are the public key
-
-	if ls > 50 {
-		if sub[ls-50] != '-' {
+	name, pks := sub[:i], sub[i:]
+	if name != "" {
+		if name, ok = strings.CutSuffix(name, "-"); !ok || name == "" {
 			return keys.PK{}, "", fmt.Errorf("invalid subdomain format: %s", sub)
 		}
-
-		name = sub[:ls-50]
 	}
 
 	pk, err = keys.DecodePKNoPrefix(pks)

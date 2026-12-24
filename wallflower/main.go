@@ -30,7 +30,7 @@ type loadedProgram struct {
 
 // Execution System communicates on port 2505
 // Communication System communicates on port 2506 with peers
-// Gateway communicates on port 2507, and hosts on port 2517
+// Gateway (on this machine only) communicates on port 2507, and hosts on port 2517
 // client/management applications (future) communicate on port 2508
 const (
 	PortExecution = iota + 2505
@@ -98,7 +98,7 @@ func gatewayServer(n *net.Node) {
 	})
 	fmt.Println("Listening for gateway on port", PortGateway)
 
-	if err := http.ListenAndServe(fmt.Sprintf(":%d", PortGateway), mux); err != nil {
+	if err := http.ListenAndServe(fmt.Sprintf("localhost:%d", PortGateway), mux); err != nil {
 		fmt.Println("Failed to start gateway server:", err)
 		os.Exit(1)
 	}
