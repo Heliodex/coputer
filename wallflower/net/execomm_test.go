@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/Heliodex/coputer/bundle"
+	"github.com/Heliodex/coputer/wallflower/client"
 	"github.com/Heliodex/coputer/wallflower/keys"
 )
 
@@ -17,11 +18,11 @@ func TestExec(t *testing.T) {
 		}
 
 		// lel nil pk
-		if _, err = StoreProgram(keys.PK{}, test.Name, b); err != nil {
+		if _, err = client.Execution.StoreProgram(keys.PK{}, test.Name, b); err != nil {
 			t.Fatal(err)
 		}
 
-		res, err := StartWebProgram(keys.PK{}, test.Name, test.Args)
+		res, err := client.Execution.StartWebProgram(keys.PK{}, test.Name, test.Args)
 		if err != nil {
 			t.Fatal(err)
 		}

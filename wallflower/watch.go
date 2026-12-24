@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/Heliodex/coputer/bundle"
+	"github.com/Heliodex/coputer/wallflower/client"
 	"github.com/Heliodex/coputer/wallflower/net"
 	"github.com/syncthing/notify"
 )
@@ -18,7 +19,7 @@ func changed(n *net.Node, path, name string) {
 		return
 	}
 
-	if _, err = net.StoreProgram(n.Pk, name, b); err != nil {
+	if _, err = client.Execution.StoreProgram(n.Pk, name, b); err != nil {
 		fmt.Println("Failed to store dev program:", err)
 		return
 	}

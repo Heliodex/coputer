@@ -10,6 +10,7 @@ import (
 	"time"
 
 	. "github.com/Heliodex/coputer/litecode/types"
+	"github.com/Heliodex/coputer/wallflower/client"
 	"github.com/Heliodex/coputer/wallflower/keys"
 )
 
@@ -139,7 +140,7 @@ func (n *Node) send(p *keys.Peer, sm SentMsg) (err error) {
 }
 
 func (n *Node) StoreProgram(pk keys.PK, name string, sig keys.HashSig, b []byte) (err error) {
-	if _, err = StoreProgram(pk, name, b); err != nil {
+	if _, err = client.Execution.StoreProgram(pk, name, b); err != nil {
 		return // maybe we can still continue if this happens
 	}
 
@@ -170,7 +171,7 @@ func (n *Node) handleMessage(am AnyMsg) {
 			break
 		}
 
-		hash, err := StoreProgram(m.Pk, m.Name, m.Bundled)
+		hash, err := client.Execution.StoreProgram(m.Pk, m.Name, m.Bundled)
 		if err != nil {
 			n.log("Failed to store program\n", err)
 			break
@@ -188,7 +189,7 @@ func (n *Node) handleMessage(am AnyMsg) {
 		switch tin := m.Input.(type) {
 		case WebArgs:
 			// serialise
-			ret, err := StartWebProgram(m.Pk, m.Name, tin)
+			ret, err := client.Execution.StartWebProgram(m.Pk, m.Name, tin)
 			if err != nil {
 				n.log("Failed to run web program\n", err)
 				n.send(am.From, mRunResult{WebProgramType, m.Pk, m.Name, sha3.Sum256(tin.Encode()), nil})
@@ -250,7 +251,7 @@ func (n *Node) peerRunName(pk keys.PK, name string, inputhash [32]byte, ptype Pr
 
 func (n *Node) RunWebProgram(pk keys.PK, name string, input WebArgs, useLocal bool) (res WebRets, err error) {
 	if useLocal { // testing; to prevent 2 communication servers (from realising they're) using the same execution server
-		res, err = StartWebProgram(pk, name, input)
+		res, err = client.Execution.StartWebProgram(pk, name, input)
 		if err == nil {
 			return // we have the program!
 		}

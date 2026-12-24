@@ -15,6 +15,7 @@ import (
 
 	"github.com/Heliodex/coputer/bundle"
 	. "github.com/Heliodex/coputer/litecode/types"
+	"github.com/Heliodex/coputer/wallflower/client"
 	"github.com/Heliodex/coputer/wallflower/keys"
 	"github.com/Heliodex/coputer/wallflower/net"
 	"github.com/quic-go/quic-go"
@@ -50,7 +51,7 @@ func gatewayServer(n *net.Node) {
 			return
 		}
 
-		programs, err := net.GetProfile(pk)
+		programs, err := client.Execution.GetProfile(pk)
 		if err != nil {
 			http.Error(w, fmt.Sprintf("Failed to get programs: %v", err), http.StatusInternalServerError)
 			return

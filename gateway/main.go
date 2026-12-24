@@ -8,11 +8,11 @@ import (
 	"strings"
 
 	. "github.com/Heliodex/coputer/litecode/types"
+	"github.com/Heliodex/coputer/wallflower/client"
 	"github.com/Heliodex/coputer/wallflower/keys"
 )
 
 const (
-	commPort = 2507
 	egPk = "1mdy2o0f9-s1a9rdjkt-vwut3s6fv-gd1nv0ezr-it04zc2le"
 	hostPort = 2517
 )
@@ -32,7 +32,7 @@ func serveProfile(w http.ResponseWriter, r *http.Request, pk keys.PK) {
 		return
 	}
 
-	programs, err := GetProfile(pk)
+	programs, err := client.Communication.GetProfile(pk)
 	if err != nil {
 		http.Error(w, fmt.Sprintf("Failed to get profile: %v", err), http.StatusInternalServerError)
 		return
@@ -76,7 +76,7 @@ func serveWeb(w http.ResponseWriter, r *http.Request, pk keys.PK, name string) {
 		Body: body,
 	}
 
-	rets, err := StartWebProgram(pk, name, args)
+	rets, err := client.Communication.StartWebProgram(pk, name, args)
 	if err != nil {
 		http.Error(w, fmt.Sprintf("Failed to start web program: %v", err), http.StatusInternalServerError)
 		return
