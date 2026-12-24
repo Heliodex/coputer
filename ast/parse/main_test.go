@@ -123,6 +123,58 @@ func TestFormatDirKeepsMode(t *testing.T) {
 	}
 }
 
+// TestFormatThroughLinks checks that a linked directory is formatted, and that formatting a linked file writes the file it leads to, keeping the link.
+func TestFormatThroughLinks(t *testing.T) {
+	dir := t.TempDir()
+	target := filepath.Join(dir, "target")
+
+	if err := os.Mkdir(target, 0o755); err != nil {
+		t.Fatal("error making test directory:", err)
+	}
+
+	path := writeTestFile(t, target, "a.luau", "local x=1\n", 0o644)
+	other := writeTestFile(t, target, "b.txt", "local x=1\n", 0o644)
+	link := filepath.Join(target, "b.luau")
+
+	if err := os.Symlink("b.txt", link); err != nil {
+		t.Skip("links aren't supported:", err)
+	}
+
+	linkedDir := filepath.Join(dir, "linked")
+
+	if err := os.Symlink("target", linkedDir); err != nil {
+		t.Fatal("error linking test directory:", err)
+	}
+
+	count, err := formatDir(linkedDir)
+	if err != nil {
+		t.Fatal("error formatting directory:", err)
+	}
+
+	if count != 2 {
+		t.Errorf("expected 2 files changed, got %d", count)
+	}
+
+	for _, p := range []string{path, other} {
+		if got, want := readTestFile(t, p), "local x = 1\n"; got != want {
+			t.Errorf("unexpected formatted file, expected %q, got %q", want, got)
+		}
+	}
+
+	if info, err := os.Lstat(link); err != nil || info.Mode()&os.ModeSymlink == 0 {
+		t.Errorf("expected the link to be kept, got %v, %v", info, err)
+	}
+
+	entries, err := os.ReadDir(target)
+	if err != nil {
+		t.Fatal("error reading test directory:", err)
+	}
+
+	if len(entries) != 3 {
+		t.Errorf("expected no backups to be left behind, got %v", entries)
+	}
+}
+
 // TestRunPaths checks the command line handling: a single path is accepted, more than one is rejected, and -w needs a path to write to.
 func TestRunPaths(t *testing.T) {
 	dir := t.TempDir()

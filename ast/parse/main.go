@@ -15,8 +15,7 @@ import (
 // LuauExt is the extension of the Luau source files the formatter handles.
 const LuauExt = ".luau"
 
-// formatSource formats Luau source, returning its formatted form.
-// semicolonsOnOneLine, set by -semicolons, writes the separators of a table that is on one line as semicolons, so it stays on one line.
+// semicolonsOnOneLine, set by -compat, writes the separators of a table that is on one line as semicolons, so it stays on one line.
 var semicolonsOnOneLine bool
 
 // parseErrors renders the parser's errors as one error listing each failure.
@@ -32,6 +31,7 @@ func parseErrors(errs []ParseError) error {
 	return errors.New(b.String())
 }
 
+// formatSource formats Luau source, returning its formatted form.
 func formatSource(src string) (string, error) {
 	// the formatter marks newlines in raw strings with a byte that is never valid UTF-8, so the source must be valid UTF-8 for that byte to be unambiguous
 	if !utf8.ValidString(src) {
@@ -79,7 +79,9 @@ func printFormattedFile(path string) error {
 		return fmt.Errorf("%s: %w", path, err)
 	}
 
-	fmt.Print(formatted)
+	if _, err := fmt.Print(formatted); err != nil {
+		return fmt.Errorf("write output: %w", err)
+	}
 
 	return nil
 }
@@ -88,6 +90,46 @@ func printFormattedFile(path string) error {
 func usage() {
 	fmt.Fprintf(flag.CommandLine.Output(), "Usage: %s [-w] [-compat] [path]\n\nFormat Luau source read from stdin, or the .luau file at path.\nWith -w, write the result back in place instead of printing it. When path is a directory, format every .luau file inside it, in its subdirectories too.\nWith -compat, code from less strict formatters is migrated with small diffs: the commas of a table on one line are written as semicolons, an and or or chain of two or more operators that is already on several lines gets a leading true or false and is split, and a union or intersection that is over several lines is split with a leading | or &.\n\n", filepath.Base(os.Args[0]))
 	flag.PrintDefaults()
+}
+
+// writeBackup writes content to a new file next to the file at path, returning the path of the new file.
+func writeBackup(path, content string) (backup string, err error) {
+	f, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*.bak")
+	if err != nil {
+		return "", err
+	}
+
+	_, err = f.WriteString(content)
+
+	if err = errors.Join(err, f.Close()); err != nil {
+		os.Remove(f.Name())
+
+		return "", err
+	}
+
+	return f.Name(), nil
+}
+
+// replaceContent writes content over the file at path, which holds original. The file is written in place, so its permissions, owner and links survive, and original is kept in a backup until the write succeeds, so a write that fails halfway doesn't lose it.
+func replaceContent(path, original, content string) error {
+	backup, err := writeBackup(path, original)
+	if err != nil {
+		return fmt.Errorf("back up file: %w", err)
+	}
+
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		if restoreErr := os.WriteFile(path, []byte(original), 0o644); restoreErr != nil {
+			return fmt.Errorf("write file: %w (original kept in %s)", err, backup)
+		}
+
+		return errors.Join(fmt.Errorf("write file: %w", err), os.Remove(backup))
+	}
+
+	if err := os.Remove(backup); err != nil {
+		return fmt.Errorf("remove backup: %w", err)
+	}
+
+	return nil
 }
 
 // writeFormattedFile formats the .luau file at path in place, reporting whether it changed, and leaving a file that already matches untouched so its timestamp and permissions survive.
@@ -101,13 +143,8 @@ func writeFormattedFile(path string) (bool, error) {
 		return false, nil
 	}
 
-	info, err := os.Stat(path)
-	if err != nil {
-		return false, fmt.Errorf("%s: get file info: %w", path, err)
-	}
-
-	if err := os.WriteFile(path, []byte(formatted), info.Mode().Perm()); err != nil {
-		return false, fmt.Errorf("%s: write file: %w", path, err)
+	if err := replaceContent(path, original, formatted); err != nil {
+		return false, fmt.Errorf("%s: %w", path, err)
 	}
 
 	return true, nil
@@ -119,6 +156,12 @@ func formatDir(dir string) (int, error) {
 		changed int
 		errs []error
 	)
+
+	// WalkDir doesn't follow a link, even when it is the directory to walk
+	dir, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		return 0, fmt.Errorf("resolve directory: %w", err)
+	}
 
 	if err := filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
@@ -150,7 +193,7 @@ func formatDir(dir string) (int, error) {
 	return changed, errors.Join(errs...)
 }
 
-// formatPath formats the .luau file at path, or every .luau file directly inside it when it is a directory.
+// formatPath formats the .luau file at path, or every .luau file inside it, in its subdirectories too, when it is a directory.
 func formatPath(path string, write bool) error {
 	info, err := os.Stat(path)
 	if err != nil {
@@ -204,7 +247,9 @@ func run(paths []string, write bool) error {
 			return err
 		}
 
-		fmt.Println(formatted)
+		if _, err := fmt.Println(formatted); err != nil {
+			return fmt.Errorf("write output: %w", err)
+		}
 
 		return nil
 	}
