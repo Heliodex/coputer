@@ -2,10 +2,13 @@ package std
 
 import (
 	"errors"
+	"fmt"
 
 	"github.com/Heliodex/coputer/litecode/internal"
 	. "github.com/Heliodex/coputer/litecode/types"
 )
+
+var errClosed = errors.New("coroutine closed")
 
 var Libcoroutine = NewLib([]Function{
 	MakeFn("close", coroutine_close),
@@ -20,34 +23,62 @@ var Libcoroutine = NewLib([]Function{
 
 // ngl this might be the easiest library yet (or at least because most of its functionality is coroutines in the main file instead of here)
 
+func statusName(co *Coroutine) string {
+	switch co.Status {
+	case internal.CoNotStarted, internal.CoSuspended:
+		return "suspended"
+	case internal.CoRunning:
+		return "running"
+	case internal.CoNormal:
+		return "normal"
+	}
+
+	return "dead"
+}
+
 func coroutine_close(args Args) (r []Val, err error) {
 	co := args.GetCoroutine()
+
+	switch co.Status {
+	case internal.CoRunning, internal.CoNormal:
+		return nil, fmt.Errorf("cannot close %s coroutine", statusName(co))
+	case internal.CoSuspended:
+		// wake the coroutine so that it finishes, as its goroutine would otherwise be left waiting
+		co.Status = internal.CoDead
+		co.ResumeChan <- nil
+		<-co.YieldChan
+	}
+
 	co.Status = internal.CoDead
 
-	return
+	return args.Rets(Bool(true)), nil
 }
 
 func coroutine_isyieldable(args Args) (r []Val, err error) {
 	return args.Rets(Bool(true)), nil // phuck yo metamethod/C-call boundary
 }
 
+// resume runs a coroutine from another one. ok is false if it is not in a state to be resumed.
+func resume(caller, co *Coroutine, args []Val) (r []Val, ok bool, err error) {
+	if co.Status != internal.CoNotStarted && co.Status != internal.CoSuspended {
+		return nil, false, fmt.Errorf("cannot resume %s coroutine", statusName(co))
+	}
+
+	caller.Status = internal.CoNormal
+	r, err = co.Resume(args...)
+	caller.Status = internal.CoRunning
+
+	return r, true, err
+}
+
 func coroutine_resume(args Args) (r []Val, err error) {
 	co := args.GetCoroutine()
-	if co.Status == internal.CoDead {
-		return args.Rets(Bool(false), Str("cannot resume dead coroutine")), nil
+
+	res, ok, err := resume(args.Co, co, args.List[1:])
+	if !ok {
+		return args.Rets(Bool(false), Str(err.Error())), nil
 	}
 
-	if co.Status == internal.CoRunning {
-		return args.Rets(Bool(false), Str("cannot resume running coroutine")), nil
-	}
-
-	a := args.List[1:]
-	// fmt.Println("C.R resuming")
-	args.Co.Status = internal.CoNormal
-	res, err := co.Resume(a...)
-	args.Co.Status = internal.CoRunning
-
-	// fmt.Println("C.R resumed", r)
 	if err != nil {
 		return
 	}
@@ -61,16 +92,7 @@ func coroutine_running(args Args) (r []Val, err error) {
 }
 
 func coroutine_status(args Args) (r []Val, err error) {
-	switch co := args.GetCoroutine(); co.Status {
-	case internal.CoNotStarted, internal.CoSuspended:
-		return args.Rets(Str("suspended")), nil
-	case internal.CoRunning:
-		return args.Rets(Str("running")), nil
-	case internal.CoNormal:
-		return args.Rets(Str("normal")), nil
-	}
-
-	return args.Rets(Str("dead")), nil
+	return args.Rets(Str(statusName(args.GetCoroutine()))), nil
 }
 
 func coroutine_yield(args Args) (r []Val, err error) {
@@ -86,8 +108,14 @@ func coroutine_yield(args Args) (r []Val, err error) {
 	}
 
 	// fmt.Println("C.Y yielded", "waiting for resume")
-	return <-co.ResumeChan, nil
+	r = <-co.ResumeChan
+
 	// fmt.Println("C.Y resumed")
+	if co.Status == internal.CoDead { // woken by being closed
+		return nil, errClosed
+	}
+
+	return
 }
 
 func newCoroutine(body Function, currentCo *Coroutine) *Coroutine {
@@ -111,15 +139,9 @@ func coroutine_wrap(args Args) (r []Val, err error) {
 	f := args.GetFunction()
 	co := newCoroutine(f, args.Co)
 
-	return args.Rets(FnVal(fn("wrap", func(_ *Coroutine, args ...Val) (r []Val, err error) {
-		if co.Status == internal.CoDead {
-			return nil, errors.New("cannot resume dead coroutine") // ought to be better (return false, error message) if we can figure out how
-		}
+	return args.Rets(FnVal(fn("wrap", func(caller *Coroutine, args ...Val) (r []Val, err error) {
+		r, _, err = resume(caller, co, args)
 
-		if co.Status == internal.CoRunning {
-			return nil, errors.New("cannot resume running coroutine")
-		}
-
-		return co.Resume(args...)
+		return
 	}))), nil
 }

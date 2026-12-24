@@ -1,0 +1,2 @@
+{PATH}/closerunning.luau:1: function (main)
+cannot close running coroutine
