@@ -9,8 +9,6 @@ import (
 	"strings"
 )
 
-type KeyType uint8
-
 const (
 	PKSize = 29
 	SKSize = 32
@@ -22,148 +20,120 @@ type (
 )
 
 const (
+	alphabet = "0123456789abcdefghijklmnopqrstuvwxyz"
 	base = uint(len(alphabet))
 	PubStart = "copub:"
 	SecStart = "cosec:" // lel
-	pkStringLength = 5 * 9
-	skStringLength = 5 * 10
+	keySections = 5
+	pkSectionLength = 9
+	skSectionLength = 10
 )
 
-const (
-	Public KeyType = iota
-	Secret
-)
+var errInvalidKeyType = errors.New("invalid key type")
 
-var (
-	alphabet = [36]byte([]byte("0123456789abcdefghijklmnopqrstuvwxyz"))
-	byteMap = make(map[byte]uint, 36)
-	errInvalidKeyType = errors.New("invalid key type")
-)
+// encodeKey returns the digits of a key, in hyphen-separated sections.
+func encodeKey(k []byte, sectionLength int) string {
+	digits := make([]byte, keySections*sectionLength) // least significant first
 
-func init() {
-	for i, v := range alphabet {
-		byteMap[v] = uint(i)
-	}
-}
+	for _, b := range k {
+		carry := uint(b)
 
-func digitEncoding[T [pkStringLength]uint | [skStringLength]uint, K PK | SK](k K) (digits T) {
-	var di int
-
-	for i := range len(k) {
-		carry := uint(k[i])
-
-		for j := range di {
-			carry += digits[j] << 8
-			digits[j] = carry % base
-			carry /= base
-		}
-
-		for ; carry > 0; di++ {
-			digits[di] = carry % base
+		for i := range digits {
+			carry += uint(digits[i]) << 8
+			digits[i] = byte(carry % base)
 			carry /= base
 		}
 	}
 
-	return
+	for i, d := range digits {
+		digits[i] = alphabet[d]
+	}
+
+	slices.Reverse(digits)
+
+	sections := make([]string, 0, keySections)
+
+	for section := range slices.Chunk(digits, sectionLength) {
+		sections = append(sections, string(section))
+	}
+
+	return strings.Join(sections, "-")
 }
 
-func parseKey[T PK | SK](bs []byte) (bf T, err error) {
-	var bp int
+// decodeKey fills k with the key represented by the hyphen-separated sections of a string.
+func decodeKey(k []byte, key string, sectionLength int) error {
+	if expectedLength := keySections*(sectionLength+1) - 1; len(key) != expectedLength {
+		return fmt.Errorf("invalid length: expected %d, got %d", expectedLength, len(key))
+	}
 
-	for _, v := range bs {
-		carry, ok := byteMap[v]
-		if !ok {
-			return bf, fmt.Errorf("non-base character '%c'", v)
+	for i := range len(key) {
+		if i%(sectionLength+1) == sectionLength {
+			if key[i] != '-' {
+				return fmt.Errorf("invalid section separator %q", key[i])
+			}
+
+			continue
 		}
 
-		for j := range bp {
-			carry += uint(bf[j]) * base
-			bf[j] = byte(carry)
+		digit := strings.IndexByte(alphabet, key[i])
+		if digit == -1 {
+			return fmt.Errorf("non-base character %q", key[i])
+		}
+
+		carry := uint(digit)
+
+		for j := range slices.Backward(k) {
+			carry += uint(k[j]) * base
+			k[j] = byte(carry)
 			carry >>= 8
 		}
 
-		for ; carry > 0; bp++ {
-			bf[bp] = byte(carry)
-			carry >>= 8
+		if carry > 0 {
+			return errors.New("key out of range") // the digits can represent slightly more values than the bytes
 		}
 	}
 
-	return
+	return nil
 }
 
 // Takes a string representation of a public key and returns the byte representation of it
-func DecodePKNoPrefix(key string) (bf PK, err error) {
-	const expectedLength int = pkStringLength + 4
-
-	if len(key) != expectedLength {
-		return PK{}, fmt.Errorf("invalid length: expected %d, got %d", expectedLength, len(key))
+func DecodePKNoPrefix(key string) (pk PK, err error) {
+	if err = decodeKey(pk[:], key, pkSectionLength); err != nil {
+		return PK{}, err
 	}
-
-	if bf, err = parseKey[PK]([]byte(key[:9] + key[10:19] + key[20:29] + key[30:39] + key[40:])); err != nil {
-		return
-	}
-
-	slices.Reverse(bf[:])
 
 	return
 }
 
 func DecodePK(key string) (PK, error) {
-	if key[:len(PubStart)] != PubStart {
+	k, ok := strings.CutPrefix(key, PubStart)
+	if !ok {
 		return PK{}, errInvalidKeyType
 	}
 
-	return DecodePKNoPrefix(key[len(PubStart):])
+	return DecodePKNoPrefix(k)
 }
 
 // Takes a string representation of a secret key and returns the byte representation of it
-func DecodeSKNoPrefix(key string) (bf SK, err error) {
-	const expectedLength int = skStringLength + 4
-
-	if len(key) != expectedLength {
-		return SK{}, fmt.Errorf("invalid length: expected %d, got %d", expectedLength, len(key))
+func DecodeSKNoPrefix(key string) (sk SK, err error) {
+	if err = decodeKey(sk[:], key, skSectionLength); err != nil {
+		return SK{}, err
 	}
-
-	if bf, err = parseKey[SK]([]byte(key[:10] + key[11:21] + key[22:32] + key[33:43] + key[44:])); err != nil {
-		return
-	}
-
-	slices.Reverse(bf[:])
 
 	return
 }
 
 func DecodeSK(key string) (SK, error) {
-	if key[:len(SecStart)] != SecStart {
+	k, ok := strings.CutPrefix(key, SecStart)
+	if !ok {
 		return SK{}, errInvalidKeyType
 	}
 
-	return DecodeSKNoPrefix(key[len(SecStart):])
-}
-
-func section(res []byte, size int) string {
-	var b strings.Builder
-
-	for i := range 5 {
-		b.Write(res[i*size:][:size])
-
-		if i < 4 {
-			b.WriteByte('-')
-		}
-	}
-
-	return b.String()
+	return DecodeSKNoPrefix(k)
 }
 
 func (pk PK) EncodeNoPrefix() string {
-	var res [pkStringLength]byte
-
-	for i, v := range digitEncoding[[pkStringLength]uint](pk) {
-		res[len(res)-i-1] = alphabet[v]
-	}
-
-	// 5 sections of 9 characters each
-	return section(res[:], 9)
+	return encodeKey(pk[:], pkSectionLength)
 }
 
 // Takes a public key and returns a string representation of it using a custom alphabet
@@ -173,12 +143,5 @@ func (pk PK) Encode() string {
 
 // Takes a secret key and returns a string representation of it using a custom alphabet
 func (sk SK) Encode() string {
-	var res [skStringLength]byte
-
-	for i, v := range digitEncoding[[skStringLength]uint](sk) {
-		res[len(res)-i-1] = alphabet[v]
-	}
-
-	// 5 sections of 10 characters each
-	return SecStart + section(res[:], 10)
+	return SecStart + encodeKey(sk[:], skSectionLength)
 }
