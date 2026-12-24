@@ -590,11 +590,9 @@ func (p *Parser) parseFor() AstStatForOrForIn {
 	hasIn := p.expectAndConsume(lex.ReservedIn, &context)
 	values := []AstExpr{}
 
-	if valuesCommaPositions := []lex.Position{}; p.storeCstData {
-		p.parseExprList(&values, &valuesCommaPositions)
-	} else {
-		p.parseExprList(&values, nil)
-	}
+	var valuesCommaPositions []lex.Position
+
+	p.parseExprList(&values, &valuesCommaPositions)
 
 	Do_begin := p.token_location.Begin
 	Do_end := p.token_location.End
@@ -640,7 +638,7 @@ func (p *Parser) parseFor() AstStatForOrForIn {
 		p.cstNodes[cstKeyOf(node)] = CstStatForIn{
 			VarsAnnotationColonPositions: extractAnnotationColonPositions(*names),
 			VarsCommaPositions: *varsCommaPosition,
-			ValuesCommaPositions: *varsCommaPosition, // TODO: check lel
+			ValuesCommaPositions: valuesCommaPositions,
 		}
 	}
 

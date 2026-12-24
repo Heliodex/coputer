@@ -37,7 +37,6 @@ func (p *Parser) parse() {
 	p.fillNext()
 	p.nextLexeme()
 
-	p.hotcommentHeader = false
 	localsBegin := len(p.localStack)
 	result := p.parseBlockNoScope()
 

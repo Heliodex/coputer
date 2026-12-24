@@ -338,7 +338,7 @@ func (p *Parser) extractStringDetails() (style CstQuotes, depth int) {
 			depth = *p.token_aux
 		}
 	case lex.QuotedString:
-		if p.token_aux != nil && *p.token_aux == 1 {
+		if p.token_aux != nil && *p.token_aux == 0 {
 			style = CstQuotes_Single
 			break
 		}
@@ -437,10 +437,10 @@ func (p *Parser) fillNext() {
 			p.commentLocations = append(p.commentLocations, comment)
 			p.pendingComments = append(p.pendingComments, comment)
 
-			if next.Type == lex.Comment && p.next_string != nil && len(*p.next_string) > 0 && (*p.next_string)[0] == '!' {
+			if hot, ok := strings.CutPrefix(nstr, "!"); ok && next.Type == lex.Comment {
 				p.hotcomments = append(p.hotcomments, HotComment{
 					Header: p.hotcommentHeader,
-					Content: *p.next_string,
+					Content: strings.TrimRight(hot, " \t\r\n\v\f"),
 					Location: next.Location,
 				})
 			}
@@ -454,7 +454,9 @@ func (p *Parser) fillNext() {
 
 		break
 	}
-	// fmt.Println("filled next with type", lex.Lexeme{Type: next_type}.String())
+
+	// hot comments after the first token aren't part of the header
+	p.hotcommentHeader = false
 }
 
 // get_lexeme gives the current token, with the data its String needs to name it in an error.
