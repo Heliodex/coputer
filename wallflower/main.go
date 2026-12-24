@@ -284,8 +284,8 @@ func start() {
 		HandshakeIdleTimeout: time.Second, // just 4 speed
 	}
 	tlsConf := &tls.Config{
-		Certificates: []tls.Certificate{tlsCert},
-		NextProtos: []string{"quic"},
+		Certificates: {tlsCert},
+		NextProtos: {"quic"},
 		MinVersion: tls.VersionTLS13,
 		InsecureSkipVerify: true, // "tls: failed to verify certificate: x509: certificate signed by unknown authority"
 		// i've been in TLS hell for long enough today

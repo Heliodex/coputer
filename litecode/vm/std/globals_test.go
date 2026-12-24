@@ -55,9 +55,9 @@ func BenchmarkNextFirst(b *testing.B) {
 	}
 
 	args := Args{
-		Co: &Coroutine{},
+		Co: {},
 		Name: "next",
-		List: []Val{TableVal(t), NilVal},
+		List: {TableVal(t), NilVal},
 	}
 
 	for b.Loop() {
@@ -83,9 +83,9 @@ func BenchmarkNextHash(b *testing.B) {
 	}
 
 	args := Args{
-		Co: &Coroutine{},
+		Co: {},
 		Name: "next",
-		List: []Val{TableVal(t), Str("128")},
+		List: {TableVal(t), Str("128")},
 	}
 
 	for b.Loop() {
@@ -111,9 +111,9 @@ func BenchmarkNextLast(b *testing.B) {
 	}
 
 	args := Args{
-		Co: &Coroutine{},
+		Co: {},
 		Name: "next",
-		List: []Val{TableVal(t), Num(256)},
+		List: {TableVal(t), Num(256)},
 	}
 
 	for b.Loop() {

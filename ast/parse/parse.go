@@ -304,7 +304,7 @@ func (p *Parser) fillNext() {
 			comment := Comment{
 				Type: next.Type,
 				Content: nstr,
-				NodeLoc: &NodeLoc{next.Location},
+				NodeLoc: {next.Location},
 			}
 			p.commentLocations = append(p.commentLocations, comment)
 			p.pendingComments = append(p.pendingComments, comment)
@@ -545,14 +545,14 @@ func (p *Parser) parseContinue(start lex.Location) AstStatContinueOrError {
 	if p.functionStack[len(p.functionStack)-1].LoopDepth == 0 {
 		return p.reportStatError(start, nil, {
 			&AstStatContinue{
-				NodeLoc: &NodeLoc{start},
+				NodeLoc: {start},
 			},
 		}, "continue statement must be inside a loop")
 	}
 
 	// note: the token is already parsed for us!
 	return &AstStatContinue{
-		NodeLoc: &NodeLoc{start},
+		NodeLoc: {start},
 	}
 }
 
@@ -626,13 +626,13 @@ func (p *Parser) parseBreak() AstStatBreakOrError {
 	if p.functionStack[len(p.functionStack)-1].LoopDepth == 0 {
 		return p.reportStatError(start, nil, {
 			&AstStatBreak{
-				NodeLoc: &NodeLoc{start},
+				NodeLoc: {start},
 			},
 		}, "break statement must be inside a loop")
 	}
 
 	return &AstStatBreak{
-		NodeLoc: &NodeLoc{start},
+		NodeLoc: {start},
 	}
 }
 
@@ -683,7 +683,7 @@ func (p *Parser) parseString() AstExprConstantStringOrError {
 
 	if value := p.parseCharArray(); value != nil {
 		node := AstExprConstantString{
-			NodeLoc: &NodeLoc{location},
+			NodeLoc: {location},
 			Value: *value,
 			QuoteStyle: quoteStyle,
 		}
@@ -938,10 +938,10 @@ func (p *Parser) parseNameOpt(context string) *Binding {
 	}
 
 	result := &Binding{
-		Name: lex.AstName{
+		Name: {
 			Value: value,
 		},
-		NodeLoc: &NodeLoc{p.snapshot()},
+		NodeLoc: {p.snapshot()},
 	}
 
 	p.nextLexeme()
@@ -963,10 +963,10 @@ func (p *Parser) parseIndexName(context string, prev lex.Position) Binding {
 		}
 
 		result := Binding{
-			Name: lex.AstName{
+			Name: {
 				Value: nameStr,
 			},
-			NodeLoc: &NodeLoc{p.snapshot()},
+			NodeLoc: {p.snapshot()},
 		}
 
 		p.nextLexeme()
@@ -991,7 +991,7 @@ func (p *Parser) parseNameExpr(context string) AstExprLocalOrGlobalOrError {
 	nameOpt := p.parseNameOpt(context)
 	if nameOpt == nil {
 		return AstExprError{
-			NodeLoc: &NodeLoc{p.snapshot()},
+			NodeLoc: {p.snapshot()},
 			Expressions: nil,
 			MessageIndex: len(p.parseErrors) - 1,
 		}
@@ -1005,14 +1005,14 @@ func (p *Parser) parseNameExpr(context string) AstExprLocalOrGlobalOrError {
 		}
 
 		return AstExprLocal{
-			NodeLoc: &NodeLoc{name.Location},
+			NodeLoc: {name.Location},
 			Local: *local_,
 			Upvalue: local_.FunctionDepth != len(p.functionStack)-1,
 		}
 	}
 
 	return AstExprGlobal{
-		NodeLoc: &NodeLoc{name.Location},
+		NodeLoc: {name.Location},
 		Name: name.Name.Value,
 	}
 }
@@ -1037,8 +1037,8 @@ func (p *Parser) parseFunctionName(hasRef []bool, debugNameRef *[]*string) AstEx
 		// while we could concatenate the name chain, for now let's just write the short name
 		(*debugNameRef)[0] = &name.Name.Value
 		expr = AstExprIndexName{
-			NodeLoc: &NodeLoc{
-				lex.Location{
+			NodeLoc: {
+				{
 					Begin: expr.GetLocation().Begin,
 					End: name.Location.End,
 				},
@@ -1067,8 +1067,8 @@ func (p *Parser) parseFunctionName(hasRef []bool, debugNameRef *[]*string) AstEx
 		// while we could concatenate the name chain, for now let's just write the short name
 		(*debugNameRef)[0] = &name.Name.Value
 		expr = AstExprIndexName{
-			NodeLoc: &NodeLoc{
-				lex.Location{
+			NodeLoc: {
+				{
 					Begin: expr.GetLocation().Begin,
 					End: name.Location.End,
 				},
@@ -1279,7 +1279,7 @@ func (p *Parser) parseNumber() AstExprConstantNumberOrError {
 	}
 
 	node := AstExprConstantNumber{
-		NodeLoc: &NodeLoc{start},
+		NodeLoc: {start},
 		Value: value,
 		ParseResult: result,
 	}

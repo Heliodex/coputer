@@ -73,7 +73,7 @@ func LUAU_ASSERT(condition bool) {
 
 func (t *AstNameTable) addStatic(name string, lt LexemeType) AstName {
 	entry := NameTypePair{
-		Name: AstName{
+		Name: {
 			Value: name,
 		},
 		Type: lt,
@@ -226,7 +226,7 @@ func (l *Lexer) readInterpolatedStringSection(start Position, formatType, endTyp
 
 			if l.peekch(1) == '{' {
 				brokenDoubleBrace := Lexeme{
-					Location: Location{start, l.position()},
+					Location: {start, l.position()},
 					Type: BrokenInterpDoubleBrace,
 					Data: l.buffer[startOffset:l.offset],
 					rest: l.buffer[l.offset:],

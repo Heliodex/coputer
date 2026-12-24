@@ -13,7 +13,7 @@ func TestGlobalErrors(t *testing.T) {
 		{
 			globals,
 			"tonumber",
-			[]Val{Bool(true), Num(16)},
+			{Bool(true), Num(16)},
 			"invalid argument #1 to 'tonumber' (string expected, got boolean)",
 		},
 	}
@@ -22,18 +22,13 @@ func TestGlobalErrors(t *testing.T) {
 		cases = append(cases, errorCase{
 			globals,
 			"tonumber",
-			[]Val{Str("1"), Num(base)},
+			{Str("1"), Num(base)},
 			"invalid argument #2 to 'tonumber' (base out of range)",
 		})
 	}
 
 	for _, path := range []string{"", "a", ".", "..", "x/", "/"} {
-		cases = append(cases, errorCase{
-			globals,
-			"require",
-			[]Val{Str(path)},
-			"require path must start with a valid prefix: ./ or ../",
-		})
+		cases = append(cases, errorCase{globals, "require", {Str(path)}, "require path must start with a valid prefix: ./ or ../"})
 	}
 
 	testErrors(t, cases)

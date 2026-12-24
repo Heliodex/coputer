@@ -12,7 +12,7 @@ func TestAttributes(t *testing.T) {
 	open := lexer.Next0()
 
 	CHECK_EQ(t, open.Type, AttributeOpen)
-	CHECK_EQ(t, open.Location, Location{Position{0, 8}, Position{0, 10}})
+	CHECK_EQ(t, open.Location, Location{{0, 8}, {0, 10}})
 	CHECK_EQ(t, open.String(), "'@['")
 	CHECK_EQ(t, lexer.Next0().Type, Name)
 	CHECK_EQ(t, lexer.Next0().Type, ']')
@@ -30,7 +30,7 @@ func TestBrokenLongBracketLocation(t *testing.T) {
 	lexeme := lexer.Next0()
 
 	CHECK_EQ(t, lexeme.Type, BrokenString)
-	CHECK_EQ(t, lexeme.Location, Location{Position{0, 0}, Position{0, 3}})
+	CHECK_EQ(t, lexeme.Location, Location{{0, 0}, {0, 3}})
 }
 
 func TestMultilineStringNewlines(t *testing.T) {

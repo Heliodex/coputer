@@ -23,7 +23,7 @@ func TestBigDelimiters(t *testing.T) {
 	item := lexer.Next0()
 
 	CHECK_EQ(t, item.Type, BlockComment)
-	CHECK_EQ(t, item.Location, Location{Position{0, 0}, Position{4, 5}})
+	CHECK_EQ(t, item.Location, Location{{0, 0}, {4, 5}})
 }
 
 func TestBrokenComment(t *testing.T) {
@@ -38,7 +38,7 @@ func TestBrokenComment(t *testing.T) {
 	lexeme := lexer.Next0()
 
 	CHECK_EQ(t, lexeme.Type, BrokenComment)
-	CHECK_EQ(t, lexeme.Location, Location{Position{0, 0}, Position{0, 6}})
+	CHECK_EQ(t, lexeme.Location, Location{{0, 0}, {0, 6}})
 }
 
 func TestBrokenCommentKept(t *testing.T) {
@@ -67,7 +67,7 @@ func TestBrokenEscapeTolerant(t *testing.T) {
 	lexeme := lexer.Next0()
 
 	CHECK_EQ(t, lexeme.Type, QuotedString)
-	CHECK_EQ(t, lexeme.Location, Location{Position{0, 0}, Position{0, uint32(len(testinput))}})
+	CHECK_EQ(t, lexeme.Location, Location{{0, 0}, {0, uint32(len(testinput))}})
 }
 
 func TestBrokenStringWorks(t *testing.T) {
@@ -82,7 +82,7 @@ func TestBrokenStringWorks(t *testing.T) {
 	lexeme := lexer.Next0()
 
 	CHECK_EQ(t, lexeme.Type, BrokenString)
-	CHECK_EQ(t, lexeme.Location, Location{Position{0, 0}, Position{0, 2}})
+	CHECK_EQ(t, lexeme.Location, Location{{0, 0}, {0, 2}})
 }
 
 func TestCommentSkipped(t *testing.T) {
@@ -350,9 +350,9 @@ func TestMultilineCommentWithLexemeInAndAfter(t *testing.T) {
 	end := lexer.Next0()
 
 	CHECK_EQ(t, comment.Type, BlockComment)
-	CHECK_EQ(t, comment.Location, Location{Position{0, 0}, Position{1, 2}})
+	CHECK_EQ(t, comment.Location, Location{{0, 0}, {1, 2}})
 	CHECK_EQ(t, end.Type, ReservedEnd)
-	CHECK_EQ(t, end.Location, Location{Position{1, 3}, Position{1, 6}})
+	CHECK_EQ(t, end.Location, Location{{1, 3}, {1, 6}})
 }
 
 func TestQuotedStringHexEscape(t *testing.T) {

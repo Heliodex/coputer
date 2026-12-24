@@ -1403,7 +1403,7 @@ func loadmodule(p compile.Program, env Env, pr *program, args ProgramArgs) Corou
 func Load(p compile.Program, env Env, args ProgramArgs) (co Coroutine, cancel func()) {
 	pr := &program{
 		requireCache: map[string]Val{p.Filepath: NilVal},
-		coroutines: map[*Coroutine]struct{}{},
+		coroutines: {},
 	}
 
 	pr.alive.Store(true)

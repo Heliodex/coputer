@@ -15,9 +15,9 @@ var stringSink []Val
 func BenchmarkStringByte(b *testing.B) {
 	s := strings.Repeat("abcdefghij", 100)
 	args := Args{
-		Co: &Coroutine{},
+		Co: {},
 		Name: "byte",
-		List: []Val{Str(s), Num(1), Num(10)},
+		List: {Str(s), Num(1), Num(10)},
 	}
 
 	for b.Loop() {
@@ -34,9 +34,9 @@ func BenchmarkStringByte(b *testing.B) {
 
 func BenchmarkStringChar(b *testing.B) {
 	args := Args{
-		Co: &Coroutine{},
+		Co: {},
 		Name: "char",
-		List: []Val{Num(104), Num(105), Num(33)},
+		List: {Num(104), Num(105), Num(33)},
 	}
 
 	for b.Loop() {
@@ -53,9 +53,9 @@ func BenchmarkStringChar(b *testing.B) {
 
 func BenchmarkStringFormat(b *testing.B) {
 	args := Args{
-		Co: &Coroutine{},
+		Co: {},
 		Name: "format",
-		List: []Val{Str("%d:%s:%.3f"), Num(42), Str("x"), Num(1.5)},
+		List: {Str("%d:%s:%.3f"), Num(42), Str("x"), Num(1.5)},
 	}
 
 	for b.Loop() {
@@ -73,9 +73,9 @@ func BenchmarkStringFormat(b *testing.B) {
 func BenchmarkStringSub(b *testing.B) {
 	s := strings.Repeat("abcdefghij", 100)
 	args := Args{
-		Co: &Coroutine{},
+		Co: {},
 		Name: "sub",
-		List: []Val{Str(s), Num(10), Num(20)},
+		List: {Str(s), Num(10), Num(20)},
 	}
 
 	for b.Loop() {

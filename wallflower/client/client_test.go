@@ -28,7 +28,7 @@ func TestGetProfile(t *testing.T) {
 		want []string
 		ok bool
 	}{
-		{"programs", "web1\nmy program\n", http.StatusOK, []string{"web1", "my program"}, true},
+		{"programs", "web1\nmy program\n", http.StatusOK, {"web1", "my program"}, true},
 		{"no programs", "", http.StatusOK, nil, true},
 		{"unknown key", "not found\n", http.StatusNotFound, nil, true},
 		{"error", "oh no\n", http.StatusInternalServerError, nil, false},

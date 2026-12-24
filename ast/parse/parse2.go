@@ -73,7 +73,7 @@ func Parse(src string, opts Options) (bool, Result) {
 	}()
 
 	rootBlock := AstStatBlock{
-		NodeLoc: &NodeLoc{},
+		NodeLoc: {},
 	}
 
 	if root := p.parseRoot; root != nil {

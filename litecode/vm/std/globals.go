@@ -497,7 +497,7 @@ func num2str2(exponent int, fraction uint64, buf *bufPos) string {
 	// fmt.Print("Schubfach: ", exponent, fraction, "\n")
 
 	s, k := schubfach(exponent, fraction)
-	dec := &bufPos{[48]byte{}, decend}
+	dec := &bufPos{{}, decend}
 
 	printunsignedrev(dec, s)
 

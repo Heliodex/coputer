@@ -15,40 +15,37 @@ func TestErrorsMatchLuau(t *testing.T) {
 		errors []string
 	}{
 		// the token found
-		{"x = 1 end", []string{"0,6 - 0,9 Expected <eof>, got 'end'"}},
+		{"x = 1 end", {"0,6 - 0,9 Expected <eof>, got 'end'"}},
 		{
 			"type x 1",
-			[]string{
+			{
 				"0,7 - 0,8 Expected '=' when parsing type alias, got '1'",
 				"0,6 - 0,8 Expected type, got '1'",
 				"0,7 - 0,8 Expected identifier when parsing expression, got '1'",
 			},
 		},
-		{
-			"x = é",
-			[]string{"0,4 - 0,6 Expected identifier when parsing expression, got Unicode character U+e9"},
-		},
+		{"x = é", {"0,4 - 0,6 Expected identifier when parsing expression, got Unicode character U+e9"}},
 		// where the unclosed token is
 		{
 			"(f",
-			[]string{
+			{
 				"0,2 - 0,2 Expected ')' (to close '(' at column 1), got <eof>",
 				"0,0 - 0,2 Incomplete statement: expected assignment or a function call",
 			},
 		},
-		{"x = (\nf", []string{"1,1 - 1,1 Expected ')' (to close '(' at line 1), got <eof>"}},
-		{"if a then\n", []string{"1,0 - 1,0 Expected 'end' (to close 'then' at line 1), got <eof>"}},
+		{"x = (\nf", {"1,1 - 1,1 Expected ')' (to close '(' at line 1), got <eof>"}},
+		{"if a then\n", {"1,0 - 1,0 Expected 'end' (to close 'then' at line 1), got <eof>"}},
 		{
 			"while a do\n\tdo\nend\n",
-			[]string{
+			{
 				"3,0 - 3,0 Expected 'end' (to close 'do' at line 1), got <eof>; did you forget to close 'do' at line 2?",
 			},
 		},
 		// what was being parsed
-		{"if a", []string{"0,4 - 0,4 Expected 'then' when parsing if statement, got <eof>"}},
+		{"if a", {"0,4 - 0,4 Expected 'then' when parsing if statement, got <eof>"}},
 		{
 			"x = if a b",
-			[]string{
+			{
 				"0,9 - 0,10 Expected 'then' when parsing if then else expression, got 'b'",
 				"0,10 - 0,10 Expected 'else' when parsing if then else expression, got <eof>",
 			},
@@ -56,66 +53,58 @@ func TestErrorsMatchLuau(t *testing.T) {
 		// operators from other languages
 		{
 			"x = a && b || c != d",
-			[]string{
+			{
 				"0,6 - 0,8 Unexpected '&&'; did you mean 'and'?",
 				"0,11 - 0,13 Unexpected '||'; did you mean 'or'?",
 				"0,16 - 0,18 Unexpected '!='; did you mean '~='?",
 			},
 		},
-		{"x = {1 2}", []string{"0,7 - 0,8 Expected '}' (to close '{' at column 5), got '2'"}},
-		{"x = {a = 1\n  b = 2}", []string{"1,2 - 1,3 Expected ',' after table constructor element"}},
+		{"x = {1 2}", {"0,7 - 0,8 Expected '}' (to close '{' at column 5), got '2'"}},
+		{"x = {a = 1\n  b = 2}", {"1,2 - 1,3 Expected ',' after table constructor element"}},
 		// interpolated strings
-		{"x = `a{b", []string{"0,7 - 0,8 Malformed interpolated string; did you forget to add a '}'?"}},
+		{"x = `a{b", {"0,7 - 0,8 Malformed interpolated string; did you forget to add a '}'?"}},
 		// numbers
-		{"x = 0x1ffffffffffffffffg", []string{"0,4 - 0,24 Malformed number"}},
+		{"x = 0x1ffffffffffffffffg", {"0,4 - 0,24 Malformed number"}},
 		// there is no integer type, so no suffix for one
-		{"x = 1i", []string{"0,4 - 0,6 Malformed number"}},
-		{"x = 0xFFi", []string{"0,4 - 0,9 Malformed number"}},
+		{"x = 1i", {"0,4 - 0,6 Malformed number"}},
+		{"x = 0xFFi", {"0,4 - 0,9 Malformed number"}},
 		// types
 		{
 			"type A = b | c & d",
-			[]string{
-				"0,9 - 0,18 Mixing union and intersection types is not allowed; consider wrapping in parentheses.",
-			},
+			{"0,9 - 0,18 Mixing union and intersection types is not allowed; consider wrapping in parentheses."},
 		},
-		{"local x: = 1", []string{"0,8 - 0,10 Expected type, got '='"}},
+		{"local x: = 1", {"0,8 - 0,10 Expected type, got '='"}},
 		{
 			"type A = @native",
-			[]string{
+			{
 				"0,9 - 0,16 attributes are not allowed in declaration context",
 				"0,16 - 0,16 Expected 'function', 'local function', 'const function', 'declare function' or a function type declaration after attribute, but got <eof> instead",
 			},
 		},
 		// constants
-		{
-			"const f = 1 function f() end",
-			[]string{"0,21 - 0,22 Variable 'f' is constant and may not be reassigned"},
-		},
+		{"const f = 1 function f() end", {"0,21 - 0,22 Variable 'f' is constant and may not be reassigned"}},
 		{"const f = {} function f.a() end", nil},
 		// attributes
 		{"@[native, checked()] function f() end", nil},
-		{"@native @[native] function f() end", []string{"0,10 - 0,16 Cannot duplicate attribute '@native'"}},
-		{"@[] function f() end", []string{"0,0 - 0,3 Attribute list cannot be empty"}},
+		{"@native @[native] function f() end", {"0,10 - 0,16 Cannot duplicate attribute '@native'"}},
+		{"@[] function f() end", {"0,0 - 0,3 Attribute list cannot be empty"}},
 		{
 			"@1 function f() end",
-			[]string{
+			{
 				"0,0 - 0,1 Attribute name is missing",
 				"0,1 - 0,2 Expected 'function', 'local function', 'const function', 'declare function' or a function type declaration after attribute, but got '1' instead",
 			},
 		},
 		{
 			"@[deprecated{a = \"b\"}] function f() end",
-			[]string{
+			{
 				"0,13 - 0,14 Unknown argument 'a' for @deprecated. Only string constants for 'use' and 'reason' are allowed",
 			},
 		},
-		{
-			"@[deprecated \"a\"] function f() end",
-			[]string{"0,13 - 0,16 Unknown argument type for @deprecated"},
-		},
+		{"@[deprecated \"a\"] function f() end", {"0,13 - 0,16 Unknown argument type for @deprecated"}},
 		{
 			"do @native export function f() end end",
-			[]string{"0,3 - 0,10 'export' may only be applied to top-level statements"},
+			{"0,3 - 0,10 'export' may only be applied to top-level statements"},
 		},
 	} {
 		_, res := Parse(test.src, {})

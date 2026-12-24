@@ -7,7 +7,6 @@ import (
 	"crypto/sha3"
 	"crypto/tls"
 	"crypto/x509"
-	"crypto/x509/pkix"
 	"fmt"
 	"math/big"
 	"net"
@@ -34,15 +33,15 @@ func (sk SK) TLS() (cert tls.Certificate, err error) {
 
 	template := &x509.Certificate{
 		SerialNumber: serialNumber,
-		Subject: pkix.Name{
-			Organization: []string{"wallflower"},
+		Subject: {
+			Organization: {"wallflower"},
 		},
 		NotBefore: notBefore,
 		NotAfter: notAfter,
 		KeyUsage: x509.KeyUsageDigitalSignature | x509.KeyUsageKeyEncipherment,
-		ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+		ExtKeyUsage: {x509.ExtKeyUsageServerAuth},
 		BasicConstraintsValid: true,
-		IPAddresses: []net.IP{net.IPv6loopback},
+		IPAddresses: {net.IPv6loopback},
 	}
 
 	der, err := x509.CreateCertificate(rand.Reader, template, template, &esk.PublicKey, esk)

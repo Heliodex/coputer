@@ -26,11 +26,11 @@ func TestMessageRoundTrip(t *testing.T) {
 				Method: "GET",
 			},
 		},
-		mRunResult{WebProgramType, pk, "index", [32]byte{4}, &res},
-		mRunResult{WebProgramType, pk, "index", [32]byte{4}, nil},
+		mRunResult{WebProgramType, pk, "index", {4}, &res},
+		mRunResult{WebProgramType, pk, "index", {4}, nil},
 		mStore{"index", pk, {5}, []byte("bundle")},
 		mStore{strings.Repeat("a", 255), pk, {5}, []byte("bundle")},
-		mStoreResult{[32]byte{6}},
+		mStoreResult{{6}},
 	}
 
 	for _, msg := range msgs {
@@ -152,7 +152,7 @@ func TestDeserialiseRunMessagesRejectsTruncatedHeaders(t *testing.T) {
 	for _, messageType := range []MessageType{tRun, tRunResult} {
 		if _, err := (AnyMsg{
 			Type: messageType,
-			Body: []byte{byte(WebProgramType)},
+			Body: {byte(WebProgramType)},
 		}).Deserialise(); err == nil {
 			t.Errorf("expected truncated header error for message type %d", messageType)
 		}

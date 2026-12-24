@@ -193,8 +193,8 @@ func (p *Parser) parseCompoundAssignment(initial AstExpr, op BinaryOp) *AstStatC
 
 	value := p.parseExpr(0)
 	node := &AstStatCompoundAssign{
-		NodeLoc: &NodeLoc{
-			lex.Location{
+		NodeLoc: {
+			{
 				Begin: initial.GetLocation().Begin,
 				End: value.GetLocation().End,
 			},
@@ -273,8 +273,8 @@ func (p *Parser) parseAssignment(initial AstExpr) *AstStatAssign {
 	}
 
 	node := &AstStatAssign{
-		NodeLoc: &NodeLoc{
-			lex.Location{
+		NodeLoc: {
+			{
 				Begin: initial.GetLocation().Begin,
 				End: endLoc.End,
 			},
@@ -314,8 +314,8 @@ func (p *Parser) parseReturn() *AstStatReturn {
 	}
 
 	node := &AstStatReturn{
-		NodeLoc: &NodeLoc{
-			lex.Location{
+		NodeLoc: {
+			{
 				Begin: start.Begin,
 				End: end,
 			},
@@ -383,7 +383,7 @@ func (p *Parser) parseStat() AstStat {
 
 	if e, ok := expr.(AstExprCall); ok {
 		return &AstStatExpr{
-			NodeLoc: &NodeLoc{e.Location},
+			NodeLoc: {e.Location},
 			Expr: e,
 		}
 	}
@@ -479,8 +479,8 @@ func (p *Parser) parseBlockNoScope() *AstStatBlock {
 	}
 
 	block := &AstStatBlock{
-		NodeLoc: &NodeLoc{
-			lex.Location{
+		NodeLoc: {
+			{
 				Begin: prevPos,
 				End: p.token_location.Begin,
 			},
@@ -694,8 +694,8 @@ func (p *Parser) parseRepeat() *AstStatRepeat {
 	p.restoreLocals(localsBegin)
 
 	node := &AstStatRepeat{
-		NodeLoc: &NodeLoc{
-			lex.Location{
+		NodeLoc: {
+			{
 				Begin: start.Begin,
 				End: cond.GetLocation().End,
 			},
@@ -786,8 +786,8 @@ func (p *Parser) parseFor() AstStatForOrForIn {
 		hasEnd := p.expectMatchEndAndConsume(lex.ReservedEnd, Do_type, Do_begin)
 		body.HasEnd = hasEnd
 		node := &AstStatFor{
-			NodeLoc: &NodeLoc{
-				lex.Location{
+			NodeLoc: {
+				{
 					Begin: start.Begin,
 					End: end,
 				},
@@ -798,7 +798,7 @@ func (p *Parser) parseFor() AstStatForOrForIn {
 			Step: step,
 			Body: body,
 			HasDo: hasDo,
-			DoLocation: lex.Location{
+			DoLocation: {
 				Begin: Do_begin,
 				End: Do_end,
 			},
@@ -854,8 +854,8 @@ func (p *Parser) parseFor() AstStatForOrForIn {
 	hasEnd := p.expectMatchEndAndConsume(lex.ReservedEnd, Do_type, Do_begin)
 	body.HasEnd = hasEnd
 	node := &AstStatForIn{
-		NodeLoc: &NodeLoc{
-			lex.Location{
+		NodeLoc: {
+			{
 				Begin: start.Begin,
 				End: end,
 			},
@@ -866,7 +866,7 @@ func (p *Parser) parseFor() AstStatForOrForIn {
 		HasIn: hasIn,
 		InLocation: inLocation,
 		HasDo: hasDo,
-		DoLocation: lex.Location{
+		DoLocation: {
 			Begin: Do_begin,
 			End: Do_end,
 		},
@@ -905,8 +905,8 @@ func (p *Parser) parseFunctionStat(attributes Attrs) *AstStatFunction {
 	body, _ := p.parseFunctionBody(hasRef[0], matchFunction, debugnameRef[0], nil, attributes, false)
 	p.matchRecovery[lex.ReservedEnd]--
 	node := &AstStatFunction{
-		NodeLoc: &NodeLoc{
-			lex.Location{
+		NodeLoc: {
+			{
 				Begin: start.Begin,
 				End: body.GetLocation().End,
 			},
@@ -1082,8 +1082,8 @@ func (p *Parser) parseLocal(start lex.Location, keywordPosition lex.Position, at
 		}
 
 		node := &AstStatLocalFunction{
-			NodeLoc: &NodeLoc{
-				lex.Location{
+			NodeLoc: {
+				{
 					Begin: start.Begin,
 					End: body.GetLocation().End,
 				},
@@ -1143,8 +1143,8 @@ func (p *Parser) parseLocal(start lex.Location, keywordPosition lex.Position, at
 	}
 
 	node := &AstStatLocal{
-		NodeLoc: &NodeLoc{
-			lex.Location{
+		NodeLoc: {
+			{
 				Begin: start.Begin,
 				End: end,
 			},
@@ -1218,8 +1218,8 @@ func (p *Parser) parseTypeAlias(start lex.Location, exported bool, typeKeywordPo
 	type_ := p.parseType()
 	typeLoc := type_.GetLocation()
 	node := &AstStatTypeAlias{
-		NodeLoc: &NodeLoc{
-			lex.Location{
+		NodeLoc: {
+			{
 				Begin: start.Begin,
 				End: typeLoc.End,
 			},
@@ -1274,8 +1274,8 @@ func (p *Parser) parseTypeFunction(start lex.Location, exported bool, typeKeywor
 	p.matchRecovery[lex.ReservedEnd]--
 	hasErrors := len(p.parseErrors) > errorsAtStart
 	node := &AstStatTypeFunction{
-		NodeLoc: &NodeLoc{
-			lex.Location{
+		NodeLoc: {
+			{
 				Begin: start.Begin,
 				End: body.GetLocation().End,
 			},
@@ -1457,8 +1457,8 @@ func (p *Parser) parseFunctionBody(hasself bool, matchFunction lex.Lexeme, debug
 	}
 
 	node := AstExprFunction{
-		NodeLoc: &NodeLoc{
-			lex.Location{
+		NodeLoc: {
+			{
 				Begin: start.Begin,
 				End: end,
 			},
