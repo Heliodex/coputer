@@ -2,9 +2,11 @@ package main
 
 import (
 	"crypto/tls"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
+	"io/fs"
 	gnet "net"
 	"net/http"
 	"os"
@@ -95,28 +97,30 @@ func gatewayServer(n *net.Node) {
 		w.Write(rets.Encode())
 	})
 	fmt.Println("Listening for gateway on port", PortGateway)
-	http.ListenAndServe(fmt.Sprintf(":%d", PortGateway), mux)
+
+	if err := http.ListenAndServe(fmt.Sprintf(":%d", PortGateway), mux); err != nil {
+		fmt.Println("Failed to start gateway server:", err)
+		os.Exit(1)
+	}
 }
 
 func getKeypair() (kp keys.Keypair) {
 	const cosecFile = "cosec"
 
-	file, err := os.Open(cosecFile)
+	b, err := os.ReadFile(cosecFile)
 	if err != nil {
-		fmt.Printf("Failed to open cosec file %s: %v\n", cosecFile, err)
+		fmt.Printf("Failed to read cosec file %s: %v\n", cosecFile, err)
 		fmt.Println("If you don't have a secret key, you can generate one with the `genkeys` command and place it in the cosec file.")
 		os.Exit(1)
 	}
 
-	defer file.Close()
+	sk, err := keys.DecodeSK(strings.TrimSpace(string(b)))
+	if err != nil {
+		fmt.Println("Invalid secret key in cosec file:", err)
+		os.Exit(1)
+	}
 
-	if b, err := io.ReadAll(file); err != nil {
-		fmt.Printf("Failed to read cosec file %s: %v\n", cosecFile, err)
-		os.Exit(1)
-	} else if skBytes, err := keys.DecodeSK(strings.TrimSpace(string(b))); err != nil {
-		fmt.Println("Invalid secret key in cosec file.")
-		os.Exit(1)
-	} else if kp, err = keys.KeypairSK(skBytes); err != nil {
+	if kp, err = keys.KeypairSK(sk); err != nil {
 		fmt.Println("Failed to create keypair from secret key:", err)
 		os.Exit(1)
 	}
@@ -139,48 +143,37 @@ func dev(path string) {
 	select {}
 }
 
-// readConfigFile reads a config file and reports open or read errors before exiting.
-func readConfigFile(path, kind string) ([]byte, bool) {
-	file, err := os.Open(path)
-	if err != nil && !os.IsNotExist(err) {
-		fmt.Printf("Failed to open %s file %s: %v\n", kind, path, err)
-		os.Exit(1)
+// readConfigLines reads the non-empty lines of a config file, which doesn't have to exist. The things it lists are only used in messages.
+func readConfigLines(path, things string) (lines []string) {
+	b, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		fmt.Printf("%s file does not exist. No %s will be loaded.\n", path, things)
+		return
 	}
 
-	if os.IsNotExist(err) {
-		return nil, false
-	}
-
-	defer file.Close()
-
-	contents, err := io.ReadAll(file)
 	if err != nil {
-		fmt.Printf("Failed to read %s file %s: %v\n", kind, path, err)
+		fmt.Printf("Failed to read %s file: %v\n", path, err)
 		os.Exit(1)
 	}
 
-	return contents, true
+	for line := range strings.Lines(string(b)) {
+		if line = strings.TrimSpace(line); line != "" {
+			lines = append(lines, line)
+		}
+	}
+
+	if len(lines) == 0 {
+		fmt.Printf("%s file is empty. No %s will be loaded.\n", path, things)
+	}
+
+	return
 }
 
 func getPeers() (peers []*keys.Peer) {
-	// open the peers file
-	const peersFile = "peers"
-
-	b, exists := readConfigFile(peersFile, "peers")
-	if !exists {
-		fmt.Printf("Peers file %s does not exist. No peers will be loaded.\n", peersFile)
-		return
-	}
-
-	if len(b) == 0 {
-		fmt.Printf("Peers file %s is empty. No peers will be loaded.\n", peersFile)
-		return
-	}
-
-	for line := range strings.SplitSeq(strings.TrimSpace(string(b)), "\n") {
+	for _, line := range readConfigLines("peers", "peers") {
 		peer, err := net.PeerFromFindString(line)
 		if err != nil {
-			fmt.Printf(`Failed to parse peer from line "%s": %v\n`, line, err)
+			fmt.Printf("Failed to parse peer from line %q: %v\n", line, err)
 			continue
 		}
 
@@ -192,24 +185,18 @@ func getPeers() (peers []*keys.Peer) {
 	return
 }
 
+// programName returns the name of the program in a directory, even if the path to it is something like "."
+func programName(path string) string {
+	if abs, err := filepath.Abs(path); err == nil {
+		path = abs
+	}
+
+	return filepath.Base(path)
+}
+
 func getPrograms() (programs []loadedProgram) {
-	// open the peers file
-	const programsFile = "programs"
-
-	b, exists := readConfigFile(programsFile, "programs")
-	if !exists {
-		fmt.Printf("Programs file %s does not exist. No programs will be loaded.\n", programsFile)
-		return
-	}
-
-	if len(b) == 0 {
-		fmt.Printf("Programs file %s is empty. No programs will be loaded.\n", programsFile)
-		return
-	}
-
-	for path := range strings.SplitSeq(strings.TrimSpace(string(b)), "\n") {
-		// split line into path and name
-		name := filepath.Base(path)
+	for _, path := range readConfigLines("programs", "programs") {
+		name := programName(path)
 
 		b, err := bundle.Bundle(path)
 		if err != nil {
@@ -237,11 +224,11 @@ func getPublicIPs() (ips []gnet.IP, err error) {
 		}
 
 		ip := ipnet.IP
-		if !ip.IsGlobalUnicast() || ip.IsPrivate() {
-			continue
+		if ip.To4() != nil || !ip.IsGlobalUnicast() || ip.IsPrivate() {
+			continue // we only listen on IPv6, so peers couldn't reach any others
 		}
 
-		ips = append(ips, ip.To16())
+		ips = append(ips, ip)
 	}
 
 	return
@@ -268,8 +255,6 @@ func getAddrs() (addrs []keys.Address) {
 
 	return
 }
-
-func managementServer() {}
 
 func start() {
 	kp := getKeypair()
@@ -330,7 +315,6 @@ func start() {
 	n.Start()
 
 	go gatewayServer(n)
-	go managementServer()
 
 	for _, prog := range programs {
 		fmt.Printf("Loading program %s (%d bytes)...\n", prog.Name, len(prog.Bundled))
@@ -362,7 +346,11 @@ func main() {
 
 		multiple, threads := *fmultiple, *fthreads
 
-		// get cpu cores
+		if threads < 1 {
+			fmt.Println("At least 1 thread is needed to generate keys.")
+			os.Exit(1)
+		}
+
 		fmt.Printf("Using %d-threaded key generation.\n", threads)
 
 		if multiple {
