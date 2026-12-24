@@ -1154,9 +1154,7 @@ func execute(towrap toWrap, stack, vargsList []Val, co *Coroutine) (r []Val, err
 			}
 
 			// one-indexed lol
-			for n, v := range stack[i.B:min(B+c, int32(len(stack)))] {
-				s.SetInt(n+int(i.Aux), v)
-			}
+			s.SetList(int(i.Aux), stack[B:min(B+c, int32(len(stack)))])
 
 			// stack[A] = s // in-place
 			pc += 2 // -- adjust for aux
