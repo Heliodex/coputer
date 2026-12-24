@@ -2,17 +2,18 @@ package std
 
 import (
 	"encoding/binary"
+	"errors"
 	"math"
 
 	. "github.com/Heliodex/coputer/litecode/types"
 )
 
-type num interface {
-	int8 | int16 | int32 | int64 | uint8 | uint16 | uint32 | uint64 | float32 | float64
-}
+// the size limit in the reference implementation
+const maxBufferSize = 1 << 30
 
 var (
-	oob = []Val{Str("buffer access out of bounds"), Bool(false)}
+	errBufferBounds = errors.New("buffer access out of bounds")
+	errBitCount = errors.New("bit count is out of range of [0; 32]")
 	Libbuffer = NewLib([]Function{
 		MakeFn("create", buffer_create),
 		MakeFn("fromstring", buffer_fromstring),
@@ -26,12 +27,12 @@ var (
 		MakeFn("readu32", buffer_readu32),
 		MakeFn("readf32", buffer_readf32),
 		MakeFn("readf64", buffer_readf64),
-		MakeFn("writei8", buffer_writei8),
-		MakeFn("writeu8", buffer_writeu8),
-		MakeFn("writei16", buffer_writei16),
-		MakeFn("writeu16", buffer_writeu16),
-		MakeFn("writei32", buffer_writei32),
-		MakeFn("writeu32", buffer_writeu32),
+		MakeFn("writei8", buffer_write8),
+		MakeFn("writeu8", buffer_write8),
+		MakeFn("writei16", buffer_write16),
+		MakeFn("writeu16", buffer_write16),
+		MakeFn("writei32", buffer_write32),
+		MakeFn("writeu32", buffer_write32),
 		MakeFn("writef32", buffer_writef32),
 		MakeFn("writef64", buffer_writef64),
 		MakeFn("readbits", buffer_readbits),
@@ -44,7 +45,15 @@ var (
 )
 
 func buffer_create(args Args) (r []Val, err error) {
-	size := int(args.GetNumber())
+	size := args.getInt()
+	if size < 0 {
+		return nil, args.invalidArg(1, "size")
+	}
+
+	if size > maxBufferSize {
+		return nil, errTooBig
+	}
+
 	b := make(Buffer, size)
 
 	return args.Rets(BufVal(&b)), nil
@@ -69,301 +78,285 @@ func buffer_tostring(args Args) (r []Val, err error) {
 	return args.Rets(Str(string(b))), nil
 }
 
-func readValues(args *Args) (b Buffer, offset int) {
-	b = *args.GetBuffer()
-	offset = int(args.GetNumber())
+// bytesAt returns the size bytes of a buffer starting at offset.
+func bytesAt(b Buffer, offset, size int) ([]byte, error) {
+	if offset < 0 || size < 0 || offset > len(b)-size {
+		return nil, errBufferBounds
+	}
 
-	return
+	return b[offset:][:size], nil
 }
 
 func buffer_copy(args Args) (r []Val, err error) {
-	target, targetOffset := readValues(&args)
-	source := *args.GetBuffer()
-	sourceOffset := int(args.GetNumber(0))
-	count := int(args.GetNumber(float64(len(source))))
+	target, targetOffset := *args.GetBuffer(), args.getInt()
+	source, sourceOffset := *args.GetBuffer(), args.getInt(0)
+	count := args.getInt(float64(len(source) - sourceOffset))
 
-	if sourceOffset+count > len(source) || sourceOffset < 0 || targetOffset+count > len(target) || targetOffset < 0 {
-		return oob, nil
+	from, err := bytesAt(source, sourceOffset, count)
+	if err != nil {
+		return
 	}
 
-	copy(target[targetOffset:][:count], source[sourceOffset:][:count])
-
-	return args.Rets(NilVal, Bool(true)), nil
-}
-
-func buffer_readbits(args Args) (r []Val, err error) {
-	b, bitoffset := readValues(&args)
-	bitcount := int(args.GetNumber())
-
-	if bitoffset < 0 {
-		return oob, nil
+	to, err := bytesAt(target, targetOffset, count)
+	if err != nil {
+		return
 	}
 
-	if uint32(bitcount) > 32 {
-		return args.Rets(Str("bit count is out of range of [0; 32]"), Bool(false)), nil
-	}
-
-	if uint64(bitoffset+bitcount) > uint64(len(b)*8) {
-		return oob, nil
-	}
-
-	endbyte := uint32((bitoffset + bitcount + 7) / 8)
-	startbyte := uint32(bitoffset / 8)
-
-	var data uint64
-
-	dataa := b[startbyte:endbyte]
-
-	for i, v := range dataa {
-		data |= uint64(v) << (i * 8)
-	}
-
-	mask := uint64(1<<bitcount - 1)
-	subbyteoffset := uint64(bitoffset & 7)
-
-	return args.Rets(Num(float64(data>>subbyteoffset&mask)), Bool(true)), nil
-}
-
-func buffer_readf32(args Args) (r []Val, err error) {
-	b, offset := readValues(&args)
-	b4 := b[offset:][:4]
-
-	return args.Rets(Num(float64(math.Float32frombits(binary.LittleEndian.Uint32(b4))))), nil
-}
-
-func buffer_readf64(args Args) (r []Val, err error) {
-	b, offset := readValues(&args)
-	b8 := b[offset:][:8]
-
-	return args.Rets(Num(math.Float64frombits(binary.LittleEndian.Uint64(b8)))), nil
-}
-
-func buffer_readi16(args Args) (r []Val, err error) {
-	b, offset := readValues(&args)
-	b2 := b[offset:][:2]
-
-	return args.Rets(Num(float64(int16(binary.LittleEndian.Uint16(b2))))), nil
-}
-
-func buffer_readi32(args Args) (r []Val, err error) {
-	b, offset := readValues(&args)
-	b4 := b[offset:][:4] // we are inb4
-
-	return args.Rets(Num(float64(int32(binary.LittleEndian.Uint32(b4))))), nil
-}
-
-func buffer_readi8(args Args) (r []Val, err error) {
-	b, offset := readValues(&args)
-
-	return args.Rets(Num(float64(int8(b[offset])))), nil
-}
-
-func buffer_readstring(args Args) (r []Val, err error) {
-	b, offset := readValues(&args)
-	count := int(args.GetNumber())
-
-	if offset+count > len(b) || offset < 0 {
-		return oob, nil
-	}
-
-	bl := b[offset:][:count]
-
-	return args.Rets(Str(string(bl)), Bool(true)), nil
-}
-
-func buffer_readu16(args Args) (r []Val, err error) {
-	b, offset := readValues(&args)
-	b2 := b[offset:][:2]
-
-	return args.Rets(Num(float64(binary.LittleEndian.Uint16(b2)))), nil
-}
-
-func buffer_readu32(args Args) (r []Val, err error) {
-	b, offset := readValues(&args)
-	b4 := b[offset:][:4]
-
-	return args.Rets(Num(float64(binary.LittleEndian.Uint32(b4)))), nil
-}
-
-func buffer_readu8(args Args) (r []Val, err error) {
-	b, offset := readValues(&args)
-
-	return args.Rets(Num(float64(b[offset]))), nil
-}
-
-func buffer_writebits(args Args) (r []Val, err error) {
-	b, bitoffset := readValues(&args)
-	bitcount := int(args.GetNumber())
-	value := uint64(args.GetNumber())
-
-	if bitoffset < 0 {
-		return oob, nil
-	}
-
-	if uint32(bitcount) > 32 {
-		return args.Rets(Str("bit count is out of range of [0; 32]"), Bool(false)), nil
-	}
-
-	if uint64(bitoffset+bitcount) > uint64(len(b)*8) {
-		return oob, nil
-	}
-
-	endbyte := uint32((bitoffset + bitcount + 7) / 8)
-	startbyte := uint32(bitoffset / 8)
-
-	var data uint64
-
-	dataa := b[startbyte:endbyte]
-
-	for i, v := range dataa {
-		data |= uint64(v) << (i * 8)
-	}
-
-	subbyteoffset := uint64(bitoffset & 7)
-	mask := uint64(1<<bitcount-1) << subbyteoffset
-	data = data & ^mask | value<<subbyteoffset
-	bs := b[startbyte:endbyte]
-
-	var dataa2 [8]byte
-
-	binary.LittleEndian.PutUint64(dataa2[:], data)
-	copy(bs, dataa2[:])
-
-	return args.Rets(NilVal, Bool(true)), nil
-}
-
-func buffer_writestring(args Args) (r []Val, err error) {
-	b, offset := readValues(&args)
-	value := args.GetString()
-	count := int(args.GetNumber(float64(len(value))))
-
-	if offset+count > len(b) || offset < 0 {
-		return oob, nil
-	}
-
-	copy(b[offset:][:count], value)
-
-	return args.Rets(NilVal, Bool(true)), nil
-}
-
-func writeValues[V num](args *Args) (b Buffer, offset int, value V) {
-	b, offset = readValues(args)
-	value = V(args.GetNumber())
+	copy(to, from)
 
 	return
 }
 
 func buffer_fill(args Args) (r []Val, err error) {
-	b, offset, value := writeValues[byte](&args)
-	count := int(args.GetNumber(float64(len(b))))
+	b, offset, value := *args.GetBuffer(), args.getInt(), byte(args.getUint32())
+	count := args.getInt(float64(len(b) - offset))
 
-	if offset+count > len(b) || offset < 0 {
-		return oob, nil
+	bs, err := bytesAt(b, offset, count)
+	if err != nil {
+		return
 	}
 
-	for i := range count {
-		b[offset+i] = value
+	for i := range bs {
+		bs[i] = value
 	}
 
-	return args.Rets(NilVal, Bool(true)), nil
+	return
+}
+
+// bitsAt returns the bytes of a buffer containing a range of bits, and the offset of the range within them.
+func bitsAt(b Buffer, bitoffset int64, bitcount int) (bs []byte, sub int, err error) {
+	if bitoffset < 0 {
+		return nil, 0, errBufferBounds
+	}
+
+	if bitcount < 0 || bitcount > 32 {
+		return nil, 0, errBitCount
+	}
+
+	end := bitoffset + int64(bitcount)
+	if end > int64(len(b))*8 {
+		return nil, 0, errBufferBounds
+	}
+
+	return b[bitoffset/8 : (end+7)/8], int(bitoffset % 8), nil
+}
+
+func loadBits(bs []byte) (data uint64) {
+	for i, v := range bs {
+		data |= uint64(v) << (i * 8)
+	}
+
+	return
+}
+
+func buffer_readbits(args Args) (r []Val, err error) {
+	b, bitoffset, bitcount := *args.GetBuffer(), toInt64(args.GetNumber()), args.getInt()
+
+	bs, sub, err := bitsAt(b, bitoffset, bitcount)
+	if err != nil {
+		return
+	}
+
+	return args.Rets(Num(float64(loadBits(bs) >> sub & (1<<bitcount - 1)))), nil
+}
+
+func buffer_writebits(args Args) (r []Val, err error) {
+	b, bitoffset, bitcount := *args.GetBuffer(), toInt64(args.GetNumber()), args.getInt()
+	value := uint64(args.getUint32())
+
+	bs, sub, err := bitsAt(b, bitoffset, bitcount)
+	if err != nil {
+		return
+	}
+
+	mask := uint64(1<<bitcount-1) << sub
+	data := loadBits(bs)&^mask | value<<sub&mask
+
+	for i := range bs {
+		bs[i] = byte(data >> (i * 8))
+	}
+
+	return
+}
+
+func buffer_readstring(args Args) (r []Val, err error) {
+	b, offset, count := *args.GetBuffer(), args.getInt(), args.getInt()
+	if count < 0 {
+		return nil, args.invalidArg(3, "size")
+	}
+
+	bs, err := bytesAt(b, offset, count)
+	if err != nil {
+		return
+	}
+
+	return args.Rets(Str(string(bs))), nil
+}
+
+func buffer_writestring(args Args) (r []Val, err error) {
+	b, offset, value := *args.GetBuffer(), args.getInt(), args.GetString()
+	count := args.getInt(float64(len(value)))
+
+	if count < 0 {
+		return nil, args.invalidArg(4, "count")
+	}
+
+	if count > len(value) {
+		return nil, errors.New("string length overflow")
+	}
+
+	bs, err := bytesAt(b, offset, count)
+	if err != nil {
+		return
+	}
+
+	copy(bs, value)
+
+	return
+}
+
+// readArgs reads the arguments of a fixed-size read, returning the bytes to be read.
+func readArgs(args *Args, size int) ([]byte, error) {
+	b, offset := *args.GetBuffer(), args.getInt()
+
+	return bytesAt(b, offset, size)
+}
+
+func buffer_readf32(args Args) (r []Val, err error) {
+	b, err := readArgs(&args, 4)
+	if err != nil {
+		return
+	}
+
+	return args.Rets(Num(float64(math.Float32frombits(binary.LittleEndian.Uint32(b))))), nil
+}
+
+func buffer_readf64(args Args) (r []Val, err error) {
+	b, err := readArgs(&args, 8)
+	if err != nil {
+		return
+	}
+
+	return args.Rets(Num(math.Float64frombits(binary.LittleEndian.Uint64(b)))), nil
+}
+
+func buffer_readi16(args Args) (r []Val, err error) {
+	b, err := readArgs(&args, 2)
+	if err != nil {
+		return
+	}
+
+	return args.Rets(Num(float64(int16(binary.LittleEndian.Uint16(b))))), nil
+}
+
+func buffer_readi32(args Args) (r []Val, err error) {
+	b, err := readArgs(&args, 4)
+	if err != nil {
+		return
+	}
+
+	return args.Rets(Num(float64(int32(binary.LittleEndian.Uint32(b))))), nil
+}
+
+func buffer_readi8(args Args) (r []Val, err error) {
+	b, err := readArgs(&args, 1)
+	if err != nil {
+		return
+	}
+
+	return args.Rets(Num(float64(int8(b[0])))), nil
+}
+
+func buffer_readu16(args Args) (r []Val, err error) {
+	b, err := readArgs(&args, 2)
+	if err != nil {
+		return
+	}
+
+	return args.Rets(Num(float64(binary.LittleEndian.Uint16(b)))), nil
+}
+
+func buffer_readu32(args Args) (r []Val, err error) {
+	b, err := readArgs(&args, 4)
+	if err != nil {
+		return
+	}
+
+	return args.Rets(Num(float64(binary.LittleEndian.Uint32(b)))), nil
+}
+
+func buffer_readu8(args Args) (r []Val, err error) {
+	b, err := readArgs(&args, 1)
+	if err != nil {
+		return
+	}
+
+	return args.Rets(Num(float64(b[0]))), nil
+}
+
+// writeArgs reads the arguments of a fixed-size write, returning the bytes to be written to and the value to write.
+func writeArgs(args *Args, size int) (bs []byte, v float64, err error) {
+	b, offset := *args.GetBuffer(), args.getInt()
+	v = args.GetNumber()
+	bs, err = bytesAt(b, offset, size)
+
+	return
 }
 
 func buffer_writef32(args Args) (r []Val, err error) {
-	b, offset, value := writeValues[float32](&args)
-	if offset+4 > len(b) || offset < 0 {
-		return oob, nil
+	b, v, err := writeArgs(&args, 4)
+	if err != nil {
+		return
 	}
 
-	b4 := b[offset:][:4]
+	binary.LittleEndian.PutUint32(b, math.Float32bits(float32(v)))
 
-	binary.LittleEndian.PutUint32(b4, math.Float32bits(value))
-
-	return args.Rets(NilVal, Bool(true)), nil
+	return
 }
 
 func buffer_writef64(args Args) (r []Val, err error) {
-	b, offset, value := writeValues[float64](&args)
-	if offset+8 > len(b) || offset < 0 {
-		return oob, nil
+	b, v, err := writeArgs(&args, 8)
+	if err != nil {
+		return
 	}
 
-	b8 := b[offset:][:8]
+	binary.LittleEndian.PutUint64(b, math.Float64bits(v))
 
-	binary.LittleEndian.PutUint64(b8, math.Float64bits(value))
-
-	return args.Rets(NilVal, Bool(true)), nil
+	return
 }
 
-func buffer_writei16(args Args) (r []Val, err error) {
-	b, offset, value := writeValues[int16](&args)
-	if offset+2 > len(b) || offset < 0 {
-		return oob, nil
+// buffer_write8 is both writei8 and writeu8, as they store the same bytes.
+func buffer_write8(args Args) (r []Val, err error) {
+	b, v, err := writeArgs(&args, 1)
+	if err != nil {
+		return
 	}
 
-	b2 := b[offset:][:2]
+	b[0] = byte(toUint32(v))
 
-	binary.LittleEndian.PutUint16(b2, uint16(value))
-
-	return args.Rets(NilVal, Bool(true)), nil
+	return
 }
 
-func buffer_writei32(args Args) (r []Val, err error) {
-	b, offset, value := writeValues[int32](&args)
-	if offset+4 > len(b) || offset < 0 {
-		return oob, nil
+// buffer_write16 is both writei16 and writeu16, as they store the same bytes.
+func buffer_write16(args Args) (r []Val, err error) {
+	b, v, err := writeArgs(&args, 2)
+	if err != nil {
+		return
 	}
 
-	b4 := b[offset:][:4]
+	binary.LittleEndian.PutUint16(b, uint16(toUint32(v)))
 
-	binary.LittleEndian.PutUint32(b4, uint32(value))
-
-	return args.Rets(NilVal, Bool(true)), nil
+	return
 }
 
-func buffer_writei8(args Args) (r []Val, err error) {
-	b, offset, value := writeValues[int8](&args)
-	if offset+1 > len(b) || offset < 0 {
-		return oob, nil
+// buffer_write32 is both writei32 and writeu32, as they store the same bytes.
+func buffer_write32(args Args) (r []Val, err error) {
+	b, v, err := writeArgs(&args, 4)
+	if err != nil {
+		return
 	}
 
-	b[offset] = byte(value)
+	binary.LittleEndian.PutUint32(b, toUint32(v))
 
-	return args.Rets(NilVal, Bool(true)), nil
-}
-
-func buffer_writeu16(args Args) (r []Val, err error) {
-	b, offset, value := writeValues[uint16](&args)
-	if offset+2 > len(b) || offset < 0 {
-		return oob, nil
-	}
-
-	b2 := b[offset:][:2]
-
-	binary.LittleEndian.PutUint16(b2, value)
-
-	return args.Rets(NilVal, Bool(true)), nil
-}
-
-func buffer_writeu32(args Args) (r []Val, err error) {
-	b, offset, value := writeValues[uint32](&args)
-	if offset+4 > len(b) || offset < 0 {
-		return oob, nil
-	}
-
-	b4 := b[offset:][:4]
-
-	binary.LittleEndian.PutUint32(b4, value)
-
-	return args.Rets(NilVal, Bool(true)), nil
-}
-
-func buffer_writeu8(args Args) (r []Val, err error) {
-	b, offset, value := writeValues[uint8](&args)
-	if offset+1 > len(b) || offset < 0 {
-		return oob, nil
-	}
-
-	b[offset] = value
-
-	return args.Rets(NilVal, Bool(true)), nil
+	return
 }
