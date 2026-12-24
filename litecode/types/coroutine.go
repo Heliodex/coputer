@@ -1,6 +1,10 @@
 package types
 
-import "github.com/Heliodex/coputer/litecode/internal"
+import (
+	"slices"
+
+	"github.com/Heliodex/coputer/litecode/internal"
+)
 
 type (
 	// debugging stores debugging information for a coroutine.
@@ -72,7 +76,8 @@ func (co *Coroutine) Resume(args ...Val) (r []Val, err error) {
 		// fmt.Println("RM  starting", args)
 		co.Status = internal.CoRunning
 
-		go startCoroutine(co, args)
+		// args may be registers of the caller, which it can change while the coroutine is suspended
+		go startCoroutine(co, slices.Clone(args))
 	} else {
 		co.Status = internal.CoRunning
 		// fmt.Println("RM  resuming", args)

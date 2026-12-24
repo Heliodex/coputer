@@ -182,9 +182,17 @@ func missingMethod(ta string, v Val) error {
 	return fmt.Errorf("attempt to call missing method %v of %v", tb, ta)
 }
 
-func moveStack(stack *[]Val, src []Val, b, t int32) {
-	l := t + b - int32(len(*stack)) + 1 // graah stack expansion
-	*stack = append(*stack, make([]Val, max(l, 0))...)
+// moveStack copies b values from src to the stack at t, filling with nils and expanding the stack if necessary. Expanding it moves the registers, so open upvalues are pointed to the new ones.
+func moveStack(stack *[]Val, openUpvals []*upval, src []Val, b, t int32) {
+	if l := t + b - int32(len(*stack)) + 1; l > 0 { // graah stack expansion
+		*stack = append(*stack, make([]Val, l)...)
+
+		for n, uv := range openUpvals {
+			if uv != nil {
+				uv.store = &(*stack)[n]
+			}
+		}
+	}
 
 	for i := range b {
 		if i >= int32(len(src)) {
@@ -197,7 +205,7 @@ func moveStack(stack *[]Val, src []Val, b, t int32) {
 }
 
 // for gloop lel
-func forgloop(pc *int32, i *internal.Inst, stack *[]Val, co *Coroutine) (err error) {
+func forgloop(pc *int32, i *internal.Inst, stack *[]Val, openUpvals []*upval, co *Coroutine) (err error) {
 	res := int32(uint8(i.Aux)) // number of loop variables
 	v := (*stack)[i.A]
 
@@ -208,7 +216,7 @@ func forgloop(pc *int32, i *internal.Inst, stack *[]Val, co *Coroutine) (err err
 			return err
 		}
 
-		moveStack(stack, vals, res, i.A+3)
+		moveStack(stack, openUpvals, vals, res, i.A+3)
 		// fmt.Println(A+3, (*stack)[i.A+3])
 		if IsNil((*stack)[i.A+3]) {
 			*pc += 2
@@ -225,7 +233,7 @@ func forgloop(pc *int32, i *internal.Inst, stack *[]Val, co *Coroutine) (err err
 		}
 
 		// The slice literal's backing array stays on the stack (moveStack does not retain it), so this does not allocate or escape
-		moveStack(stack, []Val{nk, nv}, res, i.A+3)
+		moveStack(stack, openUpvals, []Val{nk, nv}, res, i.A+3)
 	} else {
 		return invalidIter(std.TypeOf(v))
 	}
@@ -236,7 +244,7 @@ func forgloop(pc *int32, i *internal.Inst, stack *[]Val, co *Coroutine) (err err
 	return
 }
 
-func namecall(pc, top *int32, i *internal.Inst, code []internal.Inst, stack *[]Val, co *Coroutine) (err error) {
+func namecall(pc, top *int32, i *internal.Inst, code []internal.Inst, stack *[]Val, openUpvals []*upval, co *Coroutine) (err error) {
 	kv := MustString(i.K)
 	v := (*stack)[i.B]
 	(*stack)[i.A+1] = v
@@ -286,7 +294,7 @@ func namecall(pc, top *int32, i *internal.Inst, code []internal.Inst, stack *[]V
 		*top = callInst.A + retCount
 	}
 
-	moveStack(stack, co.Rets(Str(f)), retCount, callInst.A)
+	moveStack(stack, openUpvals, co.Rets(Str(f)), retCount, callInst.A)
 
 	*pc += 2 // -- adjust for aux, Skip next CALL instruction
 
@@ -373,7 +381,7 @@ func handleRequire(towrap toWrap, p compile.Program, co *Coroutine) (rets []Val,
 	return co.Rets(ret), nil
 }
 
-func call(top *int32, A int32, B, C uint8, towrap toWrap, stack *[]Val, co *Coroutine) (err error) {
+func call(top *int32, A int32, B, C uint8, towrap toWrap, stack *[]Val, openUpvals []*upval, co *Coroutine) (err error) {
 	l := int32(len(*stack))
 	if A > l {
 		return fmt.Errorf("stack index out of range: %d > %d", A, len(*stack))
@@ -449,7 +457,7 @@ func call(top *int32, A int32, B, C uint8, towrap toWrap, stack *[]Val, co *Coro
 		retCount = int32(C - 1)
 	}
 
-	moveStack(stack, retList, retCount, A)
+	moveStack(stack, openUpvals, retList, retCount, A)
 
 	return
 }
@@ -553,7 +561,9 @@ func execute(towrap toWrap, stack, vargsList []Val, co *Coroutine) (r []Val, err
 
 			pc++
 		case 11: // CLOSEUPVALS
-			for n, uv := range openUpvals {
+			// only the variables from A up are going out of scope
+			for n := int(i.A); n < len(openUpvals); n++ {
+				uv := openUpvals[n]
 				if uv == nil {
 					continue
 				}
@@ -670,7 +680,7 @@ func execute(towrap toWrap, stack, vargsList []Val, co *Coroutine) (r []Val, err
 			co.Dbg.Line = lineInfo[pc]
 			pc++
 
-			if err = namecall(&pc, &top, i, code, &stack, co); err != nil {
+			if err = namecall(&pc, &top, i, code, &stack, openUpvals, co); err != nil {
 				return
 			}
 		case 21: // CALL
@@ -680,7 +690,7 @@ func execute(towrap toWrap, stack, vargsList []Val, co *Coroutine) (r []Val, err
 
 			co.Dbg.Line = lineInfo[pc]
 
-			if err = call(&top, i.A, i.B, i.C, towrap, &stack, co); err != nil {
+			if err = call(&top, i.A, i.B, i.C, towrap, &stack, openUpvals, co); err != nil {
 				return
 			}
 
@@ -1147,7 +1157,7 @@ func execute(towrap toWrap, stack, vargsList []Val, co *Coroutine) (r []Val, err
 
 			co.Dbg.Line = lineInfo[pc]
 
-			if err = forgloop(&pc, i, &stack, co); err != nil {
+			if err = forgloop(&pc, i, &stack, openUpvals, co); err != nil {
 				return
 			}
 		case 59, 61: // FORGPREP_INEXT, FORGPREP_NEXT
@@ -1170,7 +1180,7 @@ func execute(towrap toWrap, stack, vargsList []Val, co *Coroutine) (r []Val, err
 
 			// stack may get expanded here
 			// (MAX STACK SIZE IS A LIE!!!!!!!!!!!!!!!!!!!!!!!)
-			moveStack(&stack, vargsList, b, i.A)
+			moveStack(&stack, openUpvals, vargsList, b, i.A)
 
 			pc++
 		case 64: // DUPCLOSURE
@@ -1229,7 +1239,7 @@ func execute(towrap toWrap, stack, vargsList []Val, co *Coroutine) (r []Val, err
 
 			co.Dbg.Line = lineInfo[pc]
 
-			if err = call(&top, i.A, i.B, i.C, towrap, &stack, co); err != nil {
+			if err = call(&top, i.A, i.B, i.C, towrap, &stack, openUpvals, co); err != nil {
 				return
 			}
 
