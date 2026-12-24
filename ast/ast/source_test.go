@@ -61,3 +61,18 @@ func TestSourceStrings(t *testing.T) {
 		{"a string type", `type T = "a\nb"`, "type T = [[a\nb]]"},
 	})
 }
+
+// TestSourceKeepsMeaning checks the parts of a program that a careless conversion loses or breaks.
+func TestSourceKeepsMeaning(t *testing.T) {
+	checkSources(t, []sourceCase{
+		{"declared types", "const x: number = 1\nlocal function f(a: b.C, ...: string): ...any\n\treturn a\nend", "const x: number = 1\nlocal function f(a: b.C, ...: string): ...any\n\treturn a\nend"},
+		{"an exported type", `export type T<U> = A & (B | U)`, `export type T<U> = A & (B | U)`},
+		{"type table keys", `type T = { ["a b"]: number, ["end"]: string, c: any }`, `type T = { ["a b"]: number, ["end"]: string, c: any }`},
+		{"an integer", "local x = 12i", "local x = 12i"},
+		{"a condition with a local", "if local x = f() then\n\tg(if const y = x then y else 1)\nend", "if local x = f() then\n\tg(if const y = x then y else 1)\nend"},
+		{"a nested elseif", "do\n\tif a then\n\t\tb()\n\telse\n\t\tif c then\n\t\t\td()\n\t\tend\n\tend\nend", "do\n\tif a then\n\t\tb()\n\telseif c then\n\t\td()\n\tend\nend"},
+		{"an else with a comment", "if a then\n\tb()\nelse\n\t-- why\n\tif c then\n\t\td()\n\tend\nend", "if a then\n\tb()\nelse\n\t-- why\n\tif c then\n\t\td()\n\tend\nend"},
+		{"statements starting with parentheses", "local x = f;\n(g or h)()\ndo\n\t-- why\n\t(g or h)()\nend", "local x = f\n;(g or h)()\ndo\n\t-- why\n\t(g or h)()\nend"},
+		{"comments at the edges", "-- first\nf()\n-- last", "-- first\nf()\n-- last"},
+	})
+}

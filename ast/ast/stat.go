@@ -96,6 +96,7 @@ type (
 		ThenBody AstStatBlock `json:"thenbody"`
 		ElseBody Child `json:"elsebody"` // StatBlock | StatIf
 		HasThen bool `json:"hasThen"`
+		ConditionLocal *AstLocal `json:"conditionLocal"`
 	}
 
 	AstStatLocal struct {
@@ -181,7 +182,7 @@ func (n AstStatBlock) Source(indent int) string {
 	comments := *n.comments
 	lines := make([]string, 0, len(n.Body)+len(comments))
 
-	for _, stat := range n.Body {
+	for i, stat := range n.Body {
 		end := stat.GetLocation().End
 
 		for len(comments) > 0 && !comments[0].Location.Begin.After(end) {
@@ -192,7 +193,14 @@ func (n AstStatBlock) Source(indent int) string {
 		if block, ok := stat.Node.(AstStatBlock); ok {
 			lines = append(lines, IndentSize(indent)+"do\n"+block.Source(indent+1)+"\n"+IndentSize(indent)+"end")
 		} else {
-			lines = append(lines, stat.Source(indent))
+			source := stat.Source(indent)
+
+			// a statement starting with ( would be parsed as calling the end of the one before it
+			if i > 0 && strings.HasPrefix(strings.TrimLeft(source, "\t"), "(") {
+				lines = append(lines, IndentSize(indent)+";"+source[indent:])
+			} else {
+				lines = append(lines, source)
+			}
 		}
 	}
 
@@ -334,7 +342,7 @@ func (n AstStatIf) String() string {
 }
 
 func (n AstStatIf) Source(indent int) string {
-	start := fmt.Sprintf("%sif %s then\n%s\n%[1]s", IndentSize(indent), n.Condition.Source(indent), n.ThenBody.Source(indent+1))
+	start := fmt.Sprintf("%sif %s then\n%s\n%[1]s", IndentSize(indent), sourceCondition(n.ConditionLocal, n.Condition, indent), n.ThenBody.Source(indent+1))
 
 	if n.ElseBody.Node == nil {
 		return start + "end"
@@ -342,12 +350,13 @@ func (n AstStatIf) Source(indent int) string {
 
 	elseIf := n.ElseBody
 
-	if block, ok := elseIf.Node.(AstStatBlock); ok && len(block.Body) == 1 {
+	// the only statement of an else can become an elseif, as long as the block has no comments to go with it
+	if block, ok := elseIf.Node.(AstStatBlock); ok && len(block.Body) == 1 && len(*block.comments) == 0 {
 		elseIf = block.Body[0]
 	}
 
 	if _, ok := elseIf.Node.(AstStatIf); ok {
-		return start + "else" + elseIf.Source(indent)
+		return start + "else" + elseIf.Source(indent)[indent:]
 	}
 
 	return start + "else\n" + n.ElseBody.Source(indent+1) + "\n" + IndentSize(indent) + "end"
@@ -358,7 +367,7 @@ func (n AstStatLocal) String() string {
 }
 
 func (n AstStatLocal) Source(indent int) string {
-	start := IndentSize(indent) + "local " + sourceList(n.Vars, indent)
+	start := IndentSize(indent) + n.Vars[0].keyword() + sourceList(n.Vars, indent)
 
 	if len(n.Values) == 0 {
 		return start
@@ -372,7 +381,7 @@ func (n AstStatLocalFunction) String() string {
 }
 
 func (n AstStatLocalFunction) Source(indent int) string {
-	return n.Func.sourceStat("local function ", n.Name.Name, indent)
+	return n.Func.sourceStat(n.Name.keyword()+"function ", n.Name.Name, indent)
 }
 
 func (n AstStatRepeat) String() string {
@@ -380,7 +389,7 @@ func (n AstStatRepeat) String() string {
 }
 
 func (n AstStatRepeat) Source(indent int) string {
-	return fmt.Sprintf("%srepeat\n%s\n%[1]suntil %[3]s\n", IndentSize(indent), n.Body.Source(indent+1), n.Condition.Source(indent))
+	return fmt.Sprintf("%srepeat\n%s\n%[1]suntil %[3]s", IndentSize(indent), n.Body.Source(indent+1), n.Condition.Source(indent))
 }
 
 func (n AstStatReturn) String() string {
@@ -406,7 +415,13 @@ func (n AstStatTypeAlias) String() string {
 }
 
 func (n AstStatTypeAlias) Source(indent int) string {
-	return "type " + n.Name + sourceGenerics(n.Generics, n.GenericPacks) + " = " + n.Value.Source(indent)
+	keyword := "type "
+
+	if n.Exported {
+		keyword = "export type "
+	}
+
+	return IndentSize(indent) + keyword + n.Name + sourceGenerics(n.Generics, n.GenericPacks) + " = " + n.Value.Source(indent)
 }
 
 func (n AstStatWhile) String() string {

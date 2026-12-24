@@ -1,6 +1,8 @@
 package ast
 
 import (
+	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"os"
@@ -105,6 +107,30 @@ func TestAST(t *testing.T) {
 	}
 }
 
+// decodeFile gets the AST of the file at path from luau-ast, reporting false when luau-ast can't write it.
+func decodeFile(t *testing.T, path string) (AST, bool) {
+	t.Helper()
+
+	out, err := LuauAst(path)
+	if err != nil {
+		t.Fatal("error running luau-ast:", err)
+	}
+
+	ast, err := DecodeAST(out)
+	if _, ok := errors.AsType[*json.SyntaxError](err); ok {
+		// luau-ast leaves out the commas around the types of an explicit type instantiation
+		t.Logf("skipping %s, luau-ast wrote invalid JSON: %v", path, err)
+
+		return AST{}, false
+	}
+
+	if err != nil {
+		t.Fatalf("error decoding AST of %s: %v", path, err)
+	}
+
+	return ast, true
+}
+
 func parseFile(t *testing.T, f os.DirEntry, dir string) {
 	fn := f.Name()
 	if !strings.HasSuffix(fn, Ext) {
@@ -122,20 +148,9 @@ func parseFile(t *testing.T, f os.DirEntry, dir string) {
 		// fmt.Println("⚠️ WARNING! ⚠️ This test takes about a minute to run. It will also eat all of your RAM.")
 	}
 
-	out, err := LuauAst(filename + Ext)
-	if err != nil {
-		t.Fatal("error running luau-ast:", err)
-	}
-
-	fmt.Println("luau-ast completed")
-
 	st := time.Now()
 
-	// Decode the AST
-	if _, err = DecodeAST(out); err != nil {
-		t.Fatal("error decoding AST:", err)
-	}
-
+	decodeFile(t, filename+Ext)
 	fmt.Println("decoded in", time.Since(st))
 }
 
@@ -186,15 +201,9 @@ func sourceFiles(t *testing.T, dir string) {
 			t.Fatal("error reading test file:", err)
 		}
 
-		out, err := LuauAst(filename + Ext)
-		if err != nil {
-			t.Fatal("error running luau-ast:", err)
-		}
-
-		// Decode the AST
-		ast, err := DecodeAST(out)
-		if err != nil {
-			t.Fatal("error decoding AST:", err)
+		ast, ok := decodeFile(t, filename+Ext)
+		if !ok {
+			continue
 		}
 
 		src, err := ast.Source(string(content))

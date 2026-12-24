@@ -64,8 +64,9 @@ func (p Position) String() string {
 	return fmt.Sprintf("%d,%d", p.Line, p.Column)
 }
 
+// Contains reports whether ol is inside l, including at its edges.
 func (l Location) Contains(ol Location) bool {
-	return ol.Begin.After(l.Begin) && l.End.After(ol.End)
+	return !l.Begin.After(ol.Begin) && !ol.End.After(l.End)
 }
 
 func (l Location) String() string {
@@ -133,6 +134,7 @@ var decoders = map[string]func([]byte) (Node, error){
 	"AstExprBinary": decodeAs[AstExprBinary],
 	"AstExprCall": decodeAs[AstExprCall],
 	"AstExprConstantBool": decodeAs[AstExprConstantBool],
+	"AstExprConstantInteger": decodeAs[AstExprConstantInteger],
 	"AstExprConstantNil": decodeAs[AstExprConstantNil],
 	"AstExprConstantNumber": decodeAs[AstExprConstantNumber],
 	"AstExprConstantString": decodeAs[AstExprConstantString],
@@ -167,6 +169,7 @@ var decoders = map[string]func([]byte) (Node, error){
 	"AstStatWhile": decodeAs[AstStatWhile],
 	"AstTypeFunction": decodeAs[AstTypeFunction],
 	"AstTypeGroup": decodeAs[AstTypeGroup],
+	"AstTypeIntersection": decodeAs[AstTypeIntersection],
 	"AstTypeOptional": decodeAs[AstTypeOptional],
 	"AstTypePackExplicit": decodeAs[AstTypePackExplicit],
 	"AstTypePackGeneric": decodeAs[AstTypePackGeneric],

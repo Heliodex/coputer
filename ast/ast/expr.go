@@ -29,6 +29,12 @@ type (
 		Value bool `json:"value"`
 	}
 
+	AstExprConstantInteger struct {
+		NodeLoc
+
+		Value int64 `json:"value"`
+	}
+
 	AstExprConstantNil struct {
 		NodeLoc
 	}
@@ -55,6 +61,7 @@ type (
 		ReturnAnnotation Child `json:"returnAnnotation"`
 		Vararg bool `json:"vararg"`
 		VarargLocation Location `json:"varargLocation"`
+		VarargAnnotation Child `json:"varargAnnotation"`
 		Body AstStatBlock `json:"body"`
 		FunctionDepth int `json:"functionDepth"`
 		Debugname string `json:"debugname"`
@@ -80,6 +87,7 @@ type (
 		TrueExpr Child `json:"trueExpr"`
 		HasElse bool `json:"hasElse"`
 		FalseExpr Child `json:"falseExpr"`
+		ConditionLocal *AstLocal `json:"conditionLocal"`
 	}
 
 	AstExprIndexExpr struct {
@@ -152,8 +160,9 @@ type (
 	AstLocal struct {
 		NodeLoc
 
-		LuauType Child `json:"luauType"` // for now it's probably nil?
+		LuauType Child `json:"luauType"`
 		Name string `json:"name"`
+		IsConst bool `json:"isConst"`
 	}
 )
 
@@ -190,6 +199,14 @@ func (n AstExprConstantBool) String() string {
 
 func (n AstExprConstantBool) Source(int) string {
 	return fmt.Sprint(n.Value)
+}
+
+func (n AstExprConstantInteger) String() string {
+	return n.describe(describeField("Value", n.Value))
+}
+
+func (n AstExprConstantInteger) Source(int) string {
+	return fmt.Sprintf("%di", n.Value)
 }
 
 func (n AstExprConstantNil) String() string {
@@ -236,11 +253,18 @@ func (n AstExprFunction) sourceRest(indent int) string {
 	args := make([]string, 0, len(n.Args)+1)
 
 	for _, arg := range n.Args {
-		args = append(args, arg.sourceBinding(indent))
+		args = append(args, arg.Source(indent))
 	}
 
 	if n.Vararg {
-		args = append(args, "...")
+		vararg := "..."
+
+		// a variadic type starts with ... too, but it isn't written twice
+		if n.VarargAnnotation.Node != nil {
+			vararg += ": " + strings.TrimPrefix(n.VarargAnnotation.Source(indent), "...")
+		}
+
+		args = append(args, vararg)
 	}
 
 	var ret string
@@ -300,6 +324,15 @@ func (n AstExprIfElse) String() string {
 	)
 }
 
+// sourceCondition renders the condition of an if, which can declare a local.
+func sourceCondition(local *AstLocal, condition Child, indent int) string {
+	if local == nil {
+		return condition.Source(indent)
+	}
+
+	return local.keyword() + local.Source(indent) + " = " + condition.Source(indent)
+}
+
 func (n AstExprIfElse) Source(indent int) string {
 	elseKeyword := "else "
 
@@ -307,7 +340,7 @@ func (n AstExprIfElse) Source(indent int) string {
 		elseKeyword = "else"
 	}
 
-	return fmt.Sprintf("if %s then %s %s%s", n.Condition.Source(indent), n.TrueExpr.Source(indent), elseKeyword, n.FalseExpr.Source(indent))
+	return fmt.Sprintf("if %s then %s %s%s", sourceCondition(n.ConditionLocal, n.Condition, indent), n.TrueExpr.Source(indent), elseKeyword, n.FalseExpr.Source(indent))
 }
 
 func (n AstExprIndexExpr) String() string {
@@ -439,12 +472,17 @@ func (n AstLocal) String() string {
 	return strings.TrimPrefix(describeOptional("LuauType", n.LuauType), "\n") + describeField("Name", n.Name) + "\n" + n.describe()
 }
 
-func (n AstLocal) Source(int) string {
-	return n.Name
+// keyword gives the keyword that declares a local.
+func (n AstLocal) keyword() string {
+	if n.IsConst {
+		return "const "
+	}
+
+	return "local "
 }
 
-// sourceBinding renders the declaration of a local, with its type when it has one.
-func (n AstLocal) sourceBinding(indent int) string {
+// Source renders the declaration of a local, with its type when it has one.
+func (n AstLocal) Source(indent int) string {
 	if n.LuauType.Node == nil {
 		return n.Name
 	}

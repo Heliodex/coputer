@@ -2,7 +2,10 @@ package ast
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
+
+	"github.com/Heliodex/coputer/ast/lex"
 )
 
 type (
@@ -54,6 +57,12 @@ type (
 		Inner Child `json:"inner"`
 	}
 
+	AstTypeIntersection struct {
+		NodeLoc
+
+		Types []Child `json:"types"`
+	}
+
 	AstTypeList struct {
 		ASTNode
 
@@ -86,6 +95,7 @@ type (
 	AstTypeReference struct {
 		NodeLoc
 
+		Prefix string `json:"prefix"`
 		Name string `json:"name"`
 		NameLocation Location `json:"nameLocation"`
 		Parameters []Child `json:"parameters"`
@@ -163,11 +173,17 @@ func (n AstTableIndexer) Source(indent int) string {
 	return "[" + n.IndexType.Source(indent) + "]: " + n.ResultType.Source(indent)
 }
 
+var identifier = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+
 func (n AstTableProp) String() string {
 	return n.describe(describeField("Name", n.Name), describeNodes("PropType", n.PropType))
 }
 
 func (n AstTableProp) Source(indent int) string {
+	if !identifier.MatchString(n.Name) || lex.IsReserved(n.Name) {
+		return "[" + StringToSource(n.Name) + "]: " + n.PropType.Source(indent)
+	}
+
 	return n.Name + ": " + n.PropType.Source(indent)
 }
 
@@ -235,6 +251,20 @@ func (n AstTypeList) sources(indent int) []string {
 	return parts
 }
 
+func (n AstTypeIntersection) String() string {
+	return n.describe(describeNodes("Types", n.Types...))
+}
+
+func (n AstTypeIntersection) Source(indent int) string {
+	parts := make([]string, len(n.Types))
+
+	for i, typ := range n.Types {
+		parts[i] = typ.Source(indent)
+	}
+
+	return strings.Join(parts, " & ")
+}
+
 func (n AstTypeOptional) String() string {
 	return n.describe()
 }
@@ -278,11 +308,17 @@ func (n AstTypeReference) String() string {
 }
 
 func (n AstTypeReference) Source(indent int) string {
-	if len(n.Parameters) == 0 {
-		return n.Name
+	name := n.Name
+
+	if n.Prefix != "" {
+		name = n.Prefix + "." + name
 	}
 
-	return n.Name + "<" + sourceList(n.Parameters, indent) + ">"
+	if len(n.Parameters) == 0 {
+		return name
+	}
+
+	return name + "<" + sourceList(n.Parameters, indent) + ">"
 }
 
 func (n AstTypeSingletonBool) String() string {
@@ -316,7 +352,7 @@ func (n AstTypeTable) Source(indent int) string {
 
 	if n.Indexer != nil {
 		// { number } etc, these don't work with additional object/hash fields or whatever
-		if ref, ok := n.Indexer.IndexType.Node.(AstTypeReference); ok && ref.Name == "number" && len(n.Props) == 0 { // it doesn't matter if the type is *actually* number. Fun experiment: do `type number = string` in your Luau script and see how much you can upset the typechecker!
+		if ref, ok := n.Indexer.IndexType.Node.(AstTypeReference); ok && ref.Prefix == "" && ref.Name == "number" && len(n.Props) == 0 { // it doesn't matter if the type is *actually* number. Fun experiment: do `type number = string` in your Luau script and see how much you can upset the typechecker!
 			return "{ " + n.Indexer.ResultType.Source(indent) + " }"
 		}
 
