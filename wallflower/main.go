@@ -1,6 +1,7 @@
 package main
 
 import (
+	"crypto/sha3"
 	"crypto/tls"
 	"errors"
 	"flag"
@@ -290,7 +291,9 @@ func start() {
 		// i've been in TLS hell for long enough today
 	}
 
-	qnet, err := NewQuicNet(tlsConf, quicConf)
+	resetKey := sha3.Sum256(append([]byte("stateless reset"), kp.Sk[:]...))
+
+	qnet, err := NewQuicNet(tlsConf, quicConf, resetKey)
 	if err != nil {
 		fmt.Println("Failed to create QUIC network:", err)
 		os.Exit(1)

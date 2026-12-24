@@ -20,7 +20,8 @@ import (
 // The longest message that will be sent or received, which leaves room for a bundle of the largest size that can be stored.
 const maxMsgSize = 2 * bundle.MaxUnbundledSize
 
-func NewQuicNet(tlsConf *tls.Config, quicConf *quic.Config) (n net.Net, err error) {
+// NewQuicNet creates a network that communicates with peers over QUIC. The reset key must stay the same when restarting, so that peers with a connection from before the restart are told that it no longer exists.
+func NewQuicNet(tlsConf *tls.Config, quicConf *quic.Config, resetKey quic.StatelessResetKey) (n net.Net, err error) {
 	server, err := gnet.ListenUDP("udp6", &gnet.UDPAddr{
 		Port: PortCommunication,
 	})
@@ -35,6 +36,7 @@ func NewQuicNet(tlsConf *tls.Config, quicConf *quic.Config) (n net.Net, err erro
 
 	tr := &quic.Transport{
 		Conn: server,
+		StatelessResetKey: &resetKey,
 	}
 
 	ln, err := tr.Listen(tlsConf, quicConf)
