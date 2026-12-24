@@ -1,6 +1,6 @@
 module github.com/Heliodex/coputer/gateway
 
-go 1.26.1
+go 1.28rc1
 
 require (
 	github.com/Heliodex/coputer/litecode v0.0.0-20250622152943-83f44d21f6b9

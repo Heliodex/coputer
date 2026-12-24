@@ -1,3 +1,3 @@
 module github.com/Heliodex/coputer/ast
 
-go 1.26.1
+go 1.28rc1
