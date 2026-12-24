@@ -3,6 +3,8 @@ package main
 import (
 	"errors"
 	"fmt"
+	"math"
+	"math/big"
 	"strconv"
 	"strings"
 
@@ -746,77 +748,110 @@ func (p *Parser) parseBreak() AstStatBreakOrError {
 	}
 }
 
+// parseInteger parses the digits of an integer literal, saturating a value that is too large.
+func parseInteger(digits string, base int) (value uint64, result NumberParseResult) {
+	value, err := strconv.ParseUint(digits, base, 64)
+	if err == nil {
+		return value, NumberParseResult_Ok
+	}
+
+	// strconv stops at the digit that overflows, so the rest of the literal still has to be checked
+	if _, ok := new(big.Int).SetString(digits, base); !ok {
+		return 0, NumberParseResult_Malformed
+	}
+
+	if base == 2 {
+		return value, NumberParseResult_BinOverflow
+	}
+
+	return value, NumberParseResult_HexOverflow
+}
+
+// cutBasePrefix cuts the `0x' or `0b' prefix of a number literal, giving its base.
+func cutBasePrefix(data string) (digits string, base int) {
+	if len(data) >= 2 && data[0] == '0' {
+		switch data[1] {
+		case 'x', 'X':
+			return data[2:], 16
+		case 'b', 'B':
+			return data[2:], 2
+		}
+	}
+
+	return data, 10
+}
+
+// parseIntegerLiteral parses an integer literal without its `i' suffix.
+func parseIntegerLiteral(data string) (int64, NumberParseResult) {
+	digits, base := cutBasePrefix(data)
+	value, result := parseInteger(digits, base)
+
+	if base == 10 && result != NumberParseResult_Malformed && value > math.MaxInt64 {
+		return 0, NumberParseResult_IntOverflow
+	}
+
+	return int64(value), result
+}
+
+// parseDouble parses a number literal.
+func parseDouble(data string) (float64, NumberParseResult) {
+	// doubles represent every integer up to this one
+	const maxPrecise = 1 << 53
+
+	if digits, base := cutBasePrefix(data); base != 10 {
+		integer, result := parseInteger(digits, base)
+		value := float64(integer)
+
+		if result == NumberParseResult_Ok && integer >= maxPrecise && (integer > math.MaxUint64-1<<10 || uint64(value) != integer) {
+			result = NumberParseResult_Imprecise
+		}
+
+		return value, result
+	}
+
+	value, err := strconv.ParseFloat(data, 64)
+	// a value out of range is infinity
+	if err != nil && !errors.Is(err, strconv.ErrRange) {
+		return 0, NumberParseResult_Malformed
+	}
+
+	if value >= maxPrecise && strings.Trim(data, "0123456789") == "" && strconv.FormatFloat(value, 'f', 0, 64) != data {
+		return value, NumberParseResult_Imprecise
+	}
+
+	return value, NumberParseResult_Ok
+}
+
 // parseNumber parses a number literal expression
 func (p *Parser) parseNumber() AstExprConstantNumberOrError {
 	start := p.snapshot()
 
-	var data string
-
-	if p.token_string != nil {
-		data = *p.token_string
-	}
-
 	var sourceData string
 
-	if p.storeCstData {
-		sourceData = data
+	if p.token_string != nil {
+		sourceData = *p.token_string
 	}
 
-	cleanData := strings.ReplaceAll(data, "_", "")
+	p.nextLexeme()
+
+	data := strings.ReplaceAll(sourceData, "_", "")
 
 	// Integer literal with an `i` suffix, e.g. `1i` or `0xFFi`
-	if strings.HasSuffix(cleanData, "i") {
-		integerData := cleanData[:len(cleanData)-1]
+	if integerData, ok := strings.CutSuffix(data, "i"); ok {
+		value, result := parseIntegerLiteral(integerData)
 
-		var (
-			intValue int64
-			intResult NumberParseResult
-		)
-
-		switch {
-		case strings.HasPrefix(integerData, "0x") || strings.HasPrefix(integerData, "0X"):
-			switch u, err := strconv.ParseUint(integerData[2:], 16, 64); {
-			case err == nil:
-				intValue = int64(u)
-			case errors.Is(err, strconv.ErrRange):
-				intResult = NumberParseResult_HexOverflow
-			default:
-				intResult = NumberParseResult_Malformed
-			}
-		case strings.HasPrefix(integerData, "0b") || strings.HasPrefix(integerData, "0B"):
-			switch u, err := strconv.ParseUint(integerData[2:], 2, 64); {
-			case err == nil:
-				intValue = int64(u)
-			case errors.Is(err, strconv.ErrRange):
-				intResult = NumberParseResult_BinOverflow
-			default:
-				intResult = NumberParseResult_Malformed
-			}
-		default:
-			switch v, err := strconv.ParseInt(integerData, 10, 64); {
-			case err == nil:
-				intValue = v
-			case errors.Is(err, strconv.ErrRange):
-				intResult = NumberParseResult_IntOverflow
-			default:
-				intResult = NumberParseResult_Malformed
-			}
-		}
-
-		p.nextLexeme()
-
-		if intResult == NumberParseResult_Malformed {
+		if result == NumberParseResult_Malformed {
 			return p.reportExprError(start, nil, "Malformed integer")
 		}
 
-		if intResult != NumberParseResult_Ok {
+		if result != NumberParseResult_Ok {
 			return p.reportExprError(start, nil, "Integer overflow")
 		}
 
 		node := AstExprConstantInteger{
 			NodeLoc: &NodeLoc{start},
-			Value: intValue,
-			ParseResult: intResult,
+			Value: value,
+			ParseResult: result,
 		}
 
 		if p.storeCstData {
@@ -828,119 +863,15 @@ func (p *Parser) parseNumber() AstExprConstantNumberOrError {
 		return node
 	}
 
-	var (
-		value float64
-		parseResult NumberParseResult
-	)
-
-	// Hexadecimal check (0x...)
-	if strings.HasPrefix(cleanData, "0x") || strings.HasPrefix(cleanData, "0X") {
-		// v, err := strconv.ParseUint(cleanData[2:], 16, 64)
-		// if err != nil {
-		// 	malformed = true
-		// } else {
-		// 	value = float64(v)
-		// }
-		content := cleanData[2:]
-		significant := "0"
-
-		// get all characters after the leading zeros
-		for i, c := range content {
-			if c != '0' {
-				significant = content[i:]
-				break
-			}
-		}
-
-		if len(significant) > 16 {
-			// the reference lexer saturates an overlong literal to the largest representable value rather than zeroing it
-			parseResult = NumberParseResult_HexOverflow
-			value = float64(^uint64(0))
-		} else {
-			v, err := strconv.ParseUint(content, 16, 64)
-			if err != nil {
-				parseResult = NumberParseResult_Malformed
-				value = 0
-			} else {
-				value = float64(v)
-
-				if v >= 9007199254740992 { // 2^53
-					parseResult = NumberParseResult_Imprecise
-				}
-			}
-		}
-	} else if strings.HasPrefix(cleanData, "0b") || strings.HasPrefix(cleanData, "0B") {
-		// v, err := strconv.ParseUint(cleanData[2:], 2, 64)
-		// if err != nil {
-		// 	malformed = true
-		// } else {
-		// 	value = float64(v)
-		// }
-		content := cleanData[2:]
-		significant := "0"
-
-		// get all characters after the leading zeros
-		for i, c := range content {
-			if c != '0' {
-				significant = content[i:]
-				break
-			}
-		}
-
-		if len(significant) > 64 {
-			// the reference lexer saturates an overlong literal to the largest representable value rather than zeroing it
-			parseResult = NumberParseResult_BinOverflow
-			value = float64(^uint64(0))
-		} else {
-			v, err := strconv.ParseUint(content, 2, 64)
-			if err != nil {
-				parseResult = NumberParseResult_Malformed
-				value = 0
-			} else {
-				value = float64(v)
-
-				if v >= 9007199254740992 { // 2^53
-					parseResult = NumberParseResult_Imprecise
-				}
-			}
-		}
-	} else {
-		v, err := strconv.ParseFloat(cleanData, 64)
-		if err != nil && !errors.Is(err, strconv.ErrRange) { // wdc about value out of range
-			parseResult = NumberParseResult_Malformed
-			// fmt.Println("Marked number as malformed:", v, cleanData, err)
-			value = 0
-		} else {
-			value = v
-
-			if value >= 9007199254740992 {
-				isAllDigits := true
-
-				for _, c := range cleanData {
-					if c < '0' || c > '9' {
-						isAllDigits = false
-						break
-					}
-				}
-
-				if isAllDigits {
-					if repr := fmt.Sprintf("%.0f", value); repr != cleanData {
-						parseResult = NumberParseResult_Imprecise
-					}
-				}
-			}
-		}
-	}
-
-	p.nextLexeme()
-
-	if parseResult == NumberParseResult_Malformed {
+	value, result := parseDouble(data)
+	if result == NumberParseResult_Malformed {
 		return p.reportExprError(start, nil, "Malformed number")
 	}
 
 	node := AstExprConstantNumber{
 		NodeLoc: &NodeLoc{start},
 		Value: value,
+		ParseResult: result,
 	}
 
 	if p.storeCstData {

@@ -215,6 +215,7 @@ type (
 		*NodeLoc
 
 		Value float64
+		ParseResult NumberParseResult
 	}
 
 	AstExprConstantString struct {
