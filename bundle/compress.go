@@ -5,7 +5,6 @@ import (
 	"compress/gzip"
 	"os"
 	"path/filepath"
-	"strings"
 )
 
 type File struct {
@@ -34,22 +33,19 @@ func compress(n string, f []byte) (cf File, err error) {
 	return File{n, b.Bytes()[gzheaderLen:]}, nil // remove the header
 }
 
-func bundleFile(p string, depth int) (bf File, err error) {
-	// trim ../ or ..\ from p
-	const fps string = string(filepath.Separator)
+// bundleFile compresses the file at p, naming it by its slash-separated path relative to root.
+func bundleFile(root, p string) (bf File, err error) {
+	name, err := filepath.Rel(root, p)
+	if err != nil {
+		return
+	}
 
-	// read
 	f, err := os.ReadFile(p)
 	if err != nil {
 		return
 	}
 
-	p = strings.TrimPrefix(p, ".."+fps)
-	// remove walked directory from p (everything before first /)
-	s := strings.Split(p, fps)
-	np := strings.Join(s[depth:], "/")
-
-	return compress(np, f)
+	return compress(filepath.ToSlash(name), f)
 }
 
 func decompress(c []byte) (f File, err error) {

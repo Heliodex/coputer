@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 )
 
 const (
@@ -19,18 +18,13 @@ const (
 	Entrypoint = "main"
 	EntrypointFilename = Entrypoint + ".luau"
 	// (okay, init.luau doesn't work since *that* RFC)
-	InvalidEntrypiont = "init.luau"
+	InvalidEntrypoint = "init.luau"
 	DataDir = "./data"
 	ProgramsDir = DataDir + "/programs"
 )
 
 func Bundle(path string) (b []byte, err error) {
-	// count the number of file separators in path
-	const fps string = string(filepath.Separator)
-
 	var cFiles []File
-
-	depth := strings.Count(path, fps)
 
 	// walk through the directory
 	if err = filepath.WalkDir(path, func(p string, info os.DirEntry, err error) error {
@@ -38,12 +32,12 @@ func Bundle(path string) (b []byte, err error) {
 			return err
 		}
 
-		if bf, err := bundleFile(p, depth); err != nil {
+		if bf, err := bundleFile(path, p); err != nil {
 			return err
 		} else if bf.path == EntrypointFilename {
 			cFiles = append([]File{bf}, cFiles...) // entrypoint goes first
-		} else if bf.path == InvalidEntrypiont {
-			return fmt.Errorf("invalid filename: %s", InvalidEntrypiont)
+		} else if bf.path == InvalidEntrypoint {
+			return fmt.Errorf("invalid filename: %s", InvalidEntrypoint)
 		} else {
 			cFiles = append(cFiles, bf)
 		}
@@ -53,7 +47,7 @@ func Bundle(path string) (b []byte, err error) {
 		return
 	}
 
-	if cFiles[0].path != EntrypointFilename {
+	if len(cFiles) == 0 || cFiles[0].path != EntrypointFilename {
 		return nil, errors.New("entrypoint (main.luau) not found")
 	}
 
