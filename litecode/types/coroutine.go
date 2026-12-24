@@ -1,6 +1,9 @@
 package types
 
 import (
+	"errors"
+	"fmt"
+	"runtime"
 	"slices"
 
 	"github.com/Heliodex/coputer/litecode/internal"
@@ -30,25 +33,29 @@ type (
 		internal.Status
 		ProgramArgs // idk how
 
+		// File is the source of the fields that depend on the file whose code is running: Env, Filepath, Dbgpath, RequireHistory, Compiler, and ProgramArgs. It is nil until the coroutine runs its first Luau function.
+		File *Coroutine
+		// Depth is the number of active calls of Luau functions.
+		Depth int
+		// err is the error that ended the coroutine, if it was raised with Error.
+		err error
 		// rets is a reusable buffer for native function results, so returning a small list does not allocate. The caller must consume the returned slice before the next native call on this coroutine.
-
 		rets []Val
 	}
 )
 
-// Error yields an error to the coroutine, killing it shortly after.
+var errNotSuspended = errors.New("cannot resume non-suspended coroutine")
+
+// Error ends the coroutine with an error. It never returns, and must be called from the coroutine's own goroutine.
 func (co *Coroutine) Error(err error) {
-	co.YieldChan <- internal.Yield{
-		Rets: nil,
-		Err: &internal.CoError{
-			Line: co.Dbg.Line,
-			Dbgname: co.Dbg.Name,
-			Path: co.Dbgpath,
-			Sub: err,
-		},
+	co.err = &internal.CoError{
+		Line: co.Dbg.Line,
+		Dbgname: co.Dbg.Name,
+		Path: co.Dbgpath,
+		Sub: err,
 	}
 
-	select {} // yeah, we still need this because async things
+	runtime.Goexit() // startCoroutine yields the error
 }
 
 // Rets returns a shared result buffer containing vals, for native functions to return without allocating. Only valid until the next native call on this coroutine.
@@ -59,35 +66,42 @@ func (co *Coroutine) Rets(vals ...Val) []Val {
 }
 
 func startCoroutine(co *Coroutine, args []Val) {
-	// fmt.Println(" RG calling coroutine body with", args)
-	r, err := (*co.Run)(co, args...)
-	co.Status = internal.CoDead
-	// fmt.Println("RG  yielding", r)
-	co.YieldChan <- internal.Yield{
-		Rets: r,
-		Err: err,
-	}
-	// fmt.Println("RG  yielded", r)
+	var y internal.Yield
+
+	// deferred, so that it also runs when the coroutine ends through Error or a panic
+	defer func() {
+		// a panic in any goroutine would stop the whole process, including every other program
+		if p := recover(); p != nil {
+			y = internal.Yield{
+				Err: fmt.Errorf("internal error: %v", p),
+			}
+		} else if co.err != nil {
+			y.Err = co.err
+		}
+
+		co.Status = internal.CoDead
+		co.YieldChan <- y
+	}()
+
+	y.Rets, y.Err = (*co.Run)(co, args...)
 }
 
 // Resume executes the coroutine with the provided arguments, starting it with the given arguments if it is not already started, otherwise resuming it and passing the argument values back to the yielded function.
 func (co *Coroutine) Resume(args ...Val) (r []Val, err error) {
-	if co.Status == internal.CoNotStarted {
-		// fmt.Println("RM  starting", args)
+	switch co.Status {
+	case internal.CoNotStarted:
 		co.Status = internal.CoRunning
 
 		// args may be registers of the caller, which it can change while the coroutine is suspended
 		go startCoroutine(co, slices.Clone(args))
-	} else {
+	case internal.CoSuspended:
 		co.Status = internal.CoRunning
-		// fmt.Println("RM  resuming", args)
 		co.ResumeChan <- args
-		// fmt.Println("RM  resumed", args)
+	default:
+		return nil, errNotSuspended
 	}
 
-	// fmt.Println("RM  waiting for yield")
 	y := <-co.YieldChan
 
-	// fmt.Println("RM  waited for yield", y.rets)
 	return y.Rets, y.Err
 }

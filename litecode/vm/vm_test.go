@@ -20,7 +20,10 @@ const (
 	errorsDir = "../../test/error"
 )
 
-func litecode(t *testing.T, f string, c Compiler) (string, time.Duration) {
+// litecodeE runs a program, returning its output, how long it took, and its error.
+func litecodeE(t *testing.T, f string, c Compiler) (string, time.Duration, error) {
+	t.Helper()
+
 	p, err := compile.Compile(c, f)
 	if err != nil {
 		t.Fatal(err)
@@ -29,53 +32,12 @@ func litecode(t *testing.T, f string, c Compiler) (string, time.Duration) {
 	var b strings.Builder
 
 	luau_print := std.MakeFn("print", func(args std.Args) (r []Val, err error) {
-		// b.WriteString(fmt.Sprint(args...))
 		for i, arg := range args.List {
-			b.WriteString(std.ToString(arg))
-
-			if i < len(args.List)-1 {
+			if i > 0 {
 				b.WriteString("\t")
 			}
-		}
 
-		b.WriteString("\n") // yeah2
-
-		return
-	})
-
-	var env Env
-
-	env.AddFn(luau_print)
-
-	co, _ := Load(p, env, TestArgs{})
-	startTime := time.Now()
-
-	_, err = co.Resume()
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	endTime := time.Now()
-
-	return strings.ReplaceAll(b.String(), "\r\n", "\n"), endTime.Sub(startTime)
-}
-
-func litecodeE(t *testing.T, f string, c Compiler) (string, error) {
-	p, err := compile.Compile(c, f)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	var b strings.Builder
-
-	luau_print := std.MakeFn("print", func(args std.Args) (r []Val, err error) {
-		// b.WriteString(fmt.Sprint(args...))
-		for i, arg := range args.List {
 			b.WriteString(std.ToString(arg))
-
-			if i < len(args.List)-1 {
-				b.WriteString("\t")
-			}
 		}
 
 		b.WriteString("\n")
@@ -88,9 +50,21 @@ func litecodeE(t *testing.T, f string, c Compiler) (string, error) {
 	env.AddFn(luau_print)
 
 	co, _ := Load(p, env, TestArgs{})
+	startTime := time.Now()
 	_, err = co.Resume()
 
-	return strings.ReplaceAll(b.String(), "\r\n", "\n"), err
+	return strings.ReplaceAll(b.String(), "\r\n", "\n"), time.Since(startTime), err
+}
+
+func litecode(t *testing.T, f string, c Compiler) (string, time.Duration) {
+	t.Helper()
+
+	o, d, err := litecodeE(t, f, c)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return o, d
 }
 
 func luau(f string) (string, error) {
@@ -230,7 +204,7 @@ func TestErrors(t *testing.T) {
 
 		filename := fmt.Sprintf("%s/%s", errorsDir, name)
 
-		_, lerr := litecodeE(t, filename, c1)
+		_, _, lerr := litecodeE(t, filename, c1)
 		if lerr == nil {
 			t.Fatal("expected error, got nil")
 		}

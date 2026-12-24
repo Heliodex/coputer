@@ -1,7 +1,10 @@
 // Package internal contains code shared between the vm and types packages.
 package internal
 
-import "fmt"
+import (
+	"fmt"
+	"strings"
+)
 
 type (
 	// CoError is a custom error type used in coroutines that includes debugging information.
@@ -79,5 +82,19 @@ const (
 
 func (e *CoError) Error() string {
 	// MUCH better than previous
-	return fmt.Sprintf("%s:%d: function %s\n%s", e.Path, e.Line, e.Dbgname, e.Sub.Error())
+	var b strings.Builder
+
+	// a stack overflow is nested thousands of errors deep, so don't build the message of each separately
+	for {
+		fmt.Fprintf(&b, "%s:%d: function %s\n", e.Path, e.Line, e.Dbgname)
+
+		sub, ok := e.Sub.(*CoError)
+		if !ok {
+			b.WriteString(e.Sub.Error())
+
+			return b.String()
+		}
+
+		e = sub
+	}
 }

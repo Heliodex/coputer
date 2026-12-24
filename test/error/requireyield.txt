@@ -1,0 +1,2 @@
+{PATH}/requireyield.luau:1: function (main)
+module can not yield

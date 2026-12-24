@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
+	"sync/atomic"
 
 	// unsafe code paths removed... for now
 
@@ -25,24 +27,45 @@ type (
 		store *Val
 	}
 
-	toWrap struct {
-		proto *internal.Proto
-		protoList []*internal.Proto
-		upvals []*upval
-		alive *bool
-		env Env
-		// Store the last return, as it's the only one that's relevant
+	// program is the state shared by every module of a running program.
+	program struct {
+		alive atomic.Bool
+		// requireCache stores the return of each module, as it's the only one that's relevant. A module which is still running has nil.
 		requireCache map[string]Val
+		// coroutines holds every coroutine that has been started and not finished, whose goroutines would otherwise be left waiting after the program ends.
+		coroutines map[*Coroutine]struct{}
+		ended bool
+	}
+
+	// module is the state shared by every function of a file.
+	module struct {
+		*program
+
+		// file is never run; its fields are given to the coroutines which run the file's functions.
+		file *Coroutine
+		protoList []*internal.Proto
+	}
+
+	closure struct {
+		*module
+
+		proto *internal.Proto
+		upvals []*upval
 	}
 )
 
-const luau_multret = -1
+const (
+	luau_multret = -1
+	// maxDepth is the most function calls that can be active in a coroutine, the same as in the reference implementation. The error at the limit can be handled, unlike running out of stack in Go.
+	maxDepth = 19999
+)
 
 var (
 	errReadonly = errors.New("attempt to modify a readonly table")
 	errNilIndex = errors.New("table index is nil")
 	errNaNIndex = errors.New("table index is NaN")
 	errCancelled = errors.New("program execution cancelled")
+	errStackOverflow = errors.New("stack overflow")
 
 	// The only global environment, never mutated (yes, it only stores string keys)
 	exts = map[string]Val{
@@ -81,6 +104,13 @@ func init() {
 	for _, g := range std.Globals {
 		exts[g.Name] = FnVal(g)
 	}
+
+	// Traversing a table caches its order in it, which programs running concurrently must not do to the libraries they share
+	for _, lib := range exts {
+		if t, ok := AsTable(lib); ok {
+			t.Next(NilVal)
+		}
+	}
 }
 
 func fdiv(a, b float64) float64 {
@@ -101,11 +131,9 @@ func fmul(a, b float64) float64 {
 
 // Functions and Tables are used as pointers normally, as they need to be hashed
 
-func fn(name string, co *Coroutine, f func(*Coroutine, ...Val) (r []Val, err error)) Function {
+func fn(f func(*Coroutine, ...Val) (r []Val, err error)) Function {
 	return Function{
 		Run: &f,
-		Name: name,
-		Co: co,
 	}
 }
 
@@ -306,10 +334,10 @@ func uncallableType(v string) error {
 }
 
 // enclose wraps and sets upvalues for a closure, and places it on the stack at A
-func enclose(pc *int32, A uint8, towrap toWrap, code []internal.Inst, stack *[]Val, co *Coroutine, openUpvals *[]*upval, upvals []*upval) {
-	nups := towrap.proto.Nups
-	towrap.upvals = make([]*upval, nups)
-	(*stack)[A] = FnVal(wrapclosure(towrap, co))
+func enclose(pc *int32, A uint8, cl closure, code []internal.Inst, stack *[]Val, openUpvals *[]*upval, upvals []*upval) {
+	nups := cl.proto.Nups
+	cl.upvals = make([]*upval, nups)
+	(*stack)[A] = FnVal(wrapclosure(cl))
 
 	// fmt.Println("WRAPPING WITH", uvs)
 
@@ -317,7 +345,7 @@ func enclose(pc *int32, A uint8, towrap toWrap, code []internal.Inst, stack *[]V
 	for n := range nups {
 		switch pseudo := code[*pc+1]; pseudo.A {
 		case 0: // -- value
-			towrap.upvals[n] = &upval{
+			cl.upvals[n] = &upval{
 				Val: (*stack)[pseudo.B],
 			}
 		case 1: // -- reference
@@ -343,27 +371,37 @@ func enclose(pc *int32, A uint8, towrap toWrap, code []internal.Inst, stack *[]V
 				(*openUpvals)[idx] = prev
 			}
 
-			towrap.upvals[n] = prev
+			cl.upvals[n] = prev
 			// fmt.Println("set upvalue", i, "to", prev)
 		case 2: // -- upvalue
-			towrap.upvals[n] = upvals[pseudo.B]
+			cl.upvals[n] = upvals[pseudo.B]
 		}
 
 		*pc++
 	}
 }
 
-func handleRequire(towrap toWrap, p compile.Program, co *Coroutine) (rets []Val, err error) {
-	if c, ok := towrap.requireCache[p.Filepath]; ok {
+func handleRequire(pr *program, p compile.Program, co *Coroutine) (rets []Val, err error) {
+	if c, ok := pr.requireCache[p.Filepath]; ok {
+		if IsNil(c) {
+			return nil, errors.New("cyclic module dependency")
+		}
+
 		return co.Rets(c), nil
 	}
 
+	pr.requireCache[p.Filepath] = NilVal
+
 	// since environments only store global libraries etc, using the same env here should be fine??
-	c2, _ := loadmodule(p, co.Env, towrap.requireCache, co.ProgramArgs)
+	c2 := loadmodule(p, co.Env, pr, co.ProgramArgs)
 
 	reqrets, err := c2.Resume()
 	if err != nil {
 		return
+	}
+
+	if c2.Status != internal.CoDead {
+		return nil, errors.New("module can not yield")
 	}
 
 	if len(reqrets) != 1 { // i have no reqrets
@@ -376,12 +414,12 @@ func handleRequire(towrap toWrap, p compile.Program, co *Coroutine) (rets []Val,
 		return nil, errors.New("module must return a table or function")
 	}
 
-	towrap.requireCache[p.Filepath] = ret
+	pr.requireCache[p.Filepath] = ret
 
 	return co.Rets(ret), nil
 }
 
-func call(top *int32, A int32, B, C uint8, towrap toWrap, stack *[]Val, openUpvals []*upval, co *Coroutine) (err error) {
+func call(top *int32, A int32, B, C uint8, pr *program, stack *[]Val, openUpvals []*upval, co *Coroutine) (err error) {
 	l := int32(len(*stack))
 	if A > l {
 		return fmt.Errorf("stack index out of range: %d > %d", A, len(*stack))
@@ -405,12 +443,6 @@ func call(top *int32, A int32, B, C uint8, towrap toWrap, stack *[]Val, openUpva
 	// fmt.Println(A, B, C, (*stack)[A], params)
 	// fmt.Println("calling with", (*stack)[A+1:][:params-1])
 
-	// fmt.Println("upvals1", len(upvals))
-	rco := fn.Co
-	if rco == nil { // make sure any function is called in the coroutine of its own file (mainly for correct error messages)
-		rco = co
-	}
-
 	start := A + 1
 	if start < 0 {
 		return fmt.Errorf("stack start index out of range: %d < 0", start)
@@ -425,10 +457,15 @@ func call(top *int32, A int32, B, C uint8, towrap toWrap, stack *[]Val, openUpva
 		return fmt.Errorf("invalid stack bounds: start %d > end %d", start, end)
 	}
 
-	retList, err := (*fn.Run)(rco, (*stack)[start:end]...) // not inclusive
+	retList, err := (*fn.Run)(co, (*stack)[start:end]...) // not inclusive
 	// fmt.Println("upvals2", len(upvals))
 	if err != nil {
 		return
+	}
+
+	// the program ended while this coroutine was suspended
+	if co.Status == internal.CoDead {
+		return errCancelled
 	}
 
 	// fmt.Println("retlist", retList)
@@ -450,7 +487,7 @@ func call(top *int32, A int32, B, C uint8, towrap toWrap, stack *[]Val, openUpva
 			}
 
 			// We intercept here, rather than in the require() implementation itself (global_require()), because we have the toWrap value available here which includes the require cache and all that useful jazz
-			if retList, err = handleRequire(towrap, p, co); err != nil {
+			if retList, err = handleRequire(pr, p, co); err != nil {
 				return
 			}
 		}
@@ -467,8 +504,8 @@ func call(top *int32, A int32, B, C uint8, towrap toWrap, stack *[]Val, openUpva
 	return
 }
 
-func execute(towrap toWrap, stack, vargsList []Val, co *Coroutine) (r []Val, err error) {
-	p, upvals := towrap.proto, towrap.upvals
+func execute(cl closure, stack, vargsList []Val, co *Coroutine) (r []Val, err error) {
+	p, upvals, alive := cl.proto, cl.upvals, &cl.alive
 
 	var (
 		// int32 > uint32 lel
@@ -527,11 +564,11 @@ func execute(towrap toWrap, stack, vargsList []Val, co *Coroutine) (r []Val, err
 				return nil, fmt.Errorf("invalid constant type for GETGLOBAL: %T", i.K)
 			}
 
-			// fmt.Println("GETTING GLOBAL", kv, "from", towrap.env)
+			// fmt.Println("GETTING GLOBAL", kv, "from", co.Env)
 			if e, ok := exts[kv]; ok {
 				stack[i.A] = e
 			} else {
-				stack[i.A] = towrap.env[kv]
+				stack[i.A] = co.Env[kv]
 			}
 
 			pc += 2 // -- adjust for aux
@@ -582,7 +619,7 @@ func execute(towrap toWrap, stack, vargsList []Val, co *Coroutine) (r []Val, err
 
 			pc++
 		case 12: // GETIMPORT
-			if stack[i.A], err = getImport(i.KC, i.KI, towrap.env); err != nil {
+			if stack[i.A], err = getImport(i.KC, i.KI, co.Env); err != nil {
 				return
 			}
 
@@ -672,13 +709,13 @@ func execute(towrap toWrap, stack, vargsList []Val, co *Coroutine) (r []Val, err
 
 			pc++
 		case 19: // NEWCLOSURE
-			towrap.proto = towrap.protoList[protos[i.D]]
+			cl.proto = cl.protoList[protos[i.D]]
 
-			enclose(&pc, uint8(i.A), towrap, code, &stack, co, &openUpvals, upvals)
+			enclose(&pc, uint8(i.A), cl, code, &stack, &openUpvals, upvals)
 
 			pc++
 		case 20: // NAMECALL
-			if !*towrap.alive {
+			if !alive.Load() {
 				return nil, errCancelled
 			}
 
@@ -689,13 +726,13 @@ func execute(towrap toWrap, stack, vargsList []Val, co *Coroutine) (r []Val, err
 				return
 			}
 		case 21: // CALL
-			if !*towrap.alive {
+			if !alive.Load() {
 				return nil, errCancelled
 			}
 
 			co.Dbg.Line = lineInfo[pc]
 
-			if err = call(&top, i.A, i.B, i.C, towrap, &stack, openUpvals, co); err != nil {
+			if err = call(&top, i.A, i.B, i.C, cl.program, &stack, openUpvals, co); err != nil {
 				return
 			}
 
@@ -713,7 +750,7 @@ func execute(towrap toWrap, stack, vargsList []Val, co *Coroutine) (r []Val, err
 		case 23, 24: // JUMP, JUMPBACK
 			pc += i.D + 1
 
-			if !*towrap.alive {
+			if !alive.Load() {
 				return nil, errCancelled
 			}
 		case 25: // JUMPIF
@@ -1139,7 +1176,7 @@ func execute(towrap toWrap, stack, vargsList []Val, co *Coroutine) (r []Val, err
 				pc += i.D + 1
 			}
 		case 57: // FORNLOOP
-			if !*towrap.alive {
+			if !alive.Load() {
 				return nil, errCancelled
 			}
 
@@ -1156,7 +1193,7 @@ func execute(towrap toWrap, stack, vargsList []Val, co *Coroutine) (r []Val, err
 				pc++
 			}
 		case 58: // forgloop
-			if !*towrap.alive {
+			if !alive.Load() {
 				return nil, errCancelled
 			}
 
@@ -1190,9 +1227,9 @@ func execute(towrap toWrap, stack, vargsList []Val, co *Coroutine) (r []Val, err
 			pc++
 		case 64: // DUPCLOSURE
 			// wrap is reused for closures
-			towrap.proto = towrap.protoList[uint32(MustNum(i.K))] // 6 closure
+			cl.proto = cl.protoList[uint32(MustNum(i.K))] // 6 closure
 
-			enclose(&pc, uint8(i.A), towrap, code, &stack, co, nil, upvals)
+			enclose(&pc, uint8(i.A), cl, code, &stack, nil, upvals)
 
 			pc++
 		case 65: // PREPVARARGS
@@ -1204,7 +1241,7 @@ func execute(towrap toWrap, stack, vargsList []Val, co *Coroutine) (r []Val, err
 		case 67: // JUMPX
 			pc += i.A + 1 // lmfao
 
-			if !*towrap.alive {
+			if !alive.Load() {
 				return nil, errCancelled
 			}
 		case 68, 73: // FASTCALL, FASTCALL1
@@ -1238,13 +1275,13 @@ func execute(towrap toWrap, stack, vargsList []Val, co *Coroutine) (r []Val, err
 		// case 85: // NAMECALLUDATA
 		// case 86: // NEWCLASSMEMBER
 		case 87: // CALLFB
-			if !*towrap.alive {
+			if !alive.Load() {
 				return nil, errCancelled
 			}
 
 			co.Dbg.Line = lineInfo[pc]
 
-			if err = call(&top, i.A, i.B, i.C, towrap, &stack, openUpvals, co); err != nil {
+			if err = call(&top, i.A, i.B, i.C, cl.program, &stack, openUpvals, co); err != nil {
 				return
 			}
 
@@ -1259,11 +1296,26 @@ func execute(towrap toWrap, stack, vargsList []Val, co *Coroutine) (r []Val, err
 	}
 }
 
-func wrapclosure(towrap toWrap, existingCo *Coroutine) Function {
-	proto := towrap.proto
+// setFile gives a coroutine the fields which depend on the file whose code it is running.
+func setFile(co, file *Coroutine) {
+	co.File = file
+	co.Env = file.Env
+	co.Filepath = file.Filepath
+	co.Dbgpath = file.Dbgpath
+	co.RequireHistory = file.RequireHistory
+	co.Compiler = file.Compiler
+	co.ProgramArgs = file.ProgramArgs
+}
+
+func wrapclosure(cl closure) Function {
+	proto := cl.proto
 	maxs, np := int(proto.MaxStackSize), int(proto.NumParams) // maxs 2 lel
 
-	return fn("", existingCo, func(co *Coroutine, args ...Val) (r []Val, err error) {
+	return fn(func(co *Coroutine, args ...Val) (r []Val, err error) {
+		if co.Depth >= maxDepth {
+			return nil, errStackOverflow
+		}
+
 		params := min(np, len(args))
 		list := args[params:]
 
@@ -1273,19 +1325,41 @@ func wrapclosure(towrap toWrap, existingCo *Coroutine) Function {
 		copy(stack, args[:params])
 
 		// prevent line mismatches (error/loc.luau)
-		initDbg := co.Dbg
+		initDbg, initFile := co.Dbg, co.File
+
+		co.Depth++
+
+		if initFile == nil {
+			cl.coroutines[co] = struct{}{}
+		}
+
+		// make sure any function is run with the paths of its own file
+		if initFile != cl.file {
+			setFile(co, cl.file)
+		}
 
 		defer func() {
 			co.Dbg = initDbg
+
+			co.Depth--
+
+			if initFile == nil {
+				// coroutines stopped by the end of the program finish concurrently
+				if !cl.ended {
+					delete(cl.coroutines, co)
+				}
+			} else if initFile != cl.file {
+				setFile(co, initFile)
+			}
 		}()
 
 		// fmt.Println("starting in coroutine", co.Dbgpath, "with args", args)
 		// fmt.Println("started on", co.Dbg.Line)
-		r, err = execute(towrap, stack, list, co)
+		r, err = execute(cl, stack, list, co)
 
 		// fmt.Println("ended on", co.Dbg.Line)
-		if !*towrap.alive {
-			return
+		if !cl.alive.Load() {
+			return nil, errCancelled
 		}
 
 		if err != nil {
@@ -1302,31 +1376,71 @@ func wrapclosure(towrap toWrap, existingCo *Coroutine) Function {
 	})
 }
 
-func loadmodule(p compile.Program, env Env, requireCache map[string]Val, args ProgramArgs) (co Coroutine, cancel func()) {
-	alive := true
-	towrap := toWrap{
-		proto: p.MainProto,
-		protoList: p.ProtoList,
-		alive: &alive,
-		env: env,
-		requireCache: requireCache,
-	}
+// end stops the goroutines of the coroutines which are still suspended after the main coroutine has finished.
+func (pr *program) end() {
+	pr.ended = true
 
-	return Coroutine{
-		Function: wrapclosure(towrap, nil),
-		Env: env,
-		Filepath: p.Filepath,
-		Dbgpath: p.Dbgpath,
-		RequireHistory: p.RequireHistory,
-		YieldChan: make(chan internal.Yield, 1),
-		ResumeChan: make(chan []Val, 1),
-		Compiler: p.Compiler,
-		ProgramArgs: args,
-	}, func() {
-		alive = false
+	for co := range pr.coroutines {
+		co.Status = internal.CoDead
+
+		// a suspended coroutine sees that it is dead when it is resumed
+		select {
+		case co.ResumeChan <- nil:
+		default:
+		}
 	}
 }
 
+func loadmodule(p compile.Program, env Env, pr *program, args ProgramArgs) Coroutine {
+	file := &Coroutine{
+		Env: env,
+		Filepath: p.Filepath,
+		Dbgpath: p.Dbgpath,
+		RequireHistory: slices.Clip(p.RequireHistory), // every module this one requires appends to it
+		Compiler: p.Compiler,
+		ProgramArgs: args,
+	}
+
+	return Coroutine{
+		Function: wrapclosure(closure{
+			module: &module{
+				program: pr,
+				file: file,
+				protoList: p.ProtoList,
+			},
+			proto: p.MainProto,
+		}),
+		YieldChan: make(chan internal.Yield, 1),
+		ResumeChan: make(chan []Val, 1),
+	}
+}
+
+// Load prepares a program to be run by resuming its main coroutine. Calling cancel stops the program, whether it is running or suspended.
 func Load(p compile.Program, env Env, args ProgramArgs) (co Coroutine, cancel func()) {
-	return loadmodule(p, env, map[string]Val{}, args)
+	pr := &program{
+		requireCache: map[string]Val{
+			p.Filepath: NilVal,
+		},
+		coroutines: map[*Coroutine]struct{}{},
+	}
+
+	pr.alive.Store(true)
+
+	co = loadmodule(p, env, pr, args)
+	run, resume := co.Run, co.ResumeChan
+	co.Function = fn(func(co *Coroutine, args ...Val) ([]Val, error) {
+		defer pr.end()
+
+		return (*run)(co, args...)
+	})
+
+	return co, func() {
+		pr.alive.Store(false)
+
+		// the main coroutine may itself have yielded
+		select {
+		case resume <- nil:
+		default:
+		}
+	}
 }
