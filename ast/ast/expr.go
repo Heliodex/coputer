@@ -277,7 +277,17 @@ func (n AstExprFunction) sourceRest(indent int) string {
 }
 
 func (n AstExprFunction) Source(indent int) string {
-	return "function" + n.sourceRest(indent)
+	var b strings.Builder
+
+	for _, attr := range n.Attributes {
+		b.WriteString(attr.Source(indent))
+		b.WriteByte(' ')
+	}
+
+	b.WriteString("function")
+	b.WriteString(n.sourceRest(indent))
+
+	return b.String()
 }
 
 // sourceStat renders a function statement, with its attributes on the lines above it. The keyword is everything written before the name.

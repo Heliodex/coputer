@@ -68,6 +68,7 @@ func TestSourceKeepsMeaning(t *testing.T) {
 		{"declared types", "const x: number = 1\nlocal function f(a: b.C, ...: string): ...any\n\treturn a\nend", "const x: number = 1\nlocal function f(a: b.C, ...: string): ...any\n\treturn a\nend"},
 		{"an exported type", `export type T<U> = A & (B | U)`, `export type T<U> = A & (B | U)`},
 		{"type table keys", `type T = { ["a b"]: number, ["end"]: string, c: any }`, `type T = { ["a b"]: number, ["end"]: string, c: any }`},
+		{"an attribute on an anonymous function", "local f = @native function()\n\treturn 1\nend", "local f = @native function()\n\treturn 1\nend"},
 		{"an integer", "local x = 12i", "local x = 12i"},
 		{"a condition with a local", "if local x = f() then\n\tg(if const y = x then y else 1)\nend", "if local x = f() then\n\tg(if const y = x then y else 1)\nend"},
 		{"a nested elseif", "do\n\tif a then\n\t\tb()\n\telse\n\t\tif c then\n\t\t\td()\n\t\tend\n\tend\nend", "do\n\tif a then\n\t\tb()\n\telseif c then\n\t\td()\n\tend\nend"},
