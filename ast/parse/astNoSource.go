@@ -1071,6 +1071,21 @@ func indentStart(s string, n int) string {
 	return strings.Join(lines, "\n")
 }
 
+// writeChild writes the label of a field, and the node in it indented below.
+func writeChild(b *strings.Builder, label string, node fmt.Stringer) {
+	fmt.Fprintf(b, "%s:\n%s\n", label, indentStart(node.String(), 2))
+}
+
+// writeChildren writes the label of a field, and the nodes in it indented below.
+func writeChildren[T fmt.Stringer](b *strings.Builder, label string, nodes []T) {
+	fmt.Fprintf(b, "%s:\n", label)
+
+	for _, node := range nodes {
+		b.WriteString(indentStart(node.String(), 2))
+		b.WriteByte('\n')
+	}
+}
+
 func (l *NodeLoc) String() string {
 	return fmt.Sprintf("Location: %s\n", l.Location.String())
 }
@@ -1093,12 +1108,7 @@ func (n AstAttr) String() string {
 	fmt.Fprintf(&b, "Type: %q\n", n.Type)
 
 	if len(n.Args) > 0 {
-		b.WriteString("Args:\n")
-
-		for _, arg := range n.Args {
-			b.WriteString(indentStart(arg.String(), 2))
-			b.WriteByte('\n')
-		}
+		writeChildren(&b, "Args", n.Args)
 	}
 
 	if n.Name != nil {
@@ -1124,12 +1134,8 @@ func (n AstExprBinary) String() string {
 	b.WriteString("ExprBinary\n")
 	b.WriteString(n.NodeLoc.String())
 	fmt.Fprintf(&b, "Op: %d\n", n.Op)
-	b.WriteString("Left:\n")
-	b.WriteString(indentStart(n.Left.String(), 2))
-	b.WriteByte('\n')
-	b.WriteString("Right:\n")
-	b.WriteString(indentStart(n.Right.String(), 2))
-	b.WriteByte('\n')
+	writeChild(&b, "Left", n.Left)
+	writeChild(&b, "Right", n.Right)
 
 	return b.String()
 }
@@ -1139,29 +1145,17 @@ func (n AstExprCall) String() string {
 
 	b.WriteString("ExprCall\n")
 	b.WriteString(n.NodeLoc.String())
-	b.WriteString("Func:\n")
-	b.WriteString(indentStart(n.Func.String(), 2))
-	b.WriteByte('\n')
+	writeChild(&b, "Func", n.Func)
 
 	if len(n.Args) > 0 {
-		b.WriteString("Args:\n")
-
-		for _, arg := range n.Args {
-			b.WriteString(indentStart(arg.String(), 2))
-			b.WriteByte('\n')
-		}
+		writeChildren(&b, "Args", n.Args)
 	}
 
 	fmt.Fprintf(&b, "Self: %t\n", n.Self)
 	fmt.Fprintf(&b, "ArgLocation: %s\n", n.ArgLocation.String())
 
 	if n.TypeArguments != nil {
-		b.WriteString("TypeArguments:\n")
-
-		for _, typeArg := range *n.TypeArguments {
-			b.WriteString(indentStart(typeArg.String(), 2))
-			b.WriteByte('\n')
-		}
+		writeChildren(&b, "TypeArguments", *n.TypeArguments)
 	}
 
 	return b.String()
@@ -1222,12 +1216,7 @@ func (n AstExprError) String() string {
 
 	b.WriteString("ExprError\n")
 	b.WriteString(n.NodeLoc.String())
-	b.WriteString("Expressions:\n")
-
-	for _, expr := range n.Expressions {
-		b.WriteString(indentStart(expr.String(), 2))
-		b.WriteByte('\n')
-	}
+	writeChildren(&b, "Expressions", n.Expressions)
 
 	fmt.Fprintf(&b, "MessageIndex: %d\n", n.MessageIndex)
 
@@ -1241,65 +1230,37 @@ func (n AstExprFunction) String() string {
 	b.WriteString(n.NodeLoc.String())
 
 	if len(n.Attributes) > 0 {
-		b.WriteString("Attributes:\n")
-
-		for _, attr := range n.Attributes {
-			b.WriteString(indentStart(attr.String(), 2))
-			b.WriteByte('\n')
-		}
+		writeChildren(&b, "Attributes", n.Attributes)
 	}
 
 	if len(n.Generics) > 0 {
-		b.WriteString("Generics:\n")
-
-		for _, generic := range n.Generics {
-			b.WriteString(indentStart(generic.String(), 2))
-			b.WriteByte('\n')
-		}
+		writeChildren(&b, "Generics", n.Generics)
 	}
 
 	if len(n.GenericPacks) > 0 {
-		b.WriteString("GenericPacks:\n")
-
-		for _, genericPack := range n.GenericPacks {
-			b.WriteString(indentStart(genericPack.String(), 2))
-			b.WriteByte('\n')
-		}
+		writeChildren(&b, "GenericPacks", n.GenericPacks)
 	}
 
 	if n.Self != nil {
-		b.WriteString("Self:\n")
-		b.WriteString(indentStart(n.Self.String(), 2))
-		b.WriteByte('\n')
+		writeChild(&b, "Self", n.Self)
 	}
 
 	if len(n.Args) > 0 {
-		b.WriteString("Args:\n")
-
-		for _, arg := range n.Args {
-			b.WriteString(indentStart(arg.String(), 2))
-			b.WriteByte('\n')
-		}
+		writeChildren(&b, "Args", n.Args)
 	}
 
 	if n.ReturnAnnotation != nil {
-		b.WriteString("ReturnAnnotation:\n")
-		b.WriteString(indentStart((*n.ReturnAnnotation).String(), 2))
-		b.WriteByte('\n')
+		writeChild(&b, "ReturnAnnotation", *n.ReturnAnnotation)
 	}
 
 	fmt.Fprintf(&b, "Vararg: %t\n", n.Vararg)
 	fmt.Fprintf(&b, "VarargLocation: %s\n", n.VarargLocation.String())
 
 	if n.VarargAnnotation != nil {
-		b.WriteString("VarargAnnotation:\n")
-		b.WriteString(indentStart((*n.VarargAnnotation).String(), 2))
-		b.WriteByte('\n')
+		writeChild(&b, "VarargAnnotation", *n.VarargAnnotation)
 	}
 
-	b.WriteString("Body:\n")
-	b.WriteString(indentStart(n.Body.String(), 2))
-	b.WriteByte('\n')
+	writeChild(&b, "Body", n.Body)
 	fmt.Fprintf(&b, "FunctionDepth: %d\n", n.FunctionDepth)
 	fmt.Fprintf(&b, "Debugname: %q\n", n.Debugname)
 
@@ -1336,17 +1297,11 @@ func (n AstExprIfElse) String() string {
 
 	b.WriteString("ExprIfElse\n")
 	b.WriteString(n.NodeLoc.String())
-	b.WriteString("Condition:\n")
-	b.WriteString(indentStart(n.Condition.String(), 2))
-	b.WriteByte('\n')
+	writeChild(&b, "Condition", n.Condition)
 	fmt.Fprintf(&b, "HasThen: %t\n", n.HasThen)
-	b.WriteString("TrueExpr:\n")
-	b.WriteString(indentStart(n.TrueExpr.String(), 2))
-	b.WriteByte('\n')
+	writeChild(&b, "TrueExpr", n.TrueExpr)
 	fmt.Fprintf(&b, "HasElse: %t\n", n.HasElse)
-	b.WriteString("FalseExpr:\n")
-	b.WriteString(indentStart(n.FalseExpr.String(), 2))
-	b.WriteByte('\n')
+	writeChild(&b, "FalseExpr", n.FalseExpr)
 
 	return b.String()
 }
@@ -1356,12 +1311,8 @@ func (n AstExprIndexExpr) String() string {
 
 	b.WriteString("ExprIndexExpr\n")
 	b.WriteString(n.NodeLoc.String())
-	b.WriteString("Expr:\n")
-	b.WriteString(indentStart(n.Expr.String(), 2))
-	b.WriteByte('\n')
-	b.WriteString("Index:\n")
-	b.WriteString(indentStart(n.Index.String(), 2))
-	b.WriteByte('\n')
+	writeChild(&b, "Expr", n.Expr)
+	writeChild(&b, "Index", n.Index)
 
 	return b.String()
 }
@@ -1371,9 +1322,7 @@ func (n AstExprIndexName) String() string {
 
 	b.WriteString("ExprIndexName\n")
 	b.WriteString(n.NodeLoc.String())
-	b.WriteString("Expr:\n")
-	b.WriteString(indentStart(n.Expr.String(), 2))
-	b.WriteByte('\n')
+	writeChild(&b, "Expr", n.Expr)
 	fmt.Fprintf(&b, "Index: %q\n", n.Index)
 	fmt.Fprintf(&b, "IndexLocation: %s\n", n.IndexLocation.String())
 	fmt.Fprintf(&b, "Op: %c\n", n.Op)
@@ -1397,12 +1346,7 @@ func (n AstExprInterpString) String() string {
 	}
 
 	if len(n.Expressions) > 0 {
-		b.WriteString("Expressions:\n")
-
-		for _, expr := range n.Expressions {
-			b.WriteString(indentStart(expr.String(), 2))
-			b.WriteByte('\n')
-		}
+		writeChildren(&b, "Expressions", n.Expressions)
 	}
 
 	return b.String()
@@ -1413,17 +1357,10 @@ func (n AstExprInstantiate) String() string {
 
 	b.WriteString("ExprInstantiate\n")
 	b.WriteString(n.NodeLoc.String())
-	b.WriteString("Expr:\n")
-	b.WriteString(indentStart(n.Expr.String(), 2))
-	b.WriteByte('\n')
+	writeChild(&b, "Expr", n.Expr)
 
 	if len(n.TypeArguments) > 0 {
-		b.WriteString("TypeArguments:\n")
-
-		for _, typeArg := range n.TypeArguments {
-			b.WriteString(indentStart(typeArg.String(), 2))
-			b.WriteByte('\n')
-		}
+		writeChildren(&b, "TypeArguments", n.TypeArguments)
 	}
 
 	return b.String()
@@ -1434,9 +1371,7 @@ func (n AstExprLocal) String() string {
 
 	b.WriteString("ExprLocal\n")
 	b.WriteString(n.NodeLoc.String())
-	b.WriteString("Local:\n")
-	b.WriteString(indentStart(n.Local.String(), 2))
-	b.WriteByte('\n')
+	writeChild(&b, "Local", n.Local)
 	fmt.Fprintf(&b, "Upvalue: %t\n", n.Upvalue)
 
 	return b.String()
@@ -1449,12 +1384,7 @@ func (n AstExprTable) String() string {
 	b.WriteString(n.NodeLoc.String())
 
 	if len(n.Items) > 0 {
-		b.WriteString("Items:\n")
-
-		for _, item := range n.Items {
-			b.WriteString(indentStart(item.String(), 2))
-			b.WriteByte('\n')
-		}
+		writeChildren(&b, "Items", n.Items)
 	}
 
 	return b.String()
@@ -1468,14 +1398,10 @@ func (n AstExprTableItem) String() string {
 	fmt.Fprintf(&b, "Kind: %q\n", n.Kind)
 
 	if n.Key != nil {
-		b.WriteString("Key:\n")
-		b.WriteString(indentStart((*n.Key).String(), 2))
-		b.WriteByte('\n')
+		writeChild(&b, "Key", *n.Key)
 	}
 
-	b.WriteString("Value:\n")
-	b.WriteString(indentStart(n.Value.String(), 2))
-	b.WriteByte('\n')
+	writeChild(&b, "Value", n.Value)
 
 	return b.String()
 }
@@ -1485,12 +1411,8 @@ func (n AstExprTypeAssertion) String() string {
 
 	b.WriteString("ExprTypeAssertion\n")
 	b.WriteString(n.NodeLoc.String())
-	b.WriteString("Expr:\n")
-	b.WriteString(indentStart(n.Expr.String(), 2))
-	b.WriteByte('\n')
-	b.WriteString("Annotation:\n")
-	b.WriteString(indentStart(n.Annotation.String(), 2))
-	b.WriteByte('\n')
+	writeChild(&b, "Expr", n.Expr)
+	writeChild(&b, "Annotation", n.Annotation)
 
 	return b.String()
 }
@@ -1510,9 +1432,7 @@ func (n AstExprUnary) String() string {
 	b.WriteString("ExprUnary\n")
 	b.WriteString(n.NodeLoc.String())
 	fmt.Fprintf(&b, "Op: %v\n", n.Op)
-	b.WriteString("Expr:\n")
-	b.WriteString(indentStart(n.Expr.String(), 2))
-	b.WriteByte('\n')
+	writeChild(&b, "Expr", n.Expr)
 
 	return b.String()
 }
@@ -1525,9 +1445,7 @@ func (n AstGenericType) String() string {
 	fmt.Fprintf(&b, "Name: %q\n", n.Name)
 
 	if n.DefaultValue != nil {
-		b.WriteString("DefaultValue:\n")
-		b.WriteString(indentStart((*n.DefaultValue).String(), 2))
-		b.WriteByte('\n')
+		writeChild(&b, "DefaultValue", *n.DefaultValue)
 	}
 
 	return b.String()
@@ -1541,9 +1459,7 @@ func (n AstGenericTypePack) String() string {
 	fmt.Fprintf(&b, "Name: %q\n", n.Name)
 
 	if n.DefaultValue != nil {
-		b.WriteString("DefaultValue:\n")
-		b.WriteString(indentStart((*n.DefaultValue).String(), 2))
-		b.WriteByte('\n')
+		writeChild(&b, "DefaultValue", *n.DefaultValue)
 	}
 
 	return b.String()
@@ -1572,9 +1488,7 @@ func (n AstLocal) String() string {
 	fmt.Fprintf(&b, "LoopDepth: %d\n", n.LoopDepth)
 
 	if n.Annotation != nil {
-		b.WriteString("Annotation:\n")
-		b.WriteString(indentStart(n.Annotation.String(), 2))
-		b.WriteByte('\n')
+		writeChild(&b, "Annotation", n.Annotation)
 	}
 
 	return b.String()
@@ -1585,20 +1499,10 @@ func (n AstStatAssign) String() string {
 
 	b.WriteString("StatAssign\n")
 	b.WriteString(n.NodeLoc.String())
-	b.WriteString("Vars:\n")
-
-	for _, v := range n.Vars {
-		b.WriteString(indentStart(v.String(), 2))
-		b.WriteByte('\n')
-	}
+	writeChildren(&b, "Vars", n.Vars)
 
 	if len(n.Values) > 0 {
-		b.WriteString("Values:\n")
-
-		for _, val := range n.Values {
-			b.WriteString(indentStart(val.String(), 2))
-			b.WriteByte('\n')
-		}
+		writeChildren(&b, "Values", n.Values)
 	}
 
 	return b.String()
@@ -1611,12 +1515,7 @@ func (n AstStatBlock) String() string {
 	b.WriteString(n.NodeLoc.String())
 
 	if len(n.Body) > 0 {
-		b.WriteString("Body:\n")
-
-		for _, stat := range n.Body {
-			b.WriteString(indentStart(stat.String(), 2))
-			b.WriteByte('\n')
-		}
+		writeChildren(&b, "Body", n.Body)
 	}
 
 	fmt.Fprintf(&b, "HasEnd: %t\n", n.HasEnd)
@@ -1639,12 +1538,8 @@ func (n AstStatCompoundAssign) String() string {
 	b.WriteString("StatCompoundAssign\n")
 	b.WriteString(n.NodeLoc.String())
 	fmt.Fprintf(&b, "Op: %d\n", n.Op)
-	b.WriteString("Var:\n")
-	b.WriteString(indentStart(n.Var.String(), 2))
-	b.WriteByte('\n')
-	b.WriteString("Value:\n")
-	b.WriteString(indentStart(n.Value.String(), 2))
-	b.WriteByte('\n')
+	writeChild(&b, "Var", n.Var)
+	writeChild(&b, "Value", n.Value)
 
 	return b.String()
 }
@@ -1665,55 +1560,31 @@ func (n AstStatDeclareFunction) String() string {
 	b.WriteString(n.NodeLoc.String())
 
 	if len(n.Attributes) > 0 {
-		b.WriteString("Attributes:\n")
-
-		for _, attr := range n.Attributes {
-			b.WriteString(indentStart(attr.String(), 2))
-			b.WriteByte('\n')
-		}
+		writeChildren(&b, "Attributes", n.Attributes)
 	}
 
 	fmt.Fprintf(&b, "Name: %q\n", n.Name)
 	fmt.Fprintf(&b, "NameLocation: %s\n", n.NameLocation.String())
 
 	if len(n.Generics) > 0 {
-		b.WriteString("Generics:\n")
-
-		for _, generic := range n.Generics {
-			b.WriteString(indentStart(generic.String(), 2))
-			b.WriteByte('\n')
-		}
+		writeChildren(&b, "Generics", n.Generics)
 	}
 
 	if len(n.GenericPacks) > 0 {
-		b.WriteString("GenericPacks:\n")
-
-		for _, genericPack := range n.GenericPacks {
-			b.WriteString(indentStart(genericPack.String(), 2))
-			b.WriteByte('\n')
-		}
+		writeChildren(&b, "GenericPacks", n.GenericPacks)
 	}
 
-	b.WriteString("Params:\n")
-	b.WriteString(indentStart(n.Params.String(), 2))
-	b.WriteByte('\n')
+	writeChild(&b, "Params", n.Params)
 
 	if len(n.ParamNames) > 0 {
-		b.WriteString("ParamNames:\n")
-
-		for _, name := range n.ParamNames {
-			b.WriteString(indentStart(name.String(), 2))
-			b.WriteByte('\n')
-		}
+		writeChildren(&b, "ParamNames", n.ParamNames)
 	}
 
 	fmt.Fprintf(&b, "Vararg: %t\n", n.Vararg)
 	fmt.Fprintf(&b, "VarargLocation: %s\n", n.VarargLocation.String())
 
 	if n.RetTypes != nil {
-		b.WriteString("RetTypes:\n")
-		b.WriteString(indentStart(n.RetTypes.String(), 2))
-		b.WriteByte('\n')
+		writeChild(&b, "RetTypes", n.RetTypes)
 	}
 
 	return b.String()
@@ -1726,9 +1597,7 @@ func (n AstStatDeclareGlobal) String() string {
 	b.WriteString(n.NodeLoc.String())
 	fmt.Fprintf(&b, "Name: %q\n", n.Name)
 	fmt.Fprintf(&b, "NameLocation: %s\n", n.NameLocation.String())
-	b.WriteString("Type:\n")
-	b.WriteString(indentStart(n.Type.String(), 2))
-	b.WriteByte('\n')
+	writeChild(&b, "Type", n.Type)
 
 	return b.String()
 }
@@ -1745,18 +1614,11 @@ func (n AstStatDeclareExternType) String() string {
 	}
 
 	if len(n.Props) > 0 {
-		b.WriteString("Props:\n")
-
-		for _, prop := range n.Props {
-			b.WriteString(indentStart(prop.String(), 2))
-			b.WriteByte('\n')
-		}
+		writeChildren(&b, "Props", n.Props)
 	}
 
 	if n.Indexer != nil {
-		b.WriteString("Indexer:\n")
-		b.WriteString(indentStart(n.Indexer.String(), 2))
-		b.WriteByte('\n')
+		writeChild(&b, "Indexer", n.Indexer)
 	}
 
 	return b.String()
@@ -1769,9 +1631,7 @@ func (n AstDeclaredExternTypeProperty) String() string {
 	fmt.Fprintf(&b, "Location: %s\n", n.Location.String())
 	fmt.Fprintf(&b, "Name: %q\n", n.Name.Value)
 	fmt.Fprintf(&b, "NameLocation: %s\n", n.NameLocation.String())
-	b.WriteString("Ty:\n")
-	b.WriteString(indentStart(n.Ty.String(), 2))
-	b.WriteByte('\n')
+	writeChild(&b, "Ty", n.Ty)
 	fmt.Fprintf(&b, "IsMethod: %t\n", n.IsMethod)
 
 	return b.String()
@@ -1784,21 +1644,11 @@ func (n AstStatError) String() string {
 	b.WriteString(n.NodeLoc.String())
 
 	if len(n.Expressions) > 0 {
-		b.WriteString("Expressions:\n")
-
-		for _, expr := range n.Expressions {
-			b.WriteString(indentStart(expr.String(), 2))
-			b.WriteByte('\n')
-		}
+		writeChildren(&b, "Expressions", n.Expressions)
 	}
 
 	if len(n.Statements) > 0 {
-		b.WriteString("Statements:\n")
-
-		for _, stat := range n.Statements {
-			b.WriteString(indentStart(stat.String(), 2))
-			b.WriteByte('\n')
-		}
+		writeChildren(&b, "Statements", n.Statements)
 	}
 
 	fmt.Fprintf(&b, "MessageIndex: %d\n", n.MessageIndex)
@@ -1811,9 +1661,7 @@ func (n AstStatExpr) String() string {
 
 	b.WriteString("StatExpr\n")
 	b.WriteString(n.NodeLoc.String())
-	b.WriteString("Expr:\n")
-	b.WriteString(indentStart(n.Expr.String(), 2))
-	b.WriteByte('\n')
+	writeChild(&b, "Expr", n.Expr)
 
 	return b.String()
 }
@@ -1825,28 +1673,18 @@ func (n AstStatFor) String() string {
 	b.WriteString(n.NodeLoc.String())
 
 	if n.Var != nil {
-		b.WriteString("Var:\n")
-		b.WriteString(indentStart(n.Var.String(), 2))
-		b.WriteByte('\n')
+		writeChild(&b, "Var", n.Var)
 	}
 
-	b.WriteString("From:\n")
-	b.WriteString(indentStart(n.From.String(), 2))
-	b.WriteByte('\n')
-	b.WriteString("To:\n")
-	b.WriteString(indentStart(n.To.String(), 2))
-	b.WriteByte('\n')
+	writeChild(&b, "From", n.From)
+	writeChild(&b, "To", n.To)
 
 	if n.Step != nil {
-		b.WriteString("Step:\n")
-		b.WriteString(indentStart(n.Step.String(), 2))
-		b.WriteByte('\n')
+		writeChild(&b, "Step", n.Step)
 	}
 
 	if n.Body != nil {
-		b.WriteString("Body:\n")
-		b.WriteString(indentStart(n.Body.String(), 2))
-		b.WriteByte('\n')
+		writeChild(&b, "Body", n.Body)
 	}
 
 	fmt.Fprintf(&b, "HasDo: %t\n", n.HasDo)
@@ -1862,27 +1700,15 @@ func (n AstStatForIn) String() string {
 	b.WriteString(n.NodeLoc.String())
 
 	if len(n.Vars) > 0 {
-		b.WriteString("Vars:\n")
-
-		for _, v := range n.Vars {
-			b.WriteString(indentStart(v.String(), 2))
-			b.WriteByte('\n')
-		}
+		writeChildren(&b, "Vars", n.Vars)
 	}
 
 	if len(n.Values) > 0 {
-		b.WriteString("Values:\n")
-
-		for _, val := range n.Values {
-			b.WriteString(indentStart(val.String(), 2))
-			b.WriteByte('\n')
-		}
+		writeChildren(&b, "Values", n.Values)
 	}
 
 	if n.Body != nil {
-		b.WriteString("Body:\n")
-		b.WriteString(indentStart(n.Body.String(), 2))
-		b.WriteByte('\n')
+		writeChild(&b, "Body", n.Body)
 	}
 
 	fmt.Fprintf(&b, "HasIn: %t\n", n.HasIn)
@@ -1905,9 +1731,7 @@ func (n AstStatFunction) String() string {
 	}
 
 	b.WriteByte('\n')
-	b.WriteString("Func:\n")
-	b.WriteString(indentStart(n.Func.String(), 2))
-	b.WriteByte('\n')
+	writeChild(&b, "Func", n.Func)
 
 	return b.String()
 }
@@ -1917,17 +1741,11 @@ func (n AstStatIf) String() string {
 
 	b.WriteString("StatIf\n")
 	b.WriteString(n.NodeLoc.String())
-	b.WriteString("Condition:\n")
-	b.WriteString(indentStart(n.Condition.String(), 2))
-	b.WriteByte('\n')
-	b.WriteString("ThenBody:\n")
-	b.WriteString(indentStart(n.ThenBody.String(), 2))
-	b.WriteByte('\n')
+	writeChild(&b, "Condition", n.Condition)
+	writeChild(&b, "ThenBody", n.ThenBody)
 
 	if n.ElseBody != nil {
-		b.WriteString("ElseBody:\n")
-		b.WriteString(indentStart(n.ElseBody.String(), 2))
-		b.WriteByte('\n')
+		writeChild(&b, "ElseBody", n.ElseBody)
 	}
 
 	if n.ThenLocation != nil {
@@ -1946,20 +1764,10 @@ func (n AstStatLocal) String() string {
 
 	b.WriteString("StatLocal\n")
 	b.WriteString(n.NodeLoc.String())
-	b.WriteString("Vars:\n")
-
-	for _, v := range n.Vars {
-		b.WriteString(indentStart(v.String(), 2))
-		b.WriteByte('\n')
-	}
+	writeChildren(&b, "Vars", n.Vars)
 
 	if len(n.Values) > 0 {
-		b.WriteString("Values:\n")
-
-		for _, val := range n.Values {
-			b.WriteString(indentStart(val.String(), 2))
-			b.WriteByte('\n')
-		}
+		writeChildren(&b, "Values", n.Values)
 	}
 
 	if n.EqualsSignLocation != nil {
@@ -1974,12 +1782,8 @@ func (n AstStatLocalFunction) String() string {
 
 	b.WriteString("StatLocalFunction\n")
 	b.WriteString(n.NodeLoc.String())
-	b.WriteString("Name:\n")
-	b.WriteString(indentStart(n.Name.String(), 2))
-	b.WriteByte('\n')
-	b.WriteString("Func:\n")
-	b.WriteString(indentStart(n.Func.String(), 2))
-	b.WriteByte('\n')
+	writeChild(&b, "Name", n.Name)
+	writeChild(&b, "Func", n.Func)
 
 	return b.String()
 }
@@ -1989,14 +1793,10 @@ func (n AstStatRepeat) String() string {
 
 	b.WriteString("StatRepeat\n")
 	b.WriteString(n.NodeLoc.String())
-	b.WriteString("Condition:\n")
-	b.WriteString(indentStart(n.Condition.String(), 2))
-	b.WriteByte('\n')
+	writeChild(&b, "Condition", n.Condition)
 
 	if n.Body != nil {
-		b.WriteString("Body:\n")
-		b.WriteString(indentStart(n.Body.String(), 2))
-		b.WriteByte('\n')
+		writeChild(&b, "Body", n.Body)
 	}
 
 	fmt.Fprintf(&b, "HasUntil: %t\n", n.HasUntil)
@@ -2011,12 +1811,7 @@ func (n AstStatReturn) String() string {
 	b.WriteString(n.NodeLoc.String())
 
 	if len(n.List) > 0 {
-		b.WriteString("List:\n")
-
-		for _, expr := range n.List {
-			b.WriteString(indentStart(expr.String(), 2))
-			b.WriteByte('\n')
-		}
+		writeChildren(&b, "List", n.List)
 	}
 
 	return b.String()
@@ -2031,26 +1826,14 @@ func (n AstStatTypeAlias) String() string {
 	fmt.Fprintf(&b, "NameLocation: %s\n", n.NameLocation.String())
 
 	if len(n.Generics) > 0 {
-		b.WriteString("Generics:\n")
-
-		for _, generic := range n.Generics {
-			b.WriteString(indentStart(generic.String(), 2))
-			b.WriteByte('\n')
-		}
+		writeChildren(&b, "Generics", n.Generics)
 	}
 
 	if len(n.GenericPacks) > 0 {
-		b.WriteString("GenericPacks:\n")
-
-		for _, genericPack := range n.GenericPacks {
-			b.WriteString(indentStart(genericPack.String(), 2))
-			b.WriteByte('\n')
-		}
+		writeChildren(&b, "GenericPacks", n.GenericPacks)
 	}
 
-	b.WriteString("Type:\n")
-	b.WriteString(indentStart(n.Type.String(), 2))
-	b.WriteByte('\n')
+	writeChild(&b, "Type", n.Type)
 	fmt.Fprintf(&b, "Exported: %t\n", n.Exported)
 
 	return b.String()
@@ -2063,9 +1846,7 @@ func (n AstStatTypeFunction) String() string {
 	b.WriteString(n.NodeLoc.String())
 	fmt.Fprintf(&b, "Name: %q\n", n.Name)
 	fmt.Fprintf(&b, "NameLocation: %s\n", n.NameLocation.String())
-	b.WriteString("Body:\n")
-	b.WriteString(indentStart(n.Body.String(), 2))
-	b.WriteByte('\n')
+	writeChild(&b, "Body", n.Body)
 	fmt.Fprintf(&b, "Exported: %t\n", n.Exported)
 	fmt.Fprintf(&b, "HasErrors: %t\n", n.HasErrors)
 
@@ -2077,14 +1858,10 @@ func (n AstStatWhile) String() string {
 
 	b.WriteString("StatWhile\n")
 	b.WriteString(n.NodeLoc.String())
-	b.WriteString("Condition:\n")
-	b.WriteString(indentStart(n.Condition.String(), 2))
-	b.WriteByte('\n')
+	writeChild(&b, "Condition", n.Condition)
 
 	if n.Body != nil {
-		b.WriteString("Body:\n")
-		b.WriteString(indentStart(n.Body.String(), 2))
-		b.WriteByte('\n')
+		writeChild(&b, "Body", n.Body)
 	}
 
 	fmt.Fprintf(&b, "HasDo: %t\n", n.HasDo)
@@ -2098,12 +1875,8 @@ func (n AstTableIndexer) String() string {
 
 	b.WriteString("TableIndexer\n")
 	fmt.Fprintf(&b, "Location: %s\n", n.Location.String())
-	b.WriteString("IndexType:\n")
-	b.WriteString(indentStart(n.IndexType.String(), 2))
-	b.WriteByte('\n')
-	b.WriteString("ResultType:\n")
-	b.WriteString(indentStart(n.ResultType.String(), 2))
-	b.WriteByte('\n')
+	writeChild(&b, "IndexType", n.IndexType)
+	writeChild(&b, "ResultType", n.ResultType)
 	fmt.Fprintf(&b, "Access: %q\n", n.Access)
 
 	if n.AccessLocation != nil {
@@ -2119,9 +1892,7 @@ func (n AstTableProp) String() string {
 	b.WriteString("TableProp\n")
 	b.WriteString(n.NodeLoc.String())
 	fmt.Fprintf(&b, "Name: %q\n", n.Name.Value)
-	b.WriteString("Type:\n")
-	b.WriteString(indentStart(n.Type.String(), 2))
-	b.WriteByte('\n')
+	writeChild(&b, "Type", n.Type)
 	fmt.Fprintf(&b, "Access: %q\n", n.Access)
 
 	if n.AccessLocation != nil {
@@ -2138,12 +1909,7 @@ func (n AstTypeError) String() string {
 	b.WriteString(n.NodeLoc.String())
 
 	if len(n.Types) > 0 {
-		b.WriteString("Types:\n")
-
-		for _, ty := range n.Types {
-			b.WriteString(indentStart(ty.String(), 2))
-			b.WriteByte('\n')
-		}
+		writeChildren(&b, "Types", n.Types)
 	}
 
 	fmt.Fprintf(&b, "IsMissing: %t\n", n.IsMissing)
@@ -2159,35 +1925,18 @@ func (n AstTypeFunction) String() string {
 	b.WriteString(n.NodeLoc.String())
 
 	if len(n.Attributes) > 0 {
-		b.WriteString("Attributes:\n")
-
-		for _, attr := range n.Attributes {
-			b.WriteString(indentStart(attr.String(), 2))
-			b.WriteByte('\n')
-		}
+		writeChildren(&b, "Attributes", n.Attributes)
 	}
 
 	if len(n.Generics) > 0 {
-		b.WriteString("Generics:\n")
-
-		for _, generic := range n.Generics {
-			b.WriteString(indentStart(generic.String(), 2))
-			b.WriteByte('\n')
-		}
+		writeChildren(&b, "Generics", n.Generics)
 	}
 
 	if len(n.GenericPacks) > 0 {
-		b.WriteString("GenericPacks:\n")
-
-		for _, genericPack := range n.GenericPacks {
-			b.WriteString(indentStart(genericPack.String(), 2))
-			b.WriteByte('\n')
-		}
+		writeChildren(&b, "GenericPacks", n.GenericPacks)
 	}
 
-	b.WriteString("ArgTypes:\n")
-	b.WriteString(indentStart(n.ArgTypes.String(), 2))
-	b.WriteByte('\n')
+	writeChild(&b, "ArgTypes", n.ArgTypes)
 
 	if len(n.ArgNames) > 0 {
 		b.WriteString("ArgNames:\n")
@@ -2200,9 +1949,7 @@ func (n AstTypeFunction) String() string {
 		}
 	}
 
-	b.WriteString("ReturnTypes:\n")
-	b.WriteString(indentStart(n.ReturnTypes.String(), 2))
-	b.WriteByte('\n')
+	writeChild(&b, "ReturnTypes", n.ReturnTypes)
 
 	return b.String()
 }
@@ -2212,9 +1959,7 @@ func (n AstTypeGroup) String() string {
 
 	b.WriteString("TypeGroup\n")
 	b.WriteString(n.NodeLoc.String())
-	b.WriteString("Type:\n")
-	b.WriteString(indentStart(n.Type.String(), 2))
-	b.WriteByte('\n')
+	writeChild(&b, "Type", n.Type)
 
 	return b.String()
 }
@@ -2224,12 +1969,7 @@ func (n AstTypeIntersection) String() string {
 
 	b.WriteString("TypeIntersection\n")
 	b.WriteString(n.NodeLoc.String())
-	b.WriteString("Types:\n")
-
-	for _, ty := range n.Types {
-		b.WriteString(indentStart(ty.String(), 2))
-		b.WriteByte('\n')
-	}
+	writeChildren(&b, "Types", n.Types)
 
 	return b.String()
 }
@@ -2240,18 +1980,11 @@ func (n AstTypeList) String() string {
 	b.WriteString("TypeList\n")
 
 	if len(n.Types) > 0 {
-		b.WriteString("Types:\n")
-
-		for _, ty := range n.Types {
-			b.WriteString(indentStart(ty.String(), 2))
-			b.WriteByte('\n')
-		}
+		writeChildren(&b, "Types", n.Types)
 	}
 
 	if n.TailType != nil {
-		b.WriteString("TailType:\n")
-		b.WriteString(indentStart((*n.TailType).String(), 2))
-		b.WriteByte('\n')
+		writeChild(&b, "TailType", *n.TailType)
 	}
 
 	return b.String()
@@ -2272,15 +2005,11 @@ func (n AstTypeOrPack) String() string {
 	b.WriteString("TypeOrPack\n")
 
 	if n.Type != nil {
-		b.WriteString("Type:\n")
-		b.WriteString(indentStart((*n.Type).String(), 2))
-		b.WriteByte('\n')
+		writeChild(&b, "Type", *n.Type)
 	}
 
 	if n.Pack != nil {
-		b.WriteString("Pack:\n")
-		b.WriteString(indentStart((*n.Pack).String(), 2))
-		b.WriteByte('\n')
+		writeChild(&b, "Pack", *n.Pack)
 	}
 
 	return b.String()
@@ -2291,14 +2020,10 @@ func (n AstTypePackExplicit) String() string {
 
 	b.WriteString("TypePackExplicit\n")
 	b.WriteString(n.NodeLoc.String())
-	b.WriteString("Types:\n")
-	b.WriteString(indentStart(n.Types.String(), 2))
-	b.WriteByte('\n')
+	writeChild(&b, "Types", n.Types)
 
 	if n.TailType != nil {
-		b.WriteString("TailType:\n")
-		b.WriteString(indentStart((*n.TailType).String(), 2))
-		b.WriteByte('\n')
+		writeChild(&b, "TailType", *n.TailType)
 	}
 
 	return b.String()
@@ -2344,12 +2069,7 @@ func (n AstTypeReference) String() string {
 	fmt.Fprintf(&b, "NameLocation: %s\n", n.NameLocation.String())
 
 	if len(n.Parameters) > 0 {
-		b.WriteString("Parameters:\n")
-
-		for _, param := range n.Parameters {
-			b.WriteString(indentStart(param.String(), 2))
-			b.WriteByte('\n')
-		}
+		writeChildren(&b, "Parameters", n.Parameters)
 	}
 
 	return b.String()
@@ -2382,18 +2102,11 @@ func (n AstTypeTable) String() string {
 	b.WriteString(n.NodeLoc.String())
 
 	if len(n.Props) > 0 {
-		b.WriteString("Props:\n")
-
-		for _, prop := range n.Props {
-			b.WriteString(indentStart(prop.String(), 2))
-			b.WriteByte('\n')
-		}
+		writeChildren(&b, "Props", n.Props)
 	}
 
 	if n.Indexer != nil {
-		b.WriteString("Indexer:\n")
-		b.WriteString(indentStart(n.Indexer.String(), 2))
-		b.WriteByte('\n')
+		writeChild(&b, "Indexer", n.Indexer)
 	}
 
 	return b.String()
@@ -2415,12 +2128,7 @@ func (n AstTypeUnion) String() string {
 
 	b.WriteString("TypeUnion\n")
 	b.WriteString(n.NodeLoc.String())
-	b.WriteString("Types:\n")
-
-	for _, ty := range n.Types {
-		b.WriteString(indentStart(ty.String(), 2))
-		b.WriteByte('\n')
-	}
+	writeChildren(&b, "Types", n.Types)
 
 	return b.String()
 }
