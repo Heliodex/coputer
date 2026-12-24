@@ -4,10 +4,7 @@ import "sort"
 
 // asFuncValue unwraps parentheses around expr and reports whether it is an anonymous function value. Type assertions are not unwrapped: an annotated function stays an assignment.
 func asFuncValue(expr AstExpr) (AstExprFunction, bool) {
-	switch e := sourceUnwrapGroup(expr).(type) {
-	case *AstExprFunction:
-		return *e, true
-	case AstExprFunction:
+	if e, ok := sourceUnwrapGroup(expr).(AstExprFunction); ok {
 		return e, true
 	}
 
@@ -101,8 +98,6 @@ func flattenStatUnits(header []Comment, units []sourceStatUnit) ([]AstStat, []Co
 	return body, comments
 }
 
-// formatBlock applies the statement transformations throughout block, recursing into nested blocks and function bodies: plain function assignments become function declarations, and empty `do end` blocks are dropped. Converted statements reuse their old locations so comments stay attached. Nested blocks are transformed bottom-up, so a block left empty by the transformation is itself dropped.
-
 // isEmptyDoBlock reports whether stat is a `do ... end` block with no statements, and so can be dropped without changing the program. Inner comments don't keep the block: formatBlock moves them out to the parent block and drops the block itself.
 func isEmptyDoBlock(stat AstStat) bool {
 	block, ok := stat.(*AstStatBlock)
@@ -116,10 +111,8 @@ func isEmptyDoBlock(stat AstStat) bool {
 // isFuncNameTarget reports whether target can head a `function` declaration: a global or a dotted path off one. A local would redirect to a global, `a[b]` has no declaration form, and `a:b` would gain an implicit self parameter.
 func isFuncNameTarget(target AstExpr) bool {
 	switch t := sourceUnwrapGroup(target).(type) {
-	case *AstExprGlobal, AstExprGlobal:
+	case AstExprGlobal:
 		return true
-	case *AstExprIndexName:
-		return t.Op == '.' && isFuncNameTarget(t.Expr)
 	case AstExprIndexName:
 		return t.Op == '.' && isFuncNameTarget(t.Expr)
 	}
@@ -231,6 +224,7 @@ func separateCalls(stats []AstStat) {
 	}
 }
 
+// formatBlock applies the statement transformations throughout block, recursing into nested blocks and function bodies: plain function assignments become function declarations, and empty `do end` blocks are dropped. Converted statements reuse their old locations so comments stay attached. Nested blocks are transformed bottom-up, so a block left empty by the transformation is itself dropped.
 func formatBlock(block *AstStatBlock) {
 	if block == nil {
 		return
@@ -369,73 +363,10 @@ func formatExprFunctionDecls(expr AstExpr) AstExpr {
 	}
 
 	switch n := expr.(type) {
-	case *AstExprBinary:
-		n.Left = formatExprFunctionDecls(n.Left)
-		n.Right = formatExprFunctionDecls(n.Right)
-
-		return n
-	case *AstExprCall:
-		n.Func = formatExprFunctionDecls(n.Func)
-
-		for i := range n.Args {
-			n.Args[i] = formatExprFunctionDecls(n.Args[i])
-		}
-
-		return n
 	case *AstExprError:
 		for i := range n.Expressions {
 			n.Expressions[i] = formatExprFunctionDecls(n.Expressions[i])
 		}
-
-		return n
-	case *AstExprFunction:
-		formatFuncValueBodies(&n.Attributes, &n.Body)
-		return n
-	case *AstExprGroup:
-		n.Expr = formatExprFunctionDecls(n.Expr)
-
-		return n
-	case *AstExprIfElse:
-		n.Condition = formatExprFunctionDecls(n.Condition)
-		n.TrueExpr = formatExprFunctionDecls(n.TrueExpr)
-		n.FalseExpr = formatExprFunctionDecls(n.FalseExpr)
-
-		return n
-	case *AstExprIndexExpr:
-		n.Expr = formatExprFunctionDecls(n.Expr)
-		n.Index = formatExprFunctionDecls(n.Index)
-
-		return n
-	case *AstExprIndexName:
-		n.Expr = formatExprFunctionDecls(n.Expr)
-
-		return n
-	case *AstExprInstantiate:
-		n.Expr = formatExprFunctionDecls(n.Expr)
-
-		return n
-	case *AstExprInterpString:
-		for i := range n.Expressions {
-			n.Expressions[i] = formatExprFunctionDecls(n.Expressions[i])
-		}
-
-		return n
-	case *AstExprTable:
-		for i := range n.Items {
-			if n.Items[i].Key != nil {
-				*n.Items[i].Key = formatExprFunctionDecls(*n.Items[i].Key)
-			}
-
-			n.Items[i].Value = formatExprFunctionDecls(n.Items[i].Value)
-		}
-
-		return n
-	case *AstExprTypeAssertion:
-		n.Expr = formatExprFunctionDecls(n.Expr)
-
-		return n
-	case *AstExprUnary:
-		n.Expr = formatExprFunctionDecls(n.Expr)
 
 		return n
 	case AstExprBinary:
@@ -552,24 +483,7 @@ func formatAST(result Result) Result {
 
 	sortHeaderDirectives(units)
 
-	serviceEnd := serviceSectionEnd(units)
-	requireEnd := serviceEnd
-
-	for requireEnd < len(units) {
-		if _, _, ok := requireDeclaration(units[requireEnd].stat); !ok {
-			break
-		}
-
-		requireEnd++
-	}
-
-	// the leading comments form their own section when they hold a directive, or when a sorted section follows them, so they aren't glued to the first declaration
-	var header []Comment
-
-	if len(units) > 0 && len(units[0].leading) > 0 && (hasDirective(units[0].leading) || serviceEnd > 0 || requireEnd > 0) {
-		header = units[0].leading
-		units[0].leading = nil
-	}
+	header, serviceEnd, requireEnd := splitHeader(units)
 
 	if serviceEnd >= 2 {
 		run := units[:serviceEnd]
@@ -596,7 +510,7 @@ func formatAST(result Result) Result {
 	}
 
 	// the first declaration after sorting may carry its own comments; fold them into the header so reformatting the result doesn't reclassify them
-	if header != nil && len(units) > 0 && len(units[0].leading) > 0 {
+	if header != nil && len(units[0].leading) > 0 {
 		header = append(header, units[0].leading...)
 		units[0].leading = nil
 	}

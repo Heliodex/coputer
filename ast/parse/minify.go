@@ -92,7 +92,7 @@ func (n AstTypeSingletonString) Minify() string {
 // minifyAtomicType reports whether appending `?` to the minified type still denotes the optional of that same type. Postfix binds tighter than `|`, so function, nested union and intersection members would capture the marker instead.
 func minifyAtomicType(typ AstType) bool {
 	switch typ.(type) {
-	case *AstTypeGroup, *AstTypeReference, *AstTypeSingletonBool, *AstTypeSingletonString, *AstTypeTable, *AstTypeTypeof, AstTypeGroup, AstTypeReference, AstTypeSingletonBool, AstTypeSingletonString, AstTypeTable, AstTypeTypeof:
+	case AstTypeGroup, AstTypeReference, AstTypeSingletonBool, AstTypeSingletonString, AstTypeTable, AstTypeTypeof:
 		return true
 	}
 
@@ -253,16 +253,7 @@ func minifyRoot(block AstStatBlock) string {
 
 // minifyExpr renders expr in a context requiring at least minPrec, mirroring sourceExpr.
 func minifyExpr(expr AstExpr, minPrec int, expand bool) string {
-	var group *AstExprGroup
-
-	switch e := expr.(type) {
-	case *AstExprGroup:
-		group = e
-	case AstExprGroup:
-		group = &e
-	}
-
-	if group != nil {
+	if group, ok := expr.(AstExprGroup); ok {
 		inner := group.Expr
 		if expand && sourceExprExpands(inner) {
 			return minifyParens(minifyExpr(inner, 0, false))
@@ -287,17 +278,8 @@ func minifyExprPrec(expr AstExpr, minPrec int) string {
 
 // minifyExprPostfix renders an expression used as the base of a postfix operation, mirroring sourceExprPostfix.
 func minifyExprPostfix(expr AstExpr) string {
-	var inner AstExpr
-
-	switch e := expr.(type) {
-	case *AstExprGroup:
-		inner = e.Expr
-	case AstExprGroup:
-		inner = e.Expr
-	}
-
-	if inner != nil {
-		if unwrapped := sourceUnwrapGroup(inner); !sourcePostfixBase(unwrapped) {
+	if group, ok := expr.(AstExprGroup); ok {
+		if unwrapped := sourceUnwrapGroup(group.Expr); !sourcePostfixBase(unwrapped) {
 			return minifyParens(minifyExprPrec(unwrapped, 0))
 		}
 	}
@@ -355,10 +337,7 @@ func minifyAttrs(attrs []AstAttr) string {
 
 // minifyVarargAnnotation renders a vararg annotation without the leading `...`, which the parameter list already writes.
 func minifyVarargAnnotation(pack AstTypePack) string {
-	switch p := pack.(type) {
-	case *AstTypePackVariadic:
-		return p.VariadicType.Minify()
-	case AstTypePackVariadic:
+	if p, ok := pack.(AstTypePackVariadic); ok {
 		return p.VariadicType.Minify()
 	}
 
@@ -487,10 +466,7 @@ func minifyTableItem(item AstExprTableItem, expand bool) string {
 	case Record:
 		var key string
 
-		switch k := (*item.Key).(type) {
-		case *AstExprConstantString:
-			key = k.Value
-		case AstExprConstantString:
+		if k, ok := (*item.Key).(AstExprConstantString); ok {
 			key = k.Value
 		}
 

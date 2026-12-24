@@ -52,7 +52,7 @@ const (
 	rawNewline = "\xff"
 )
 
-// splitMultilineLogical, set by -split-logical, also splits an and or or chain of two or more operators that is already on several lines in the source. Such a chain is split whatever its first operand is.
+// splitMultilineLogical, set by -compat, also splits an and or or chain of two or more operators that is already on several lines in the source. Such a chain is split whatever its first operand is.
 var splitMultilineLogical bool
 
 func (n AstArgumentName) Source() string {
@@ -121,10 +121,7 @@ func asBlock(stat AstStat) (*AstStatBlock, bool) {
 }
 
 func asIfElseExpr(expr AstExpr) (AstExprIfElse, bool) {
-	switch e := expr.(type) {
-	case *AstExprIfElse:
-		return *e, true
-	case AstExprIfElse:
+	if e, ok := expr.(AstExprIfElse); ok {
 		return e, true
 	}
 
@@ -308,14 +305,6 @@ func restoreRawNewlines(s string) string {
 // sameIdentifier reports whether a and b are the same variable reference: the same local or the same-named global. Because both occurrences sit in the same expression, a matching name and kind always resolve to the same binding.
 func sameIdentifier(a, b AstExpr) bool {
 	switch x := a.(type) {
-	case *AstExprGlobal:
-		y, ok := b.(*AstExprGlobal)
-
-		return ok && x.Name == y.Name
-	case *AstExprLocal:
-		y, ok := b.(*AstExprLocal)
-
-		return ok && x.Local.Name == y.Local.Name
 	case AstExprGlobal:
 		y, ok := b.(AstExprGlobal)
 
@@ -453,8 +442,6 @@ func sourceChainOperands(expr AstExpr, op int) []AstExpr {
 	var bin AstExprBinary
 
 	switch e := expr.(type) {
-	case *AstExprBinary:
-		bin = *e
 	case AstExprBinary:
 		bin = e
 	default:
@@ -481,7 +468,7 @@ func sourceCompoundOp(op BinaryOp) (BinaryOp, bool) {
 // sourceExprExpands reports whether a bare expression can expand to multiple values, i.e. a call or `...`.
 func sourceExprExpands(expr AstExpr) bool {
 	switch expr.(type) {
-	case *AstExprCall, *AstExprVarargs, AstExprCall, AstExprVarargs:
+	case AstExprCall, AstExprVarargs:
 		return true
 	}
 
@@ -490,18 +477,15 @@ func sourceExprExpands(expr AstExpr) bool {
 
 // sourceExprHugsParens reports whether an expression keeps its parentheses on its first and last lines, e.g. `(function() ... end)`.
 func sourceExprHugsParens(expr AstExpr) bool {
-	switch expr.(type) {
-	case *AstExprFunction, AstExprFunction:
-		return true
-	}
+	_, ok := expr.(AstExprFunction)
 
-	return false
+	return ok
 }
 
 // sourceExprPrecedence returns the binding power of an expression, used to decide whether a parenthesised group can be dropped.
 func sourceExprPrecedence(expr AstExpr) int {
 	switch e := expr.(type) {
-	case *AstExprFunction, AstExprFunction:
+	case AstExprFunction:
 		return precFunction
 	case AstExprBinary:
 		return BinaryPriority[BinaryOp(e.Op)][0]
@@ -608,10 +592,7 @@ func sourceIsBlock(stat AstStat) bool {
 
 // sourceIsBoolConstant reports whether expr is the constant true, or the constant false, as value says.
 func sourceIsBoolConstant(expr AstExpr, value bool) bool {
-	switch e := expr.(type) {
-	case *AstExprConstantBool:
-		return e.Value == value
-	case AstExprConstantBool:
+	if e, ok := expr.(AstExprConstantBool); ok {
 		return e.Value == value
 	}
 
@@ -637,12 +618,9 @@ func sourceIsIdentifier(s string) bool {
 
 // sourceIsTypeAssertion reports whether expr is a cast, written with `::`.
 func sourceIsTypeAssertion(expr AstExpr) bool {
-	switch expr.(type) {
-	case *AstExprTypeAssertion, AstExprTypeAssertion:
-		return true
-	}
+	_, ok := expr.(AstExprTypeAssertion)
 
-	return false
+	return ok
 }
 
 // sourceLongString renders a long (`[[...]]`) string with enough equals signs to avoid an accidental terminator.
@@ -735,7 +713,7 @@ func sourceParens(expr AstExpr, s string) string {
 // sourcePostfixBase reports whether an expression can be indexed or called without parentheses. (on lhs not rhs)
 func sourcePostfixBase(expr AstExpr) bool {
 	switch expr.(type) {
-	case *AstExprCall, *AstExprGlobal, *AstExprIndexExpr, *AstExprIndexName, *AstExprInstantiate, *AstExprLocal, AstExprCall, AstExprGlobal, AstExprIndexExpr, AstExprIndexName, AstExprInstantiate, AstExprLocal:
+	case AstExprCall, AstExprGlobal, AstExprIndexExpr, AstExprIndexName, AstExprInstantiate, AstExprLocal:
 		return true
 	}
 
@@ -901,10 +879,6 @@ func sourceUnaryOp(op UnaryOp) string {
 func sourceUnwrapExpr(expr AstExpr) AstExpr {
 	for {
 		switch e := expr.(type) {
-		case *AstExprGroup:
-			expr = e.Expr
-		case *AstExprTypeAssertion:
-			expr = e.Expr
 		case AstExprGroup:
 			expr = e.Expr
 		case AstExprTypeAssertion:
@@ -915,48 +889,9 @@ func sourceUnwrapExpr(expr AstExpr) AstExpr {
 	}
 }
 
-// asExprCall returns expr as an *AstExprCall, unwrapping groups and type assertions and accepting both the value and pointer forms.
-func asExprCall(expr AstExpr) *AstExprCall {
-	switch e := sourceUnwrapExpr(expr).(type) {
-	case *AstExprCall:
-		return e
-	case AstExprCall:
-		return &e
-	}
-
-	return nil
-}
-
-// asExprConstantString returns expr as an *AstExprConstantString, unwrapping groups and type assertions and accepting both the value and pointer forms.
-func asExprConstantString(expr AstExpr) *AstExprConstantString {
-	switch e := sourceUnwrapExpr(expr).(type) {
-	case *AstExprConstantString:
-		return e
-	case AstExprConstantString:
-		return &e
-	}
-
-	return nil
-}
-
-// asExprGlobal returns expr as an *AstExprGlobal, unwrapping groups and type assertions and accepting both the value and pointer forms.
-func asExprGlobal(expr AstExpr) *AstExprGlobal {
-	switch e := sourceUnwrapExpr(expr).(type) {
-	case *AstExprGlobal:
-		return e
-	case AstExprGlobal:
-		return &e
-	}
-
-	return nil
-}
-
-// asExprIndexName returns expr as an *AstExprIndexName, unwrapping groups and type assertions and accepting both the value and pointer forms.
-func asExprIndexName(expr AstExpr) *AstExprIndexName {
-	switch e := sourceUnwrapExpr(expr).(type) {
-	case *AstExprIndexName:
-		return e
-	case AstExprIndexName:
+// asExpr returns expr as a T, unwrapping groups and type assertions, or nil when it is another kind of expression.
+func asExpr[T AstExpr](expr AstExpr) *T {
+	if e, ok := sourceUnwrapExpr(expr).(T); ok {
 		return &e
 	}
 
@@ -965,21 +900,21 @@ func asExprIndexName(expr AstExpr) *AstExprIndexName {
 
 // getServiceCallName returns the argument of a `game:GetService "Name"` call, and reports whether expr is one. Groups are unwrapped so a redundant `(game:GetService "Name")` is recognised.
 func getServiceCallName(expr AstExpr) (string, bool) {
-	call := asExprCall(expr)
+	call := asExpr[AstExprCall](expr)
 	if call == nil || len(call.Args) != 1 {
 		return "", false
 	}
 
-	index := asExprIndexName(call.Func)
+	index := asExpr[AstExprIndexName](call.Func)
 	if index == nil || index.Op != ':' || index.Index != "GetService" {
 		return "", false
 	}
 
-	if base := asExprGlobal(index.Expr); base == nil || base.Name != "game" {
+	if base := asExpr[AstExprGlobal](index.Expr); base == nil || base.Name != "game" {
 		return "", false
 	}
 
-	str := asExprConstantString(call.Args[0])
+	str := asExpr[AstExprConstantString](call.Args[0])
 	if str == nil {
 		return "", false
 	}
@@ -1023,8 +958,6 @@ func serviceSectionEnd(units []sourceStatUnit) (end int) {
 func sourceUnwrapGroup(expr AstExpr) AstExpr {
 	for {
 		switch e := expr.(type) {
-		case *AstExprGroup:
-			expr = e.Expr
 		case AstExprGroup:
 			expr = e.Expr
 		default:
@@ -1035,10 +968,7 @@ func sourceUnwrapGroup(expr AstExpr) AstExpr {
 
 // asExprIndexNameGroup returns expr as an *AstExprIndexName, unwrapping parentheses groups but not type assertions, so an assertion around the indexed function is kept.
 func asExprIndexNameGroup(expr AstExpr) *AstExprIndexName {
-	switch e := sourceUnwrapGroup(expr).(type) {
-	case *AstExprIndexName:
-		return e
-	case AstExprIndexName:
+	if e, ok := sourceUnwrapGroup(expr).(AstExprIndexName); ok {
 		return &e
 	}
 
@@ -1053,10 +983,7 @@ func asMethodCall(n AstExprCall) (AstExprCall, bool) {
 
 	var instantiate *AstExprInstantiate
 
-	switch e := sourceUnwrapGroup(n.Func).(type) {
-	case *AstExprInstantiate:
-		instantiate = e
-	case AstExprInstantiate:
+	if e, ok := sourceUnwrapGroup(n.Func).(AstExprInstantiate); ok {
 		inst := e
 		instantiate = &inst
 	}
@@ -1094,7 +1021,7 @@ func asMethodCall(n AstExprCall) (AstExprCall, bool) {
 // sourceCallSugar reports whether a call argument can be passed without parentheses, i.e. `f "string"` or `f { table }`.
 func sourceCallSugar(expr AstExpr) bool {
 	switch sourceUnwrapGroup(expr).(type) {
-	case *AstExprConstantString, *AstExprTable, AstExprConstantString, AstExprTable:
+	case AstExprConstantString, AstExprTable:
 		return true
 	}
 
@@ -1118,18 +1045,15 @@ func sourceHugsCallArg(args []AstExpr) bool {
 		return false
 	}
 
-	switch sourceUnwrapGroup(args[0]).(type) {
-	case *AstExprFunction, AstExprFunction:
-		return true
-	}
+	_, ok := sourceUnwrapGroup(args[0]).(AstExprFunction)
 
-	return false
+	return ok
 }
 
 // sourcePureExpr reports whether evaluating an expression has no observable effects. Only locals and constants qualify: global reads can invoke environment metamethods and indexing can invoke table metamethods.
 func sourcePureExpr(expr AstExpr) bool {
 	switch sourceUnwrapGroup(expr).(type) {
-	case *AstExprConstantBool, *AstExprConstantInteger, *AstExprConstantNil, *AstExprConstantNumber, *AstExprConstantString, *AstExprLocal, AstExprConstantBool, AstExprConstantInteger, AstExprConstantNil, AstExprConstantNumber, AstExprConstantString, AstExprLocal:
+	case AstExprConstantBool, AstExprConstantInteger, AstExprConstantNil, AstExprConstantNumber, AstExprConstantString, AstExprLocal:
 		return true
 	}
 
@@ -1142,8 +1066,6 @@ func sourceRecordKey(expr AstExpr) (string, bool) {
 
 	switch key := sourceUnwrapGroup(expr).(type) {
 	case AstExprConstantString: // can't collapse these cuz typing
-		value = key.Value
-	case *AstExprConstantString:
 		value = key.Value
 	default:
 		return "", false
@@ -1159,12 +1081,8 @@ func sourceRecordKey(expr AstExpr) (string, bool) {
 // sourceSafeCompoundTarget reports whether a target can be used in a compound assignment without changing behaviour. `target = target op value` evaluates the target twice, while `target op= value` evaluates it once, so targets whose evaluation has observable effects must keep the plain form.
 func sourceSafeCompoundTarget(target AstExpr) bool {
 	switch t := sourceUnwrapGroup(target).(type) {
-	case *AstExprGlobal, *AstExprLocal, AstExprGlobal, AstExprLocal:
+	case AstExprGlobal, AstExprLocal:
 		return true
-	case *AstExprIndexExpr:
-		return sourcePureExpr(t.Expr) && sourcePureExpr(t.Index)
-	case *AstExprIndexName:
-		return sourcePureExpr(t.Expr)
 	case AstExprIndexExpr:
 		return sourcePureExpr(t.Expr) && sourcePureExpr(t.Index)
 	case AstExprIndexName:
@@ -1179,42 +1097,6 @@ func sourceSameExpr(a, b AstExpr) bool {
 	a, b = sourceUnwrapGroup(a), sourceUnwrapGroup(b)
 
 	switch av := a.(type) {
-	case *AstExprConstantBool:
-		bv, ok := b.(*AstExprConstantBool)
-
-		return ok && av.Value == bv.Value
-	case *AstExprConstantInteger:
-		bv, ok := b.(*AstExprConstantInteger)
-
-		return ok && av.Value == bv.Value
-	case *AstExprConstantNil:
-		_, ok := b.(*AstExprConstantNil)
-
-		return ok
-	case *AstExprConstantNumber:
-		bv, ok := b.(*AstExprConstantNumber)
-
-		return ok && av.Value == bv.Value
-	case *AstExprConstantString:
-		bv, ok := b.(*AstExprConstantString)
-
-		return ok && av.Value == bv.Value
-	case *AstExprGlobal:
-		bv, ok := b.(*AstExprGlobal)
-
-		return ok && av.Name == bv.Name
-	case *AstExprIndexExpr:
-		bv, ok := b.(*AstExprIndexExpr)
-
-		return ok && sourceSameExpr(av.Expr, bv.Expr) && sourceSameExpr(av.Index, bv.Index)
-	case *AstExprIndexName:
-		bv, ok := b.(*AstExprIndexName)
-
-		return ok && av.Index == bv.Index && av.Op == bv.Op && sourceSameExpr(av.Expr, bv.Expr)
-	case *AstExprLocal:
-		bv, ok := b.(*AstExprLocal)
-
-		return ok && sourceSameLocal(av.Local, bv.Local)
 	case AstExprConstantBool:
 		bv, ok := b.(AstExprConstantBool)
 
@@ -1261,8 +1143,6 @@ func sourceCompoundAssign(target, value AstExpr) (AstStatCompoundAssign, bool) {
 	var bin AstExprBinary
 
 	switch v := sourceUnwrapGroup(value).(type) {
-	case *AstExprBinary:
-		bin = *v
 	case AstExprBinary:
 		bin = v
 	default:
@@ -1284,23 +1164,15 @@ func sourceCompoundAssign(target, value AstExpr) (AstStatCompoundAssign, bool) {
 // unwrapOptionalGroup unwraps parentheses around typ, reporting the members and operator when they reveal a union or intersection.
 func unwrapOptionalGroup(typ AstType) ([]AstType, string, bool) {
 	for {
-		switch t := typ.(type) {
-		case *AstTypeGroup:
-			typ = t.Type
-			continue
-		case AstTypeGroup:
-			typ = t.Type
-			continue
+		group, ok := typ.(AstTypeGroup)
+		if !ok {
+			break
 		}
 
-		break
+		typ = group.Type
 	}
 
 	switch t := typ.(type) {
-	case *AstTypeIntersection:
-		return t.Types, "&", true
-	case *AstTypeUnion:
-		return t.Types, "|", true
 	case AstTypeIntersection:
 		return t.Types, "&", true
 	case AstTypeUnion:
@@ -1588,10 +1460,10 @@ func unitLines(unit sourceStatUnit) []string {
 	return append(lines, src.String())
 }
 
-// renderRoot renders the top-level chunk, separating each present section (directives, services, requires and the remaining code, ordered beforehand by formatAST) with a blank line.
-func renderRoot(units []sourceStatUnit) string {
-	serviceEnd := serviceSectionEnd(units)
-	requireEnd := serviceEnd
+// splitHeader finds the sections at the start of the root chunk: the service declarations end at serviceEnd, and the requires after them at requireEnd. The leading comments are taken off the first unit as header when they form their own section, which is when they hold a directive, or when a sorted section follows them, so they aren't glued to the first declaration.
+func splitHeader(units []sourceStatUnit) (header []Comment, serviceEnd, requireEnd int) {
+	serviceEnd = serviceSectionEnd(units)
+	requireEnd = serviceEnd
 
 	for requireEnd < len(units) {
 		if _, _, ok := requireDeclaration(units[requireEnd].stat); !ok {
@@ -1601,19 +1473,17 @@ func renderRoot(units []sourceStatUnit) string {
 		requireEnd++
 	}
 
-	// the leading comments form their own section when they hold a directive, or when a sorted section follows them, so they aren't glued to the first declaration
-	var header []Comment
-
-	if len(units) > 0 && len(units[0].leading) > 0 && (hasDirective(units[0].leading) || serviceEnd > 0 || requireEnd > 0) {
+	if len(units) > 0 && len(units[0].leading) > 0 && (hasDirective(units[0].leading) || requireEnd > 0) {
 		header = units[0].leading
 		units[0].leading = nil
 	}
 
-	// the first declaration may carry its own comments; fold them into the header so reformatting the result doesn't reclassify them
-	if header != nil && len(units) > 0 && len(units[0].leading) > 0 {
-		header = append(header, units[0].leading...)
-		units[0].leading = nil
-	}
+	return
+}
+
+// renderRoot renders the top-level chunk, separating each present section (directives, services, requires and the remaining code, ordered beforehand by formatAST) with a blank line.
+func renderRoot(units []sourceStatUnit) string {
+	header, serviceEnd, requireEnd := splitHeader(units)
 
 	var blocks []string
 
@@ -1655,18 +1525,18 @@ func requireDeclaration(stat AstStat) (key string, isString, ok bool) {
 		return "", false, false
 	}
 
-	call := asExprCall(decl.Values[0])
+	call := asExpr[AstExprCall](decl.Values[0])
 	if call == nil || len(call.Args) != 1 {
 		return "", false, false
 	}
 
-	if fn := asExprGlobal(call.Func); fn == nil || fn.Name != "require" {
+	if fn := asExpr[AstExprGlobal](call.Func); fn == nil || fn.Name != "require" {
 		return "", false, false
 	}
 
 	arg := sourceUnwrapExpr(call.Args[0])
 
-	if str := asExprConstantString(arg); str != nil {
+	if str := asExpr[AstExprConstantString](arg); str != nil {
 		return str.Value, true, true
 	}
 
@@ -1675,16 +1545,7 @@ func requireDeclaration(stat AstStat) (key string, isString, ok bool) {
 
 // sourceExpr renders expr in a context requiring at least minPrec. When expand is true the expression sits where a bare call or `...` would expand to multiple values, so parentheses around one are kept. Groups are dropped when they affect neither operator precedence nor the number of values.
 func sourceExpr(expr AstExpr, minPrec int, expand bool) string {
-	var group *AstExprGroup
-
-	switch e := expr.(type) {
-	case *AstExprGroup:
-		group = e
-	case AstExprGroup:
-		group = &e
-	}
-
-	if group != nil {
+	if group, ok := expr.(AstExprGroup); ok {
 		inner := group.Expr
 
 		// a group around a call or `...` truncates it to a single value
@@ -1712,17 +1573,8 @@ func sourceExprPrec(expr AstExpr, minPrec int) string {
 
 // sourceExprPostfix renders an expression used as the base of a postfix operation. Unlike other primary expressions, literals, tables, functions and `...` can't be indexed or called without parentheses.
 func sourceExprPostfix(expr AstExpr) string {
-	var inner AstExpr
-
-	switch e := expr.(type) {
-	case *AstExprGroup:
-		inner = e.Expr
-	case AstExprGroup:
-		inner = e.Expr
-	}
-
-	if inner != nil {
-		if unwrapped := sourceUnwrapGroup(inner); !sourcePostfixBase(unwrapped) {
+	if group, ok := expr.(AstExprGroup); ok {
+		if unwrapped := sourceUnwrapGroup(group.Expr); !sourcePostfixBase(unwrapped) {
 			return sourceParens(unwrapped, sourceExprPrec(unwrapped, 0))
 		}
 	}
@@ -1823,10 +1675,7 @@ func writeAssignedValue(b *strings.Builder, exprs []AstExpr) {
 
 // sourceVarargAnnotation renders a vararg annotation. The parser wraps parameter vararg annotations in a variadic type pack, but the `...` is already written as part of the parameter list.
 func sourceVarargAnnotation(pack AstTypePack) string {
-	switch p := pack.(type) {
-	case *AstTypePackVariadic:
-		return p.VariadicType.Source()
-	case AstTypePackVariadic:
+	if p, ok := pack.(AstTypePackVariadic); ok {
 		return p.VariadicType.Source()
 	}
 
@@ -1974,11 +1823,10 @@ func sourceTableItems(items []AstExprTableItem, comments []Comment) string {
 	return strings.Join(lines, "\n")
 }
 
-// sourceUnionIntersection renders union and intersection types. Types are always split across multiple lines, one per line, each prefixed by op.
-// splitMultilineTypes, set by -leading-symbol, splits a union or intersection that is over several lines in the source, with a leading symbol.
+// splitMultilineTypes, set by -compat, splits a union or intersection that is over several lines in the source, with a leading symbol.
 var splitMultilineTypes bool
 
-// sourceSplitsOperands reports whether a union or intersection is split onto several lines, one operand to a line. It is when its source had a leading symbol, or, with -leading-symbol, when it spans several lines.
+// sourceSplitsOperands reports whether a union or intersection is split onto several lines, one operand to a line. It is when its source had a leading symbol, or, with -compat, when it spans several lines.
 func sourceSplitsOperands(leading bool, loc *NodeLoc) bool {
 	if leading {
 		return true
@@ -2128,8 +1976,6 @@ func sourceEndsInCast(expr AstExpr) bool {
 	var bin AstExprBinary
 
 	switch e := inner.(type) {
-	case *AstExprBinary:
-		bin = *e
 	case AstExprBinary:
 		bin = e
 	default:
@@ -2158,8 +2004,6 @@ func sourceBinaryOperand(expr AstExpr, minPrec int, left bool, op BinaryOp) stri
 	var bin AstExprBinary
 
 	switch e := inner.(type) {
-	case *AstExprBinary:
-		bin = *e
 	case AstExprBinary:
 		bin = e
 	default:

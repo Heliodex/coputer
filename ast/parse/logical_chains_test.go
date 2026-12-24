@@ -52,7 +52,7 @@ func TestLogicalChains(t *testing.T) {
 	}
 }
 
-// TestLogicalChainsMultiline checks -split-logical: a chain of two or more operators that is already on several lines gets a leading true for and, or false for or, and is then split. One on a single line is not touched.
+// TestLogicalChainsMultiline checks -compat: a chain of two or more operators that is already on several lines gets a leading true for and, or false for or, and is then split. One on a single line is not touched.
 func TestLogicalChainsMultiline(t *testing.T) {
 	cases := []struct {
 		name, src string

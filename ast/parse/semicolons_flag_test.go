@@ -2,7 +2,7 @@ package main
 
 import "testing"
 
-// TestCommasWithoutFlag checks that without -semicolons a table on one line keeps its commas, and stays on one line.
+// TestCommasWithoutFlag checks that without -compat a table on one line keeps its commas, and stays on one line.
 func TestCommasWithoutFlag(t *testing.T) {
 	const want string = "local t = { 1, 2, 3 }"
 
@@ -16,7 +16,7 @@ func TestCommasWithoutFlag(t *testing.T) {
 	}
 }
 
-// TestSemicolonsOnOneLine checks the -semicolons option: a table on one line has its commas written as semicolons, so it is still on one line, and a table over several lines keeps its commas.
+// TestSemicolonsOnOneLine checks the semicolons of the -compat option: a table on one line has its commas written as semicolons, so it is still on one line, and a table over several lines keeps its commas.
 func TestSemicolonsOnOneLine(t *testing.T) {
 	semicolonsOnOneLine = true
 
