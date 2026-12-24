@@ -194,6 +194,12 @@ func (n AstExprInterpString) Source() string {
 				b.WriteString("\n}")
 			} else {
 				b.WriteByte('{')
+
+				// Luau rejects {{ in an interpolated string
+				if expr[0] == '{' {
+					b.WriteByte(' ')
+				}
+
 				b.WriteString(expr)
 				b.WriteByte('}')
 			}

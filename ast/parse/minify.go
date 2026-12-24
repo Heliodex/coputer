@@ -728,8 +728,16 @@ func (n AstExprInterpString) Minify() string {
 		b.write(sourceInterpStringPart(str))
 
 		if i < len(n.Expressions) {
+			expr := minifyExprPrec(n.Expressions[i], 0)
+
 			b.writeByte('{')
-			b.write(minifyExprPrec(n.Expressions[i], 0))
+
+			// Luau rejects {{ in an interpolated string
+			if expr[0] == '{' {
+				b.writeByte(' ')
+			}
+
+			b.write(expr)
 			b.writeByte('}')
 		}
 	}

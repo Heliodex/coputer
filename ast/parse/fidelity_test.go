@@ -101,3 +101,15 @@ func TestCastBeforeLessThan(t *testing.T) {
 		},
 	})
 }
+
+// TestInterpolatedTable checks that a table in an interpolated string is kept apart from the brace before it, since Luau rejects double braces.
+func TestInterpolatedTable(t *testing.T) {
+	checkFidelity(t, []fidelityCase{
+		{
+			name: "a table",
+			src: "f(`a{ {1} }b`)",
+			want: "f(`a{ { 1 }}b`)",
+			minified: "f(`a{ {1}}b`)",
+		},
+	})
+}
