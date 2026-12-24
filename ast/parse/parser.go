@@ -45,8 +45,8 @@ type Parser struct {
 	hasModuleReturn bool
 	typeFunctionDepth int
 
-	// Interpolated string parsing state
-	braceStack []lex.BraceType
+	// The innermost open brace of an interpolated string, as of the current and lookahead tokens
+	token_brace, next_brace *lex.BraceType
 	parseRoot *AstStatBlock
 }
 

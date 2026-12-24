@@ -881,6 +881,17 @@ func (l *Lexer) readNext() Lexeme {
 	}
 }
 
+// PeekBraceStackTop gives the type of the innermost brace open inside an interpolated string, or nil when there is none.
+func (l *Lexer) PeekBraceStackTop() *BraceType {
+	if len(l.braceStack) == 0 {
+		return nil
+	}
+
+	top := l.braceStack[len(l.braceStack)-1]
+
+	return &top
+}
+
 func (l *Lexer) next(skipComments, updatePrevLocation bool) Lexeme {
 	// in skipComments mode we reject valid comments
 	for {

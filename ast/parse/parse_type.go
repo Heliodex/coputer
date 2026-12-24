@@ -29,9 +29,7 @@ func (p *Parser) parseGenericTypeList(withDefaultValues bool, openPosRef *lex.Po
 		for {
 			nameLoc := p.snapshot()
 
-			var ctx string
-
-			nameBinding := p.parseName(&ctx)
+			nameBinding := p.parseName(nil)
 
 			if name := nameBinding.Name.Value; p.token_type == lex.Dot3 || seenPack {
 				seenPack = true
@@ -1234,22 +1232,22 @@ func (p *Parser) parseSimpleType(allowPack bool) (AstType, AstTypePack) {
 		return p.parseFunctionType(allowPack)
 	case lex.ReservedFunction:
 		p.nextLexeme()
-		return p.reportTypeError(start, nil, "Using 'function' as a type annotation is not supported, consider using a typed function decorator instead"), nil
+		return p.reportTypeError(start, nil, "Using 'function' as a type annotation is not supported, consider replacing with a function type annotation e.g. '(...any) -> ...any'"), nil
 	}
 
-	currLex := lex.Lexeme{
-		Type: p.token_type,
-		Codepoint: p.token_codepoint,
-	}
-
-	if p.token_string != nil {
-		currLex.Data = []byte(*p.token_string)
-	}
-
-	p.report(start, fmt.Sprintf("Expected type, got %s", currLex.String()))
+	// the error covers the gap since the previous token, where the type was expected, and the token found instead. The node only covers the gap.
+	p.report(lex.Location{
+		Begin: p.prev_location.End,
+		End: start.End,
+	}, fmt.Sprintf("Expected type, got %s", p.get_lexeme().String()))
 
 	return AstTypeError{
-		NodeLoc: &NodeLoc{start},
+		NodeLoc: &NodeLoc{
+			lex.Location{
+				Begin: p.prev_location.End,
+				End: start.Begin,
+			},
+		},
 		Types: nil,
 		IsMissing: true,
 		MessageIndex: len(p.parseErrors),

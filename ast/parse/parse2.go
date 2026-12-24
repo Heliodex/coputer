@@ -33,7 +33,6 @@ func (p *Parser) parse() {
 	}
 	p.localStack = nil
 	p.localMap = map[string]*AstLocal{}
-	p.braceStack = nil
 
 	p.fillNext()
 	p.nextLexeme()

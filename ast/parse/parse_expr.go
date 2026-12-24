@@ -205,8 +205,7 @@ func (p *Parser) parsePrimaryExpr(asStatement bool) AstExpr {
 
 			p.nextLexeme()
 
-			ctx := "field name"
-			index := p.parseIndexName(&ctx, opPosition)
+			index := p.parseIndexName(nil, opPosition)
 			expr = AstExprIndexName{
 				NodeLoc: &NodeLoc{
 					lex.Location{
@@ -374,16 +373,7 @@ func (p *Parser) parseSimpleExpr() AstExpr {
 		attributes = p.parseAttributes()
 
 		if p.token_type != lex.ReservedFunction {
-			currLex := lex.Lexeme{
-				Type: p.token_type,
-				Codepoint: p.token_codepoint,
-			}
-
-			if p.token_string != nil {
-				currLex.Data = []byte(*p.token_string)
-			}
-
-			return p.reportExprError(start, nil, fmt.Sprintf("Expected 'function' declaration after attribute, but got %s instead", currLex.String()))
+			return p.reportExprError(start, nil, fmt.Sprintf("Expected 'function' declaration after attribute, but got %s instead", p.get_lexeme().String()))
 		}
 	}
 
@@ -598,9 +588,7 @@ func (p *Parser) parseTableConstructor() AstExprTable {
 
 	p.expectAndConsume('{', new("table literal"))
 
-	for lastElementIndent := uint32(0); p.token_type != '}'; {
-		lastElementIndent = p.token_location.Begin.Column
-
+	for p.token_type != '}' {
 		if p.token_type == '[' {
 			bracketBegin := p.token_location.Begin
 			bracketType := p.token_type
@@ -700,7 +688,7 @@ func (p *Parser) parseTableConstructor() AstExprTable {
 			}
 
 			p.nextLexeme()
-		} else if (p.token_type == '[' || p.token_type == lex.Name) && p.token_location.Begin.Column == lastElementIndent {
+		} else if p.token_type == '[' || p.token_type == lex.Name {
 			p.report(p.snapshot(), "Expected ',' after table constructor element")
 		} else if p.token_type != '}' {
 			break
@@ -754,7 +742,7 @@ func (p *Parser) parseIfElseExpr() AstExprIfElse {
 
 	condition := p.parseExpr(0)
 	thenPosition := p.token_location.Begin
-	hasThen := p.expectAndConsume(lex.ReservedThen, nil)
+	hasThen := p.expectAndConsume(lex.ReservedThen, new("if then else expression"))
 	trueExpr := p.parseExpr(0)
 	elsePosition := p.token_location.Begin
 	falseExpr, hasElse, isElseIf := p.parseIfElseExprTail()
@@ -876,7 +864,7 @@ func (p *Parser) parseIfElseExprTail() (falseExpr AstExpr, hasElse, isElseIf boo
 		p.recursionCounter = oldRecursion
 		isElseIf = true
 	} else {
-		hasElse = p.expectAndConsume(lex.ReservedElse, nil)
+		hasElse = p.expectAndConsume(lex.ReservedElse, new("if then else expression"))
 		falseExpr = p.parseExpr(0)
 	}
 
@@ -974,24 +962,16 @@ func (p *Parser) parseInterpString() AstExprInterpStringOrError {
 				}
 			}
 
-			if len(p.braceStack) > 0 && p.braceStack[len(p.braceStack)-1] == lex.InterpolatedString {
-				p.report(p.getprev(), "Malformed interpolated string; did you forget to add a '}'?")
-			} else {
+			switch brace := p.token_brace; {
+			case brace == nil:
 				p.report(p.getprev(), "Malformed interpolated string; did you forget to add a '`'?")
+			case *brace == lex.InterpolatedString:
+				p.report(p.getprev(), "Malformed interpolated string; did you forget to add a '}'?")
 			}
 
 			return node
 		default:
-			currLex := lex.Lexeme{
-				Type: p.token_type,
-				Codepoint: p.token_codepoint,
-			}
-
-			if p.token_string != nil {
-				currLex.Data = []byte(*p.token_string)
-			}
-
-			return p.reportExprError(endLocation, nil, fmt.Sprintf("Malformed interpolated string, got %s", currLex.String()))
+			return p.reportExprError(endLocation, nil, fmt.Sprintf("Malformed interpolated string, got %s", p.get_lexeme().String()))
 		}
 	}
 

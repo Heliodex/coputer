@@ -316,20 +316,12 @@ func (p *Parser) parseIfLocalCondition(start lex.Location) *AstStatIf {
 // afterThen, when non-nil, runs after the then-block is parsed (used by
 // `if local`/`if const` to scope the condition local to the then-block only).
 func (p *Parser) parseIfTail(start lex.Location, cond AstExpr, condLocal *AstLocal, condKeyword *lex.Location, condIsConst bool, condEquals *lex.Location, afterThen func()) *AstStatIf {
-	// Then_location := token_location
-
-	// okay what the package main import ( "fmt" "net/http" "time" ) func greet(w http.ResponseWriter, r *http.Request) { fmt.Fprintf(w, "Hello World! %s", time.Now()) } func main() { http.HandleFunc("/", greet); http.ListenAndServe(":8080", nil) }
-	Then_begin := p.token_location.Begin
-	Then_end := p.token_location.End
+	Then := p.get_lexeme()
 
 	var thenLocation *lex.Location
 
-	if p.expectAndConsume(lex.ReservedThen, nil) {
-		// do we intend to copy it here or smth or what??
-		thenLocation = &lex.Location{
-			Begin: Then_begin,
-			End: Then_end,
-		}
+	if p.expectAndConsume(lex.ReservedThen, new("if statement")) {
+		thenLocation = &Then.Location
 	}
 
 	thenBody := p.parseBlock()
@@ -356,27 +348,25 @@ func (p *Parser) parseIfTail(start lex.Location, cond AstExpr, condLocal *AstLoc
 		end = elsebody.GetLocation()
 		p.recursionCounter = oldRecursionCount
 	} else {
-		ThenElse_begin := p.token_location.Begin
-		ThenElse_type := p.token_type
+		// the token whose missing end is reported
+		ThenElse := Then
 
 		if p.token_type == lex.ReservedElse {
 			thenBody.HasEnd = true
 			el := p.snapshot()
 			elseLocation = &el
-			ThenElse_type = p.token_type
-			ThenElse_begin = p.token_location.Begin
-			ThenElse_end := p.token_location.End
+			ThenElse = p.get_lexeme()
 
 			p.nextLexeme()
 
 			body := p.parseBlock()
-			body.Location.Begin = ThenElse_end
+			body.Location.Begin = ThenElse.Location.End
 			elsebody = body
 		}
 
 		end = p.snapshot()
 
-		if hasEnd := p.expectMatchEndAndConsume(lex.ReservedEnd, ThenElse_type, ThenElse_begin); elsebody != nil {
+		if hasEnd := p.expectMatchEndAndConsume(lex.ReservedEnd, ThenElse.Type, ThenElse.Location.Begin); elsebody != nil {
 			if eb, ok := elsebody.(*AstStatBlock); ok {
 				eb.HasEnd = hasEnd
 			}
@@ -452,7 +442,7 @@ func (p *Parser) parseRepeat() *AstStatRepeat {
 	body := p.parseBlock()
 	p.functionStack[len(p.functionStack)-1].LoopDepth--
 	untilPosition := p.token_location.Begin
-	hasUntil := p.expectMatchAndConsume(lex.ReservedUntil, Repeat_type, Repeat_begin, nil)
+	hasUntil := p.expectMatchEndAndConsume(lex.ReservedUntil, Repeat_type, Repeat_begin)
 	cond := p.parseExpr(0)
 
 	p.restoreLocals(localsBegin)
@@ -818,16 +808,7 @@ func (p *Parser) parseAttributeStat() AstStat {
 		return p.parseLocal(p.snapshot(), p.token_location.Begin, attributes, false)
 	}
 
-	currLex := lex.Lexeme{
-		Type: p.token_type,
-		Codepoint: p.token_codepoint,
-	}
-
-	if p.token_string != nil {
-		currLex.Data = []byte(*p.token_string)
-	}
-
-	return p.reportStatError(p.snapshot(), nil, nil, fmt.Sprintf("Expected 'function', 'local function', 'const function', 'declare function' or a function type declaration after attribute, but got %s instead", currLex.String()))
+	return p.reportStatError(p.snapshot(), nil, nil, fmt.Sprintf("Expected 'function', 'local function', 'const function', 'declare function' or a function type declaration after attribute, but got %s instead", p.get_lexeme().String()))
 }
 
 // parseExportValue parses `export local ...`, `export function ...` and `export const ...`
@@ -872,16 +853,7 @@ func (p *Parser) parseExportValue(start lex.Location, keywordPosition lex.Positi
 	}
 
 	if len(attributes) != 0 && p.token_type != lex.ReservedFunction {
-		currLex := lex.Lexeme{
-			Type: p.token_type,
-			Codepoint: p.token_codepoint,
-		}
-
-		if p.token_string != nil {
-			currLex.Data = []byte(*p.token_string)
-		}
-
-		p.report(p.token_location, fmt.Sprintf("Expected 'function' after export declaration with attribute, but got %s instead", currLex.String()))
+		p.report(p.token_location, fmt.Sprintf("Expected 'function' after export declaration with attribute, but got %s instead", p.get_lexeme().String()))
 	}
 
 	switch {
@@ -988,16 +960,7 @@ func (p *Parser) parseLocal(start lex.Location, keywordPosition lex.Position, at
 	}
 
 	if len(attributes) != 0 {
-		currLex := lex.Lexeme{
-			Type: p.token_type,
-			Codepoint: p.token_codepoint,
-		}
-
-		if p.token_string != nil {
-			currLex.Data = []byte(*p.token_string)
-		}
-
-		return p.reportStatError(p.snapshot(), nil, nil, fmt.Sprintf("Expected 'function' after local declaration with attribute, but got %s instead", currLex.String()))
+		return p.reportStatError(p.snapshot(), nil, nil, fmt.Sprintf("Expected 'function' after local declaration with attribute, but got %s instead", p.get_lexeme().String()))
 	}
 
 	p.matchRecovery['=']++

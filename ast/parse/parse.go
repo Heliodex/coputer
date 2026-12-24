@@ -424,6 +424,7 @@ func (p *Parser) fillNext() {
 		nstr := string(next.Data)
 		p.next_string = &nstr
 		p.next_aux = next.Aux
+		p.next_brace = p.lexer.PeekBraceStackTop()
 
 		if next.Type == lex.Comment || next.Type == lex.BlockComment || next.Type == lex.BrokenComment {
 			// comments are always collected: they're attached to the blocks
@@ -456,11 +457,19 @@ func (p *Parser) fillNext() {
 	// fmt.Println("filled next with type", lex.Lexeme{Type: next_type}.String())
 }
 
+// get_lexeme gives the current token, with the data its String needs to name it in an error.
 func (p *Parser) get_lexeme() lex.Lexeme {
-	return lex.Lexeme{
+	lexeme := lex.Lexeme{
 		Type: p.token_type,
 		Location: p.token_location,
+		Codepoint: p.token_codepoint,
 	}
+
+	if p.token_string != nil {
+		lexeme.Data = []byte(*p.token_string)
+	}
+
+	return lexeme
 }
 
 func (p *Parser) getprev() lex.Location {
@@ -481,6 +490,7 @@ func (p *Parser) nextLexeme() {
 	// fmt.Println("set token_string to", *token_string)
 	p.token_aux = p.next_aux
 	p.token_codepoint = p.next_codepoint
+	p.token_brace = p.next_brace
 
 	// Refill NEXT
 	p.fillNext()
@@ -581,44 +591,37 @@ func (p *Parser) report(loc lex.Location, msg string) {
 
 // checkBinaryConfusables checks for `&&', `||', `!=' confusables
 func (p *Parser) checkBinaryConfusables(limit int) *BinaryOp {
-	curr := p.get_lexeme()
-	if curr.Type != '&' && curr.Type != '|' && curr.Type != '!' {
+	var (
+		op BinaryOp
+		second lex.LexemeType
+		msg string
+	)
+
+	switch p.token_type {
+	case '&':
+		op, second, msg = BinaryOp_And, '&', "Unexpected '&&'; did you mean 'and'?"
+	case '|':
+		op, second, msg = BinaryOp_Or, '|', "Unexpected '||'; did you mean 'or'?"
+	case '!':
+		op, second, msg = BinaryOp_CompareNe, '=', "Unexpected '!='; did you mean '~='?"
+	default:
 		return nil
 	}
 
-	if start := curr.Location; curr.Type == '&' && p.next_type == '&' && curr.Location.End.Column == p.next_location.End.Column && BinaryPriority[BinaryOp_And][0] > limit {
-		p.nextLexeme()
-		p.report(lex.Location{
-			Begin: start.Begin,
-			End: p.next_location.End,
-		}, "Unexpected '&&'; did you mean 'and'?")
-
-		op := BinaryOp_And
-
-		return &op
-	} else if curr.Type == '|' && p.next_type == '|' && curr.Location.End.Column == p.next_location.End.Column && BinaryPriority[BinaryOp_Or][0] > limit {
-		p.nextLexeme()
-		p.report(lex.Location{
-			Begin: start.Begin,
-			End: p.next_location.End,
-		}, "Unexpected '||'; did you mean 'or'?")
-
-		op := BinaryOp_Or
-
-		return &op
-	} else if curr.Type == '!' && p.next_type == '=' && curr.Location.End.Column == p.next_location.End.Column && BinaryPriority[BinaryOp_CompareNe][0] > limit {
-		p.nextLexeme()
-		p.report(lex.Location{
-			Begin: start.Begin,
-			End: p.next_location.End,
-		}, "Unexpected '!='; did you mean '~='?")
-
-		op := BinaryOp_CompareNe
-
-		return &op
+	// the two characters have to be adjacent
+	if p.next_type != second || p.next_location.Begin != p.token_location.End || BinaryPriority[op][0] <= limit {
+		return nil
 	}
 
-	return nil
+	begin := p.token_location.Begin
+
+	p.nextLexeme()
+	p.report(lex.Location{
+		Begin: begin,
+		End: p.token_location.End,
+	}, msg)
+
+	return &op
 }
 
 func (p *Parser) reportExprError(location lex.Location, exprs []AstExpr, msg string) *AstExprError {
@@ -1015,15 +1018,8 @@ func (p *Parser) expectAndConsumeFail(type_ lex.LexemeType, context *string) {
 	typeString := lex.Lexeme{
 		Type: type_,
 	}.String()
-	lexLex := lex.Lexeme{
-		Codepoint: p.token_codepoint,
-	}
 
-	if p.token_string != nil {
-		lexLex.Data = []byte(*p.token_string)
-	}
-
-	if lexString := lexLex.String(); context != nil {
+	if lexString := p.get_lexeme().String(); context != nil {
 		p.report(p.snapshot(), fmt.Sprintf("Expected %s when parsing %s, got %s", typeString, *context, lexString))
 	} else {
 		p.report(p.snapshot(), fmt.Sprintf("Expected %s, got %s", typeString, lexString))
@@ -1054,16 +1050,7 @@ func (p *Parser) expectMatchAndConsumeFail(type_, begin_type lex.LexemeType, pos
 	matchString := lex.Lexeme{
 		Type: begin_type,
 	}.String()
-	currLex := lex.Lexeme{
-		Type: p.token_type,
-		Codepoint: p.token_codepoint,
-	}
-
-	if p.token_string != nil {
-		currLex.Data = []byte(*p.token_string)
-	}
-
-	currString := currLex.String()
+	currString := p.get_lexeme().String()
 
 	var xtra string
 
@@ -1072,9 +1059,9 @@ func (p *Parser) expectMatchAndConsumeFail(type_, begin_type lex.LexemeType, pos
 	}
 
 	if p.token_location.Begin.Line == position.Line {
-		p.report(p.snapshot(), fmt.Sprintf("Expected %s (to close %s at column) %d, got %s%s", typeString, matchString, position.Column+1, currString, xtra))
+		p.report(p.snapshot(), fmt.Sprintf("Expected %s (to close %s at column %d), got %s%s", typeString, matchString, position.Column+1, currString, xtra))
 	} else {
-		p.report(p.snapshot(), fmt.Sprintf("Expected %s (to close %s at line) %d, got %s%s", typeString, matchString, position.Line, currString, xtra))
+		p.report(p.snapshot(), fmt.Sprintf("Expected %s (to close %s at line %d), got %s%s", typeString, matchString, position.Line+1, currString, xtra))
 	}
 }
 
@@ -1116,17 +1103,10 @@ func (p *Parser) expectMatchAndConsume(value, begin_type lex.LexemeType, positio
 func (p *Parser) expectMatchEndAndConsume(type_, begin_type lex.LexemeType, position lex.Position) bool {
 	if p.token_type != type_ {
 		if p.suspect_type != lex.Eof && p.suspect_line > position.Line {
-			suggestionLex := lex.Lexeme{
+			suspectString := lex.Lexeme{
 				Type: p.suspect_type,
-				Codepoint: p.next_codepoint,
-			}
-
-			if p.token_string != nil {
-				suggestionLex.Data = []byte(*p.token_string)
-			}
-
-			suggestionString := suggestionLex.String()
-			suggestion := fmt.Sprintf("; did you forget to close %s at line %d?", suggestionString, position.Line+1)
+			}.String()
+			suggestion := fmt.Sprintf("; did you forget to close %s at line %d?", suspectString, p.suspect_line+1)
 
 			p.expectMatchAndConsumeFail(type_, begin_type, position, suggestion)
 		} else {
@@ -1159,32 +1139,14 @@ func (p *Parser) reportFunctionArgsError(funcExpr AstExpr, selfCall bool) AstExp
 		return p.reportExprError(funcExpr.GetLocation(), []AstExpr{funcExpr}, "Expected function call arguments after '('")
 	}
 
-	currLex := lex.Lexeme{
-		Type: p.token_type,
-		Codepoint: p.token_codepoint,
-	}
-
-	if p.token_string != nil {
-		currLex.Data = []byte(*p.token_string)
-	}
-
 	return p.reportExprError(lex.Location{
 		Begin: funcExpr.GetLocation().Begin,
 		End: p.token_location.Begin,
-	}, []AstExpr{funcExpr}, fmt.Sprintf("Expected '(', '{' or <string> when parsing function call, got %s", currLex.String()))
+	}, []AstExpr{funcExpr}, fmt.Sprintf("Expected '(', '{' or <string> when parsing function call, got %s", p.get_lexeme().String()))
 }
 
 func (p *Parser) reportNameError(context *string) {
-	currLex := lex.Lexeme{
-		Type: p.token_type,
-		Codepoint: p.token_codepoint,
-	}
-
-	if p.token_string != nil {
-		currLex.Data = []byte(*p.token_string)
-	}
-
-	if currString := currLex.String(); context != nil {
+	if currString := p.get_lexeme().String(); context != nil {
 		p.report(p.snapshot(), fmt.Sprintf("Expected identifier when parsing %s, got %s", *context, currString))
 	} else {
 		p.report(p.snapshot(), fmt.Sprintf("Expected identifier, got %s", currString))
