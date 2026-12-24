@@ -650,7 +650,8 @@ func sourceLongString(value string) string {
 	for eq := 0; ; eq++ {
 		eqs := strings.Repeat("=", eq)
 
-		if strend := "]" + eqs + "]"; !strings.Contains(value, strend) {
+		// the terminator is searched for in the whole literal, since a value ending in ] can form one early with the brackets after it
+		if strend := "]" + eqs + "]"; strings.Index(value+strend, strend) == len(value) {
 			return "[" + eqs + "[" + value + strend
 		}
 	}
