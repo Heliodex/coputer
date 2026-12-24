@@ -14,15 +14,6 @@ type (
 		Sub error
 	}
 
-	// VM internals types
-
-	OpInfo struct {
-		Mode, KMode uint8
-		HasAux bool
-	}
-
-	// Coroutine types
-
 	// Status represents the status of a coroutine.
 	Status uint8
 
@@ -38,7 +29,7 @@ type (
 		K Val
 		// KI holds the K0, K1, K2 import path components (up to 3 layers deep), used only by GETIMPORT
 		KI *[3]string
-		KC, Opcode, KMode, B, C uint8
+		KC, Opcode, B, C uint8
 		A, D int32
 		Aux uint32
 		KN bool

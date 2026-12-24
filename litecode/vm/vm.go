@@ -444,10 +444,6 @@ func call(top *int32, A int32, B, C uint8, pr *program, stack *[]Val, openUpvals
 	// fmt.Println("calling with", (*stack)[A+1:][:params-1])
 
 	start := A + 1
-	if start < 0 {
-		return fmt.Errorf("stack start index out of range: %d < 0", start)
-	}
-
 	end := params - 1 + start
 	if end > l {
 		return fmt.Errorf("stack end index out of range: %d > %d", end, len(*stack))
@@ -671,10 +667,6 @@ func execute(cl closure, stack, vargsList []Val, co *Coroutine) (r []Val, err er
 
 			if t.Readonly {
 				return nil, errReadonly
-			}
-
-			if IsNil(idx) {
-				return nil, errNilIndex
 			}
 
 			t.Set(idx, stack[i.A])

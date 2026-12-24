@@ -10,11 +10,18 @@ import (
 	. "github.com/Heliodex/coputer/litecode/types"
 )
 
-type stream struct {
-	data []byte
-	pos uint32
-	version uint8
-}
+type (
+	opInfo struct {
+		mode, kMode uint8
+		hasAux bool
+	}
+
+	stream struct {
+		data []byte
+		pos uint32
+		version uint8
+	}
+)
 
 const (
 	expectedBytecodeVersion = 14
@@ -39,467 +46,107 @@ var (
 	//		4 = AUX import
 	//		5 = AUX boolean low 1 bit
 	//		6 = AUX number low 24 bits
+	//		7 = B
 	// HasAux boolean specifies whether the instruction is followed up with an AUX word, which may be used to execute the instruction.
 
-	opList = [90]internal.OpInfo{
-		{
-			Mode: 0,
-			KMode: 0,
-			HasAux: false,
-		}, // NOP
-		{
-			Mode: 0,
-			KMode: 0,
-			HasAux: false,
-		}, // BREAK
-		{
-			Mode: 1,
-			KMode: 0,
-			HasAux: false,
-		}, // LOADNIL
-		{
-			Mode: 3,
-			KMode: 0,
-			HasAux: false,
-		}, // LOADB
-		{
-			Mode: 4,
-			KMode: 0,
-			HasAux: false,
-		}, // LOADN
-		{
-			Mode: 4,
-			KMode: 3,
-			HasAux: false,
-		}, // LOADK
-		{
-			Mode: 2,
-			KMode: 0,
-			HasAux: false,
-		}, // MOVE
-		{
-			Mode: 1,
-			KMode: 1,
-			HasAux: true,
-		}, // GETGLOBAL
-		{
-			Mode: 1,
-			KMode: 1,
-			HasAux: true,
-		}, // SETGLOBAL
-		{
-			Mode: 2,
-			KMode: 0,
-			HasAux: false,
-		}, // GETUPVAL
-		{
-			Mode: 2,
-			KMode: 0,
-			HasAux: false,
-		}, // SETUPVAL
-		{
-			Mode: 1,
-			KMode: 0,
-			HasAux: false,
-		}, // CLOSEUPVALS
-		{
-			Mode: 4,
-			KMode: 4,
-			HasAux: true,
-		}, // GETIMPORT
-		{
-			Mode: 3,
-			KMode: 0,
-			HasAux: false,
-		}, // GETTABLE
-		{
-			Mode: 3,
-			KMode: 0,
-			HasAux: false,
-		}, // SETTABLE
-		{
-			Mode: 3,
-			KMode: 1,
-			HasAux: true,
-		}, // GETTABLEKS
-		{
-			Mode: 3,
-			KMode: 1,
-			HasAux: true,
-		}, // SETTABLEKS
-		{
-			Mode: 3,
-			KMode: 0,
-			HasAux: false,
-		}, // GETTABLEN
-		{
-			Mode: 3,
-			KMode: 0,
-			HasAux: false,
-		}, // SETTABLEN
-		{
-			Mode: 4,
-			KMode: 0,
-			HasAux: false,
-		}, // NEWCLOSURE
-		{
-			Mode: 3,
-			KMode: 1,
-			HasAux: true,
-		}, // NAMECALL
-		{
-			Mode: 3,
-			KMode: 0,
-			HasAux: false,
-		}, // CALL
-		{
-			Mode: 2,
-			KMode: 0,
-			HasAux: false,
-		}, // RETURN
-		{
-			Mode: 4,
-			KMode: 0,
-			HasAux: false,
-		}, // JUMP
-		{
-			Mode: 4,
-			KMode: 0,
-			HasAux: false,
-		}, // JUMPBACK
-		{
-			Mode: 4,
-			KMode: 0,
-			HasAux: false,
-		}, // JUMPIF
-		{
-			Mode: 4,
-			KMode: 0,
-			HasAux: false,
-		}, // JUMPIFNOT
-		{
-			Mode: 4,
-			KMode: 0,
-			HasAux: true,
-		}, // JUMPIFEQ
-		{
-			Mode: 4,
-			KMode: 0,
-			HasAux: true,
-		}, // JUMPIFLE
-		{
-			Mode: 4,
-			KMode: 0,
-			HasAux: true,
-		}, // JUMPIFLT
-		{
-			Mode: 4,
-			KMode: 0,
-			HasAux: true,
-		}, // JUMPIFNOTEQ
-		{
-			Mode: 4,
-			KMode: 0,
-			HasAux: true,
-		}, // JUMPIFNOTLE
-		{
-			Mode: 4,
-			KMode: 0,
-			HasAux: true,
-		}, // JUMPIFNOTLT
-		{
-			Mode: 3,
-			KMode: 0,
-			HasAux: false,
-		}, // ADD
-		{
-			Mode: 3,
-			KMode: 0,
-			HasAux: false,
-		}, // SUB
-		{
-			Mode: 3,
-			KMode: 0,
-			HasAux: false,
-		}, // MUL
-		{
-			Mode: 3,
-			KMode: 0,
-			HasAux: false,
-		}, // DIV
-		{
-			Mode: 3,
-			KMode: 0,
-			HasAux: false,
-		}, // MOD
-		{
-			Mode: 3,
-			KMode: 0,
-			HasAux: false,
-		}, // POW
-		{
-			Mode: 3,
-			KMode: 2,
-			HasAux: false,
-		}, // ADDK
-		{
-			Mode: 3,
-			KMode: 2,
-			HasAux: false,
-		}, // SUBK
-		{
-			Mode: 3,
-			KMode: 2,
-			HasAux: false,
-		}, // MULK
-		{
-			Mode: 3,
-			KMode: 2,
-			HasAux: false,
-		}, // DIVK
-		{
-			Mode: 3,
-			KMode: 2,
-			HasAux: false,
-		}, // MODK
-		{
-			Mode: 3,
-			KMode: 2,
-			HasAux: false,
-		}, // POWK
-		{
-			Mode: 3,
-			KMode: 0,
-			HasAux: false,
-		}, // AND
-		{
-			Mode: 3,
-			KMode: 0,
-			HasAux: false,
-		}, // OR
-		{
-			Mode: 3,
-			KMode: 2,
-			HasAux: false,
-		}, // ANDK
-		{
-			Mode: 3,
-			KMode: 2,
-			HasAux: false,
-		}, // ORK
-		{
-			Mode: 3,
-			KMode: 0,
-			HasAux: false,
-		}, // CONCAT
-		{
-			Mode: 2,
-			KMode: 0,
-			HasAux: false,
-		}, // NOT
-		{
-			Mode: 2,
-			KMode: 0,
-			HasAux: false,
-		}, // MINUS
-		{
-			Mode: 2,
-			KMode: 0,
-			HasAux: false,
-		}, // LENGTH
-		{
-			Mode: 2,
-			KMode: 0,
-			HasAux: true,
-		}, // NEWTABLE
-		{
-			Mode: 4,
-			KMode: 3,
-			HasAux: false,
-		}, // DUPTABLE
-		{
-			Mode: 3,
-			KMode: 0,
-			HasAux: true,
-		}, // SETLIST
-		{
-			Mode: 4,
-			KMode: 0,
-			HasAux: false,
-		}, // FORNPREP
-		{
-			Mode: 4,
-			KMode: 0,
-			HasAux: false,
-		}, // FORNLOOP
-		{
-			Mode: 4,
-			KMode: 0,
-			HasAux: true,
-		}, // FORGLOOP
-		{
-			Mode: 4,
-			KMode: 0,
-			HasAux: false,
-		}, // FORGPREP_INEXT
-		{
-			Mode: 3,
-			KMode: 1,
-			HasAux: true,
-		}, // FASTCALL3
-		{
-			Mode: 4,
-			KMode: 0,
-			HasAux: false,
-		}, // FORGPREP_NEXT
-		{
-			Mode: 0,
-			KMode: 0,
-			HasAux: false,
-		}, // FORGLOOP_NEXT (deprecated)
-		{
-			Mode: 2,
-			KMode: 0,
-			HasAux: false,
-		}, // GETVARARGS
-		{
-			Mode: 4,
-			KMode: 3,
-			HasAux: false,
-		}, // DUPCLOSURE
-		{
-			Mode: 1,
-			KMode: 0,
-			HasAux: false,
-		}, // PREPVARARGS
-		{
-			Mode: 1,
-			KMode: 1,
-			HasAux: true,
-		}, // LOADKX
-		{
-			Mode: 5,
-			KMode: 0,
-			HasAux: false,
-		}, // JUMPX
-		{
-			Mode: 3,
-			KMode: 0,
-			HasAux: false,
-		}, // FASTCALL
-		{
-			Mode: 5,
-			KMode: 0,
-			HasAux: false,
-		}, // COVERAGE
-		{
-			Mode: 2,
-			KMode: 0,
-			HasAux: false,
-		}, // CAPTURE
-		{
-			Mode: 3,
-			KMode: 7,
-			HasAux: false,
-		}, // SUBRK
-		{
-			Mode: 3,
-			KMode: 7,
-			HasAux: false,
-		}, // DIVRK
-		{
-			Mode: 3,
-			KMode: 0,
-			HasAux: false,
-		}, // FASTCALL1
-		{
-			Mode: 3,
-			KMode: 0,
-			HasAux: true,
-		}, // FASTCALL2
-		{
-			Mode: 3,
-			KMode: 1,
-			HasAux: true,
-		}, // FASTCALL2K
-		{
-			Mode: 4,
-			KMode: 0,
-			HasAux: false,
-		}, // FORGPREP
-		{
-			Mode: 4,
-			KMode: 5,
-			HasAux: true,
-		}, // JUMPXEQKNIL
-		{
-			Mode: 4,
-			KMode: 5,
-			HasAux: true,
-		}, // JUMPXEQKB
-		{
-			Mode: 4,
-			KMode: 6,
-			HasAux: true,
-		}, // JUMPXEQKN
-		{
-			Mode: 4,
-			KMode: 6,
-			HasAux: true,
-		}, // JUMPXEQKS
-		{
-			Mode: 3,
-			KMode: 0,
-			HasAux: false,
-		}, // IDIV
-		{
-			Mode: 3,
-			KMode: 2,
-			HasAux: false,
-		}, // IDIVK
-		{
-			Mode: 3,
-			KMode: 1,
-			HasAux: true,
-		}, // GETUDATAKS
-		{
-			Mode: 3,
-			KMode: 1,
-			HasAux: true,
-		}, // SETUDATAKS
-		{
-			Mode: 3,
-			KMode: 1,
-			HasAux: true,
-		}, // NAMECALLUDATA
-		{
-			Mode: 3,
-			KMode: 1,
-			HasAux: true,
-		}, // NEWCLASSMEMBER
-		{
-			Mode: 3,
-			KMode: 0,
-			HasAux: true,
-		}, // CALLFB
-		{
-			Mode: 4,
-			KMode: 0,
-			HasAux: true,
-		}, // CMPPROTO
-		{
-			Mode: 3,
-			KMode: 0,
-			HasAux: false,
-		}, // FASTPCALL
+	opList = [90]opInfo{
+		{0, 0, false}, // NOP
+		{0, 0, false}, // BREAK
+		{1, 0, false}, // LOADNIL
+		{3, 0, false}, // LOADB
+		{4, 0, false}, // LOADN
+		{4, 3, false}, // LOADK
+		{2, 0, false}, // MOVE
+		{1, 1, true}, // GETGLOBAL
+		{1, 1, true}, // SETGLOBAL
+		{2, 0, false}, // GETUPVAL
+		{2, 0, false}, // SETUPVAL
+		{1, 0, false}, // CLOSEUPVALS
+		{4, 4, true}, // GETIMPORT
+		{3, 0, false}, // GETTABLE
+		{3, 0, false}, // SETTABLE
+		{3, 1, true}, // GETTABLEKS
+		{3, 1, true}, // SETTABLEKS
+		{3, 0, false}, // GETTABLEN
+		{3, 0, false}, // SETTABLEN
+		{4, 0, false}, // NEWCLOSURE
+		{3, 1, true}, // NAMECALL
+		{3, 0, false}, // CALL
+		{2, 0, false}, // RETURN
+		{4, 0, false}, // JUMP
+		{4, 0, false}, // JUMPBACK
+		{4, 0, false}, // JUMPIF
+		{4, 0, false}, // JUMPIFNOT
+		{4, 0, true}, // JUMPIFEQ
+		{4, 0, true}, // JUMPIFLE
+		{4, 0, true}, // JUMPIFLT
+		{4, 0, true}, // JUMPIFNOTEQ
+		{4, 0, true}, // JUMPIFNOTLE
+		{4, 0, true}, // JUMPIFNOTLT
+		{3, 0, false}, // ADD
+		{3, 0, false}, // SUB
+		{3, 0, false}, // MUL
+		{3, 0, false}, // DIV
+		{3, 0, false}, // MOD
+		{3, 0, false}, // POW
+		{3, 2, false}, // ADDK
+		{3, 2, false}, // SUBK
+		{3, 2, false}, // MULK
+		{3, 2, false}, // DIVK
+		{3, 2, false}, // MODK
+		{3, 2, false}, // POWK
+		{3, 0, false}, // AND
+		{3, 0, false}, // OR
+		{3, 2, false}, // ANDK
+		{3, 2, false}, // ORK
+		{3, 0, false}, // CONCAT
+		{2, 0, false}, // NOT
+		{2, 0, false}, // MINUS
+		{2, 0, false}, // LENGTH
+		{2, 0, true}, // NEWTABLE
+		{4, 3, false}, // DUPTABLE
+		{3, 0, true}, // SETLIST
+		{4, 0, false}, // FORNPREP
+		{4, 0, false}, // FORNLOOP
+		{4, 0, true}, // FORGLOOP
+		{4, 0, false}, // FORGPREP_INEXT
+		{3, 1, true}, // FASTCALL3
+		{4, 0, false}, // FORGPREP_NEXT
+		{0, 0, false}, // FORGLOOP_NEXT (deprecated)
+		{2, 0, false}, // GETVARARGS
+		{4, 3, false}, // DUPCLOSURE
+		{1, 0, false}, // PREPVARARGS
+		{1, 1, true}, // LOADKX
+		{5, 0, false}, // JUMPX
+		{3, 0, false}, // FASTCALL
+		{5, 0, false}, // COVERAGE
+		{2, 0, false}, // CAPTURE
+		{3, 7, false}, // SUBRK
+		{3, 7, false}, // DIVRK
+		{3, 0, false}, // FASTCALL1
+		{3, 0, true}, // FASTCALL2
+		{3, 1, true}, // FASTCALL2K
+		{4, 0, false}, // FORGPREP
+		{4, 5, true}, // JUMPXEQKNIL
+		{4, 5, true}, // JUMPXEQKB
+		{4, 6, true}, // JUMPXEQKN
+		{4, 6, true}, // JUMPXEQKS
+		{3, 0, false}, // IDIV
+		{3, 2, false}, // IDIVK
+		{3, 1, true}, // GETUDATAKS
+		{3, 1, true}, // SETUDATAKS
+		{3, 1, true}, // NAMECALLUDATA
+		{3, 1, true}, // NEWCLASSMEMBER
+		{3, 0, true}, // CALLFB
+		{4, 0, true}, // CMPPROTO
+		{3, 0, false}, // FASTPCALL
 	}
 	errUnsupportedVersion = errors.New("bytecode version mismatch")
 	errUnsupportedTypesVersion = errors.New("bytecode type version mismatch")
 )
 
 func checkkmode(i *internal.Inst, k []Val) error {
-	// fmt.Println("AUX:", i.Aux, "KMODE:", i.KMode)
-	switch aux := i.Aux; i.KMode {
+	switch aux, kMode := i.Aux, opList[i.Opcode].kMode; kMode {
 	case 0:
 		// lel2
 	case 1: // AUX
@@ -568,7 +215,7 @@ func checkkmode(i *internal.Inst, k []Val) error {
 	case 7: // B
 		i.K = k[i.B]
 	default:
-		return fmt.Errorf("unknown KMode %d", i.KMode)
+		return fmt.Errorf("unknown KMode %d", kMode)
 	}
 
 	// fmt.Println("K:", i.K)
@@ -664,11 +311,10 @@ func (s *stream) readInst(code *[]internal.Inst) (bool, error) {
 	opinfo := opList[opcode]
 	i := internal.Inst{
 		Opcode: opcode,
-		KMode: opinfo.KMode,
 	}
 
 	// value >>= 8 // uint24 I guess
-	switch opinfo.Mode {
+	switch opinfo.mode {
 	case 5: // other A lol
 		if i.A = int32(value >> 8); i.A >= 0x800_000 { // why no arbitrary width integers, go
 			i.A -= 0x1000_000
@@ -686,11 +332,11 @@ func (s *stream) readInst(code *[]internal.Inst) (bool, error) {
 		i.A = int32(uint8(value >> 8)) // 8 bit
 	case 0:
 	default:
-		return false, fmt.Errorf("unknown instruction mode %d", opinfo.Mode)
+		return false, fmt.Errorf("unknown instruction mode %d", opinfo.mode)
 	}
 
 	// fmt.Println("Opcode:", opcode, "A:", i.A, "B:", i.B, "C:", i.C, "D:", i.D)
-	if !opinfo.HasAux {
+	if !opinfo.hasAux {
 		*code = append(*code, i)
 
 		return false, nil
@@ -908,7 +554,7 @@ func (s *stream) readProto(stringList []string) (p *internal.Proto, err error) {
 
 	// -- 2nd pass to replace constant references in the instruction
 	for i := range sizecode {
-		// fmt.Println("Checking inst - aux:", p.Code[i].Aux, "kmode:", p.Code[i].KMode)
+		// fmt.Println("Checking inst - aux:", p.Code[i].Aux)
 		if err := checkkmode(&p.Code[i], K); err != nil {
 			return nil, fmt.Errorf("checkkmode %d: %w", i, err)
 		}
