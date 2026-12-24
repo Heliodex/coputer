@@ -72,7 +72,7 @@ func startCoroutine(co *Coroutine, args []Val) {
 	defer func() {
 		// a panic in any goroutine would stop the whole process, including every other program
 		if p := recover(); p != nil {
-			y = internal.Yield{
+			y = {
 				Err: fmt.Errorf("internal error: %v", p),
 			}
 		} else if co.err != nil {

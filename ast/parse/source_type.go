@@ -226,11 +226,11 @@ func sourceTypeTableInline(indexer *AstTableIndexer, props []AstTableProp) strin
 	var entries []entry
 
 	if indexer != nil {
-		entries = append(entries, entry{indexer.Source(), indexer.Separator})
+		entries = append(entries, {indexer.Source(), indexer.Separator})
 	}
 
 	for i := range props {
-		entries = append(entries, entry{props[i].Source(), props[i].Separator})
+		entries = append(entries, {props[i].Source(), props[i].Separator})
 	}
 
 	parts := make([]string, len(entries))
@@ -271,7 +271,7 @@ func sourceTypeTableItems(indexer *AstTableIndexer, props []AstTableProp, commen
 	entries := make([]sourceTypeTableEntry, 0, len(props)+1)
 
 	if indexer != nil {
-		entries = append(entries, sourceTypeTableEntry{
+		entries = append(entries, {
 			start: indexer.Location.Begin,
 			end: indexer.Location.End,
 			src: indexer.Source(),
@@ -281,7 +281,7 @@ func sourceTypeTableItems(indexer *AstTableIndexer, props []AstTableProp, commen
 	}
 
 	for i := range props {
-		entries = append(entries, sourceTypeTableEntry{
+		entries = append(entries, {
 			start: sourceTypeTableStart(props[i]),
 			end: sourceTypeTableEnd(props[i]),
 			src: props[i].Source(),

@@ -118,7 +118,7 @@ func TestErrorsMatchLuau(t *testing.T) {
 			[]string{"0,3 - 0,10 'export' may only be applied to top-level statements"},
 		},
 	} {
-		_, res := Parse(test.src, Options{})
+		_, res := Parse(test.src, {})
 
 		var errors []string
 
@@ -133,7 +133,7 @@ func TestErrorsMatchLuau(t *testing.T) {
 }
 
 func TestFatalErrors(t *testing.T) {
-	ok, res := Parse("x = "+strings.Repeat("(", RecursionLimit+1), Options{})
+	ok, res := Parse("x = "+strings.Repeat("(", RecursionLimit+1), {})
 	if ok || len(res.Errors) != 1 || !strings.HasPrefix(res.Errors[0].Message, "Exceeded allowed recursion depth; simplify your expression") {
 		t.Errorf("expected only a recursion depth error, got %v", res.Errors)
 	}
@@ -143,11 +143,11 @@ func TestFatalErrors(t *testing.T) {
 		t.Error("expected a printable result")
 	}
 
-	if ok, res = Parse(strings.Repeat("do ", RecursionLimit+1), Options{}); ok || !strings.HasPrefix(res.Errors[0].Message, "Exceeded allowed recursion depth; simplify your block") {
+	if ok, res = Parse(strings.Repeat("do ", RecursionLimit+1), {}); ok || !strings.HasPrefix(res.Errors[0].Message, "Exceeded allowed recursion depth; simplify your block") {
 		t.Errorf("expected a recursion depth error for nested blocks, got %v", res.Errors)
 	}
 
-	_, res = Parse(strings.Repeat("local\n1\n", ErrorLimit), Options{})
+	_, res = Parse(strings.Repeat("local\n1\n", ErrorLimit), {})
 
 	if last := res.Errors[len(res.Errors)-1]; len(res.Errors) != ErrorLimit+1 || last.Message != fmt.Sprintf("Reached error limit (%d)", ErrorLimit) {
 		t.Errorf("expected the last error to report the error limit, got %d errors ending in %q", len(res.Errors), last.Message)
@@ -155,7 +155,7 @@ func TestFatalErrors(t *testing.T) {
 }
 
 func TestHotComments(t *testing.T) {
-	_, res := Parse("--!strict \nlocal x --!native\n", Options{})
+	_, res := Parse("--!strict \nlocal x --!native\n", {})
 	if len(res.HotComments) != 2 {
 		t.Fatalf("expected 2 hot comments, got %v", res.HotComments)
 	}
@@ -176,7 +176,7 @@ func TestLongTypes(t *testing.T) {
 		"type A = (" + strings.Repeat("(a), ", RecursionLimit) + "b) -> ()",
 		"type A = B<" + strings.Repeat("{a}, ", RecursionLimit) + "b>",
 	} {
-		if ok, res := Parse(src, Options{}); !ok {
+		if ok, res := Parse(src, {}); !ok {
 			t.Errorf("%.20q...: %v", src, res.Errors)
 		}
 	}
@@ -187,7 +187,7 @@ func TestLongTypes(t *testing.T) {
 func parseOne[T any](t *testing.T, src string) (T, Result) {
 	t.Helper()
 
-	_, res := Parse(src, Options{
+	_, res := Parse(src, {
 		StoreCstData: true,
 	})
 	if len(res.Root.Body) == 0 {

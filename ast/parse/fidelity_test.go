@@ -12,7 +12,7 @@ func checkFidelity(t *testing.T, cases []fidelityCase) {
 	t.Helper()
 
 	minify := func(src string) (string, error) {
-		ok, res := Parse(src, Options{})
+		ok, res := Parse(src, {})
 		if !ok {
 			return "", parseErrors(res.Errors)
 		}
@@ -50,7 +50,7 @@ func checkFidelity(t *testing.T, cases []fidelityCase) {
 
 // TestArrayTypeAccess checks that an array type with a read or write indexer keeps its keyword.
 func TestArrayTypeAccess(t *testing.T) {
-	checkFidelity(t, []fidelityCase{
+	checkFidelity(t, {
 		{
 			name: "read and write",
 			src: "type A = { [number]: string }",
@@ -74,7 +74,7 @@ func TestArrayTypeAccess(t *testing.T) {
 
 // TestCastBeforeLessThan checks that a cast at the end of the left operand of < is closed off by parentheses, since its type would otherwise take the < as the start of its type arguments.
 func TestCastBeforeLessThan(t *testing.T) {
-	checkFidelity(t, []fidelityCase{
+	checkFidelity(t, {
 		{
 			name: "a cast",
 			src: "f((a :: number) < b)",
@@ -110,7 +110,7 @@ func TestCastBeforeLessThan(t *testing.T) {
 
 // TestDependentRequiresKeepOrder checks that requires that depend on their order aren't sorted.
 func TestDependentRequiresKeepOrder(t *testing.T) {
-	checkFidelity(t, []fidelityCase{
+	checkFidelity(t, {
 		{
 			name: "a require using another",
 			src: "local Z = require(script.Z)\nlocal A = require(Z.A)",
@@ -131,7 +131,7 @@ func TestDependentRequiresKeepOrder(t *testing.T) {
 
 // TestInterpolatedTable checks that a table in an interpolated string is kept apart from the brace before it, since Luau rejects double braces.
 func TestInterpolatedTable(t *testing.T) {
-	checkFidelity(t, []fidelityCase{
+	checkFidelity(t, {
 		{
 			name: "a table",
 			src: "f(`a{ {1} }b`)",
@@ -143,7 +143,7 @@ func TestInterpolatedTable(t *testing.T) {
 
 // TestLocalFunctionScope checks that a function using an outer variable with its own name isn't rewritten as a declaration, which would make it call itself.
 func TestLocalFunctionScope(t *testing.T) {
-	checkFidelity(t, []fidelityCase{
+	checkFidelity(t, {
 		{
 			name: "a global",
 			src: "local print = function(x) print(x) end",
@@ -164,7 +164,7 @@ func TestLocalFunctionScope(t *testing.T) {
 
 // TestLongBracketTerminators checks that the content of a raw string or block comment ending in a bracket doesn't close it early.
 func TestLongBracketTerminators(t *testing.T) {
-	checkFidelity(t, []fidelityCase{
+	checkFidelity(t, {
 		{
 			name: "a raw string ending in a bracket",
 			src: "local x = [=[a]]=]",
@@ -187,7 +187,7 @@ func TestLongBracketTerminators(t *testing.T) {
 
 // TestMinifyStatementCalls checks that a minified statement ending in a call without parentheses isn't merged with the one after it.
 func TestMinifyStatementCalls(t *testing.T) {
-	checkFidelity(t, []fidelityCase{
+	checkFidelity(t, {
 		{
 			name: "a string call",
 			src: "f \"x\";\n(a or b)()",
@@ -213,7 +213,7 @@ func TestMinifyStatementCalls(t *testing.T) {
 
 // TestMinifyVarargConcat checks that a concatenation with ... isn't merged into one token.
 func TestMinifyVarargConcat(t *testing.T) {
-	checkFidelity(t, []fidelityCase{
+	checkFidelity(t, {
 		{
 			name: "on each side",
 			src: "f(... .. a .. ...)",
@@ -224,7 +224,7 @@ func TestMinifyVarargConcat(t *testing.T) {
 
 // TestStatementsStaySeparate checks that statements brought together by formatting aren't parsed as one call.
 func TestStatementsStaySeparate(t *testing.T) {
-	checkFidelity(t, []fidelityCase{
+	checkFidelity(t, {
 		{
 			name: "an empty block between them",
 			src: "local x = f do end (a or b)()",
@@ -256,7 +256,7 @@ func TestStatementsStaySeparate(t *testing.T) {
 
 // TestTypeTableStringKeys checks that a type table key that isn't a valid identifier stays a string key.
 func TestTypeTableStringKeys(t *testing.T) {
-	checkFidelity(t, []fidelityCase{
+	checkFidelity(t, {
 		{
 			name: "string keys",
 			src: `type T = { ["a b"]: number, ["end"]: string, ["c"]: any, read ["1"]: nil }`,
@@ -268,7 +268,7 @@ func TestTypeTableStringKeys(t *testing.T) {
 
 // TestWindowsLineEndings checks that a file with Windows line endings is written with one kind of line ending.
 func TestWindowsLineEndings(t *testing.T) {
-	checkFidelity(t, []fidelityCase{
+	checkFidelity(t, {
 		{
 			name: "comments and strings",
 			src: "f() -- a\r\n--[[ b\r\nc ]]\r\nlocal x = [[\r\na\r\nb]]\r\n",

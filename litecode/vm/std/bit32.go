@@ -12,7 +12,7 @@ const (
 	nbits = 32
 )
 
-var Libbit32 = NewLib([]Function{
+var Libbit32 = NewLib({
 	MakeFn("arshift", bit32_arshift),
 	MakeFn("band", bit32_band),
 	MakeFn("bnot", bit32_bnot),

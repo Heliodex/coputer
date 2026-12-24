@@ -100,13 +100,13 @@ func TestUnbundleInvalid(t *testing.T) {
 		"length past end": {5, 1, 2},
 		"length overflow": append(binary.AppendUvarint(nil, 1<<64-1), 1, 2),
 		"length unterminated": {0x80},
-		"length over 64 bits": bytes.Repeat([]byte{0xff}, 11),
+		"length over 64 bits": bytes.Repeat({0xff}, 11),
 		"parent path": appendFile(t, nil, "../main.luau", nil),
 		"nested parent path": appendFile(t, nil, "a/../../main.luau", nil),
 		"absolute path": appendFile(t, nil, "/main.luau", nil),
 		"empty path": appendFile(t, nil, "", nil),
 		"too large": appendFile(t, nil, EntrypointFilename, make([]byte, MaxUnbundledSize+1)),
-		"too large together": appendFile(t, appendFile(t, nil, EntrypointFilename, make([]byte, MaxUnbundledSize)), "a.luau", []byte{1}),
+		"too large together": appendFile(t, appendFile(t, nil, EntrypointFilename, make([]byte, MaxUnbundledSize)), "a.luau", {1}),
 	}
 
 	for name, b := range bundles {

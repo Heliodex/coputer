@@ -53,7 +53,7 @@ func checkSources(t *testing.T, cases []sourceCase) {
 
 // TestSourceKeepsMeaning checks the parts of a program that a careless conversion loses or breaks.
 func TestSourceKeepsMeaning(t *testing.T) {
-	checkSources(t, []sourceCase{
+	checkSources(t, {
 		{
 			"declared types",
 			"const x: number = 1\nlocal function f(a: b.C, ...: string): ...any\n\treturn a\nend",
@@ -96,7 +96,7 @@ func TestSourceKeepsMeaning(t *testing.T) {
 
 // TestSourceStrings checks that strings keep their value through luau-ast's JSON and back to source.
 func TestSourceStrings(t *testing.T) {
-	checkSources(t, []sourceCase{
+	checkSources(t, {
 		{"escapes", `local x = "a\tb\n\\n\"\0\0001\127\255é"`, `local x = 'a\tb\n\\n"\0\0001\127\255é'`},
 		{"a backslash before a u", `local x = "\\u0041"`, `local x = "\\u0041"`},
 		{

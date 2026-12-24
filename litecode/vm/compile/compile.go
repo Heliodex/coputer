@@ -6,7 +6,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"sync"
 
 	"github.com/Heliodex/coputer/litecode/internal"
 	. "github.com/Heliodex/coputer/litecode/types"
@@ -25,8 +24,8 @@ var errOutsideRoot = errors.New("path is outside the program's directory")
 
 // MakeCompiler creates a new compiler with the given optimisation level.
 func MakeCompiler(o uint8) Compiler {
-	return Compiler{
-		Cache: &sync.Map{},
+	return {
+		Cache: {},
 		O: o,
 	}
 }
@@ -95,7 +94,7 @@ func Compile(c Compiler, path string) (p Program, err error) {
 		c.Root = filepath.Dir(dp.Dbgpath)
 	}
 
-	return Program{
+	return {
 		Deserpath: dp,
 		Filepath: path,
 		Compiler: c,

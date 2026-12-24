@@ -21,7 +21,7 @@ func (sk SK) TLS() (cert tls.Certificate, err error) {
 
 	esk, err := ecdsa.ParseRawPrivateKey(elliptic.P384(), raw[:])
 	if err != nil {
-		return tls.Certificate{}, fmt.Errorf("derive ECDSA key: %v", err)
+		return {}, fmt.Errorf("derive ECDSA key: %v", err)
 	}
 
 	notBefore := time.Now()
@@ -29,7 +29,7 @@ func (sk SK) TLS() (cert tls.Certificate, err error) {
 
 	serialNumber, err := rand.Int(rand.Reader, (&big.Int{}).Lsh(big.NewInt(1), 128))
 	if err != nil {
-		return tls.Certificate{}, fmt.Errorf("generate serial number: %v", err)
+		return {}, fmt.Errorf("generate serial number: %v", err)
 	}
 
 	template := &x509.Certificate{
@@ -47,11 +47,11 @@ func (sk SK) TLS() (cert tls.Certificate, err error) {
 
 	der, err := x509.CreateCertificate(rand.Reader, template, template, &esk.PublicKey, esk)
 	if err != nil {
-		return tls.Certificate{}, fmt.Errorf("create X.509 certificate: %v", err)
+		return {}, fmt.Errorf("create X.509 certificate: %v", err)
 	}
 
-	return tls.Certificate{
-		Certificate: [][]byte{der},
+	return {
+		Certificate: {der},
 		PrivateKey: esk,
 	}, nil
 }

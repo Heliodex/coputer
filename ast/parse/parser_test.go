@@ -22,7 +22,7 @@ func TestConcurrentParse(t *testing.T) {
 		src := sources[i%len(sources)]
 
 		wg.Go(func() {
-			if ok, res := Parse(src, Options{}); !ok {
+			if ok, res := Parse(src, {}); !ok {
 				t.Errorf("parse failed for %q: %v", src, res.Errors)
 			}
 		})

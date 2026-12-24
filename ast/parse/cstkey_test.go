@@ -4,7 +4,7 @@ import "testing"
 
 // TestCstTableSeparators checks that the CST of a table records each item's separator, a comma or a semicolon, and that a table parses without a CST panicking when no CST data is asked for.
 func TestCstTableSeparators(t *testing.T) {
-	ok, res := Parse("local t = {1, 2; 3,}\n", Options{
+	ok, res := Parse("local t = {1, 2; 3,}\n", {
 		StoreCstData: true,
 	})
 	if !ok {
@@ -44,7 +44,7 @@ func TestCstTableSeparators(t *testing.T) {
 		t.Error("expected the second item to be followed by a semicolon")
 	}
 
-	if ok, _ := Parse("local t = {1, 2}\n", Options{}); !ok {
+	if ok, _ := Parse("local t = {1, 2}\n", {}); !ok {
 		t.Error("expected a table to parse without CST data")
 	}
 }

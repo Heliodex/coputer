@@ -47,7 +47,7 @@ func (a *Args) invalidArg(n int, reason string) error {
 // MakeFn creates a new function with a given name and body. Functions created by MakeFn can be added to a library using NewLib.
 func MakeFn(name string, f func(Args) ([]Val, error)) Function {
 	return fn(name, func(co *Coroutine, vargs ...Val) ([]Val, error) {
-		return f(Args{
+		return f({
 			Co: co,
 			List: vargs,
 			Name: name,
@@ -70,7 +70,7 @@ func NewLib(functions []Function, other ...map[string]Val) *Table {
 		}
 	}
 
-	return &Table{
+	return {
 		Hash: hash,
 		Readonly: true,
 	}

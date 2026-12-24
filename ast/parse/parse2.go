@@ -7,8 +7,8 @@ import "github.com/Heliodex/coputer/ast/lex"
 // parse resets the parser state and parses the whole source, storing the root block in p.parseRoot.
 func (p *Parser) parse() {
 	p.token_type = lex.Eof
-	p.token_location = lex.Location{}
-	p.prev_location = lex.Location{}
+	p.token_location = {}
+	p.prev_location = {}
 	p.token_string = nil
 	p.token_aux = nil
 	p.token_codepoint = nil
@@ -17,22 +17,22 @@ func (p *Parser) parse() {
 	p.pendingComments = nil
 	p.hotcomments = nil
 	p.parseErrors = nil
-	p.cstNodes = map[CstKey]CstNode{}
-	p.declaredExportBindings = map[string]lex.Location{}
+	p.cstNodes = {}
+	p.declaredExportBindings = {}
 	p.hasModuleReturn = false
 	p.hotcommentHeader = true
 	p.suspect_type = lex.Eof
 	p.suspect_line = 0
-	p.matchRecovery = [lex.Reserved_END]int{}
+	p.matchRecovery = {}
 	p.matchRecovery[lex.Eof] = 1
-	p.functionStack = []FunctionState{
+	p.functionStack = {
 		{
 			Vararg: true,
 			LoopDepth: 0,
 		},
 	}
 	p.localStack = nil
-	p.localMap = map[string]*AstLocal{}
+	p.localMap = {}
 
 	p.fillNext()
 	p.nextLexeme()
@@ -87,7 +87,7 @@ func Parse(src string, opts Options) (bool, Result) {
 		commentLocations = p.commentLocations
 	}
 
-	return len(p.parseErrors) == 0, Result{
+	return len(p.parseErrors) == 0, {
 		Root: rootBlock,
 		CommentLocations: commentLocations,
 		HotComments: p.hotcomments,

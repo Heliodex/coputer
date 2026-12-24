@@ -75,11 +75,11 @@ func appendName(b []byte, name string) ([]byte, error) {
 }
 
 func (m mHi) Serialise() ([]byte, error) {
-	return []byte{tHi}, nil
+	return {tHi}, nil
 }
 
 func (m mStore) Serialise() ([]byte, error) {
-	b, err := appendName([]byte{tStore}, m.Name)
+	b, err := appendName({tStore}, m.Name)
 	if err != nil {
 		return nil, err
 	}
@@ -109,7 +109,7 @@ func readName(b []byte) (name string, rest []byte, err error) {
 
 func readRunHeader(body []byte) (ptype ProgramType, pk keys.PK, name string, rest []byte, err error) {
 	if len(body) < 1+keys.PKSize {
-		return 0, keys.PK{}, "", nil, errors.New("message too short")
+		return 0, {}, "", nil, errors.New("message too short")
 	}
 
 	ptype, rest = ProgramType(body[0]), body[1:]

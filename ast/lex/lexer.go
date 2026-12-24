@@ -46,8 +46,8 @@ func (t *AstNameTable) getOrAddWithType(name []byte) (r NameTypePair) {
 		return entry
 	}
 
-	r = NameTypePair{
-		Name: AstName{
+	r = {
+		Name: {
 			Value: sn,
 		},
 		Type: Name,
@@ -62,7 +62,7 @@ func (t *AstNameTable) getWithType(name []byte) NameTypePair {
 		return entry
 	}
 
-	return NameTypePair{AstName{}, Name}
+	return {{}, Name}
 }
 
 func LUAU_ASSERT(condition bool) {
@@ -144,7 +144,7 @@ func (l *Lexer) fixupMultilineString(data *[]byte) {
 		src = src[1:]
 	}
 
-	*data = bytes.ReplaceAll(src, []byte("\r\n"), []byte{'\n'})
+	*data = bytes.ReplaceAll(src, []byte("\r\n"), {'\n'})
 }
 
 // FixupMultilineString normalizes newlines in a raw/multiline string.
@@ -174,7 +174,7 @@ func (l *Lexer) peekch0() byte {
 }
 
 func (l *Lexer) position() Position {
-	return Position{l.line, l.offset - l.lineOffset}
+	return {l.line, l.offset - l.lineOffset}
 }
 
 func (l *Lexer) readBackslashInString() {
@@ -206,8 +206,8 @@ func (l *Lexer) readInterpolatedStringSection(start Position, formatType, endTyp
 	for l.peekch0() != '`' {
 		switch l.peekch0() {
 		case 0, '\n', '\r':
-			return Lexeme{
-				Location: Location{start, l.position()},
+			return {
+				Location: {start, l.position()},
 				Type: BrokenString,
 			}
 		case '\\':
@@ -240,8 +240,8 @@ func (l *Lexer) readInterpolatedStringSection(start Position, formatType, endTyp
 
 			l.consume()
 
-			return Lexeme{
-				Location: Location{start, l.position()},
+			return {
+				Location: {start, l.position()},
 				Type: formatType,
 				Data: l.buffer[startOffset : l.offset-1],
 				rest: l.buffer[l.offset-1:],
@@ -253,8 +253,8 @@ func (l *Lexer) readInterpolatedStringSection(start Position, formatType, endTyp
 
 	l.consume()
 
-	return Lexeme{
-		Location: Location{start, l.position()},
+	return {
+		Location: {start, l.position()},
 		Type: endType,
 		Data: l.buffer[startOffset : l.offset-1],
 		rest: l.buffer[l.offset-1:],
@@ -317,8 +317,8 @@ func (l *Lexer) readNumber(start Position, startOffset uint32) Lexeme {
 		l.consume()
 	}
 
-	return Lexeme{
-		Location: Location{start, l.position()},
+	return {
+		Location: {start, l.position()},
 		Type: Number,
 		Data: l.buffer[startOffset:l.offset],
 		rest: l.buffer[l.offset:],
@@ -337,8 +337,8 @@ func (l *Lexer) readQuotedString() Lexeme {
 	for l.peekch0() != delimiter {
 		switch l.peekch0() {
 		case 0, '\n', '\r':
-			return Lexeme{
-				Location: Location{start, l.position()},
+			return {
+				Location: {start, l.position()},
 				Type: BrokenString,
 			}
 		case '\\':
@@ -356,8 +356,8 @@ func (l *Lexer) readQuotedString() Lexeme {
 		aux = 1
 	}
 
-	return Lexeme{
-		Location: Location{start, l.position()},
+	return {
+		Location: {start, l.position()},
 		Type: QuotedString,
 		Data: l.buffer[startOffset : l.offset-1],
 		rest: l.buffer[l.offset-1:],
@@ -388,8 +388,8 @@ func (l *Lexer) readUtf8Error() Lexeme {
 	} else {
 		l.consume()
 
-		return Lexeme{
-			Location: Location{start, l.position()},
+		return {
+			Location: {start, l.position()},
 			Type: BrokenUnicode,
 		}
 	}
@@ -398,8 +398,8 @@ func (l *Lexer) readUtf8Error() Lexeme {
 
 	for range size - 1 {
 		if l.peekch0()&0b11000000 != 0b10000000 {
-			return Lexeme{
-				Location: Location{start, l.position()},
+			return {
+				Location: {start, l.position()},
 				Type: BrokenUnicode,
 			}
 		}
@@ -411,8 +411,8 @@ func (l *Lexer) readUtf8Error() Lexeme {
 	}
 
 	// ?
-	return Lexeme{
-		Location: Location{start, l.position()},
+	return {
+		Location: {start, l.position()},
 		Type: BrokenUnicode,
 		Codepoint: &codepoint,
 	}
@@ -461,8 +461,8 @@ func (l *Lexer) readLongString(start Position, sep int, ok, broken LexemeType) L
 
 				LUAU_ASSERT(endOffset >= startOffset)
 
-				return Lexeme{
-					Location: Location{start, l.position()},
+				return {
+					Location: {start, l.position()},
 					Type: ok,
 					Data: l.buffer[startOffset:endOffset],
 					rest: l.buffer[endOffset:],
@@ -474,8 +474,8 @@ func (l *Lexer) readLongString(start Position, sep int, ok, broken LexemeType) L
 		}
 	}
 
-	return Lexeme{
-		Location: Location{start, l.position()},
+	return {
+		Location: {start, l.position()},
 		Type: broken,
 	}
 }
@@ -500,8 +500,8 @@ func (l *Lexer) readCommentBody() Lexeme {
 		l.consume()
 	}
 
-	return Lexeme{
-		Location: Location{start, l.position()},
+	return {
+		Location: {start, l.position()},
 		Type: Comment,
 		Data: l.buffer[startOffset:l.offset],
 		rest: l.buffer[l.offset:],
@@ -513,9 +513,9 @@ func (l Location) String() string {
 }
 
 func LocationLen(start Position, l uint32) Location {
-	return Location{
+	return {
 		Begin: start,
-		End: Position{
+		End: {
 			Line: start.Line,
 			Column: start.Column + l,
 		},
@@ -529,7 +529,7 @@ func (l *Lexer) readOperator(start Position, second byte, double LexemeType) Lex
 	l.consume()
 
 	if l.peekch0() != second {
-		return Lexeme{
+		return {
 			Location: LocationLen(start, 1),
 			Type: LexemeType(first),
 		}
@@ -537,7 +537,7 @@ func (l *Lexer) readOperator(start Position, second byte, double LexemeType) Lex
 
 	l.consume()
 
-	return Lexeme{
+	return {
 		Location: LocationLen(start, 2),
 		Type: double,
 	}
@@ -548,7 +548,7 @@ func (l *Lexer) readNext() Lexeme {
 
 	switch l.peekch0() {
 	case 0:
-		return Lexeme{
+		return {
 			Location: LocationLen(start, 0),
 			Type: Eof,
 		}
@@ -558,7 +558,7 @@ func (l *Lexer) readNext() Lexeme {
 			l.consume()
 			l.consume()
 
-			return Lexeme{
+			return {
 				Location: LocationLen(start, 2),
 				Type: SkinnyArrow,
 			}
@@ -566,7 +566,7 @@ func (l *Lexer) readNext() Lexeme {
 			l.consume()
 			l.consume()
 
-			return Lexeme{
+			return {
 				Location: LocationLen(start, 2),
 				Type: SubAssign,
 			}
@@ -576,7 +576,7 @@ func (l *Lexer) readNext() Lexeme {
 
 		l.consume()
 
-		return Lexeme{
+		return {
 			Location: LocationLen(start, 1),
 			Type: '-',
 		}
@@ -587,14 +587,14 @@ func (l *Lexer) readNext() Lexeme {
 		}
 
 		if sep == -1 {
-			return Lexeme{
+			return {
 				Location: LocationLen(start, 1),
 				Type: '[',
 			}
 		}
 
-		return Lexeme{
-			Location: Location{start, l.position()},
+		return {
+			Location: {start, l.position()},
 			Type: BrokenString,
 		}
 	case '{':
@@ -604,7 +604,7 @@ func (l *Lexer) readNext() Lexeme {
 			l.braceStack = append(l.braceStack, Normal)
 		}
 
-		return Lexeme{
+		return {
 			Location: LocationLen(start, 1),
 			Type: '{',
 		}
@@ -612,7 +612,7 @@ func (l *Lexer) readNext() Lexeme {
 		l.consume()
 
 		if len(l.braceStack) == 0 {
-			return Lexeme{
+			return {
 				Location: LocationLen(start, 1),
 				Type: '}',
 			}
@@ -622,7 +622,7 @@ func (l *Lexer) readNext() Lexeme {
 		l.braceStack = l.braceStack[:len(l.braceStack)-1]
 
 		if braceStackTop != InterpolatedString {
-			return Lexeme{
+			return {
 				Location: LocationLen(start, 1),
 				Type: '}',
 			}
@@ -651,20 +651,20 @@ func (l *Lexer) readNext() Lexeme {
 			case '.':
 				l.consume()
 
-				return Lexeme{
+				return {
 					Location: LocationLen(start, 3),
 					Type: Dot3,
 				}
 			case '=':
 				l.consume()
 
-				return Lexeme{
+				return {
 					Location: LocationLen(start, 3),
 					Type: ConcatAssign,
 				}
 			}
 
-			return Lexeme{
+			return {
 				Location: LocationLen(start, 2),
 				Type: Dot2,
 			}
@@ -674,7 +674,7 @@ func (l *Lexer) readNext() Lexeme {
 			return l.readNumber(start, l.offset-1)
 		}
 
-		return Lexeme{
+		return {
 			Location: LocationLen(start, 1),
 			Type: '.',
 		}
@@ -687,7 +687,7 @@ func (l *Lexer) readNext() Lexeme {
 		case '=':
 			l.consume()
 
-			return Lexeme{
+			return {
 				Location: LocationLen(start, 2),
 				Type: DivAssign,
 			}
@@ -697,19 +697,19 @@ func (l *Lexer) readNext() Lexeme {
 			if l.peekch0() == '=' {
 				l.consume()
 
-				return Lexeme{
+				return {
 					Location: LocationLen(start, 3),
 					Type: FloorDivAssign,
 				}
 			}
 
-			return Lexeme{
+			return {
 				Location: LocationLen(start, 2),
 				Type: FloorDiv,
 			}
 		}
 
-		return Lexeme{
+		return {
 			Location: LocationLen(start, 1),
 			Type: '/',
 		}
@@ -726,7 +726,7 @@ func (l *Lexer) readNext() Lexeme {
 
 		l.consume()
 
-		return Lexeme{
+		return {
 			Location: LocationLen(start, 1),
 			Type: LexemeType(ch),
 		}
@@ -735,7 +735,7 @@ func (l *Lexer) readNext() Lexeme {
 			l.consume()
 			l.consume()
 
-			return Lexeme{
+			return {
 				Location: LocationLen(start, 2),
 				Type: AttributeOpen,
 			}
@@ -750,8 +750,8 @@ func (l *Lexer) readNext() Lexeme {
 			l.readName()
 		}
 
-		return Lexeme{
-			Location: Location{start, l.position()},
+		return {
+			Location: {start, l.position()},
 			Type: Attribute,
 			Data: l.buffer[startOffset:l.offset],
 		}
@@ -765,8 +765,8 @@ func (l *Lexer) readNext() Lexeme {
 		startOffset := l.offset
 		name := l.readName()
 
-		return Lexeme{
-			Location: Location{start, l.position()},
+		return {
+			Location: {start, l.position()},
 			Type: name.Type,
 			name: &name.Name.Value,
 			Data: l.buffer[startOffset:l.offset],
@@ -781,7 +781,7 @@ func (l *Lexer) readNext() Lexeme {
 
 	l.consume()
 
-	return Lexeme{
+	return {
 		Location: LocationLen(start, 1),
 		Type: LexemeType(ch),
 	}
@@ -859,7 +859,7 @@ func MakeAstNameTable() AstNameTable {
 func NewLexer(src string) Lexer {
 	table := MakeAstNameTable()
 
-	return Lexer{
+	return {
 		buffer: []byte(src),
 		names: table,
 		readNames: true,

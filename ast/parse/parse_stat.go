@@ -21,8 +21,8 @@ func (p *Parser) parseAttribute(attributes *Attrs) {
 
 		p.nextLexeme()
 
-		*attributes = append(*attributes, AstAttr{
-			NodeLoc: &NodeLoc{loc},
+		*attributes = append(*attributes, {
+			NodeLoc: {loc},
 			Type: type_,
 			Name: &name,
 		})
@@ -44,8 +44,8 @@ func (p *Parser) parseAttribute(attributes *Attrs) {
 		p.report(loc, "Attribute list cannot be empty")
 
 		// autocomplete expects at least one unknown attribute
-		*attributes = append(*attributes, AstAttr{
-			NodeLoc: &NodeLoc{loc},
+		*attributes = append(*attributes, {
+			NodeLoc: {loc},
 			Type: "Unknown",
 			Name: new(nameError),
 		})
@@ -71,8 +71,8 @@ func (p *Parser) parseAttribute(attributes *Attrs) {
 			}
 
 			type_ := p.validateAttribute(name.Location, name.Name.Value, *attributes, args)
-			*attributes = append(*attributes, AstAttr{
-				NodeLoc: &NodeLoc{loc},
+			*attributes = append(*attributes, {
+				NodeLoc: {loc},
 				Type: type_,
 				Args: args,
 				Name: &name.Name.Value,
@@ -108,18 +108,18 @@ func (p *Parser) parseBinding(isConst bool) Binding {
 	if nameOpt != nil {
 		bindingName = *nameOpt
 	} else {
-		bindingName = Binding{
-			Name: lex.AstName{
+		bindingName = {
+			Name: {
 				Value: nameError,
 			},
-			NodeLoc: &NodeLoc{p.snapshot()},
+			NodeLoc: {p.snapshot()},
 		}
 	}
 
 	colonPos := p.token_location.Begin
 	annotation := p.parseOptionalType()
 
-	return Binding{
+	return {
 		NodeLoc: bindingName.NodeLoc,
 		Name: bindingName.Name,
 		Annotation: annotation,
@@ -439,7 +439,7 @@ func (p *Parser) parseStat() AstStat {
 		p.nextLexeme()
 	}
 
-	return p.reportStatError(expr.GetLocation(), []AstExpr{expr}, nil, "Incomplete statement: expected assignment or a function call")
+	return p.reportStatError(expr.GetLocation(), {expr}, nil, "Incomplete statement: expected assignment or a function call")
 }
 
 func (p *Parser) parseBlockNoScope() *AstStatBlock {
@@ -461,7 +461,7 @@ func (p *Parser) parseBlockNoScope() *AstStatBlock {
 
 			loc := stat.GetLocation()
 
-			stat.SetLocation(lex.Location{
+			stat.SetLocation({
 				Begin: loc.Begin,
 				End: p.prev_location.End,
 			})
@@ -621,9 +621,9 @@ func (p *Parser) parseIfTail(start lex.Location, cond AstExpr, condLocal *AstLoc
 		}
 	}
 
-	return &AstStatIf{
-		NodeLoc: &NodeLoc{
-			lex.Location{
+	return {
+		NodeLoc: {
+			{
 				Begin: start.Begin,
 				End: end.End,
 			},
@@ -658,9 +658,9 @@ func (p *Parser) parseWhile() *AstStatWhile {
 	hasEnd := p.expectMatchEndAndConsume(lex.ReservedEnd, Do_type, Do_begin)
 	body.HasEnd = hasEnd
 
-	return &AstStatWhile{
-		NodeLoc: &NodeLoc{
-			lex.Location{
+	return {
+		NodeLoc: {
+			{
 				Begin: start.Begin,
 				End: end.End,
 			},
@@ -668,7 +668,7 @@ func (p *Parser) parseWhile() *AstStatWhile {
 		Condition: cond,
 		Body: body,
 		HasDo: hasDo,
-		DoLocation: lex.Location{
+		DoLocation: {
 			Begin: Do_begin,
 			End: Do_end,
 		},
@@ -1190,11 +1190,11 @@ func (p *Parser) parseTypeAlias(start lex.Location, exported bool, typeKeywordPo
 	if nameOpt != nil {
 		name = *nameOpt
 	} else {
-		name = Binding{
-			Name: lex.AstName{
+		name = {
+			Name: {
 				Value: nameError,
 			},
-			NodeLoc: &NodeLoc{p.snapshot()},
+			NodeLoc: {p.snapshot()},
 		}
 	}
 
@@ -1257,11 +1257,11 @@ func (p *Parser) parseTypeFunction(start lex.Location, exported bool, typeKeywor
 	if fnNameOpt != nil {
 		fnName = *fnNameOpt
 	} else {
-		fnName = Binding{
-			Name: lex.AstName{
+		fnName = {
+			Name: {
 				Value: nameError,
 			},
-			NodeLoc: &NodeLoc{p.snapshot()},
+			NodeLoc: {p.snapshot()},
 		}
 	}
 
@@ -1269,7 +1269,7 @@ func (p *Parser) parseTypeFunction(start lex.Location, exported bool, typeKeywor
 	oldTypeFunctionDepth := p.typeFunctionDepth
 	p.typeFunctionDepth = len(p.functionStack)
 	fnNameStr := fnName.Name.Value
-	body, _ := p.parseFunctionBody(false, matchFn, &fnNameStr, nil, Attrs{}, false)
+	body, _ := p.parseFunctionBody(false, matchFn, &fnNameStr, nil, {}, false)
 	p.typeFunctionDepth = oldTypeFunctionDepth
 	p.matchRecovery[lex.ReservedEnd]--
 	hasErrors := len(p.parseErrors) > errorsAtStart
@@ -1306,7 +1306,7 @@ func (p *Parser) parseFunctionBody(hasself bool, matchFunction lex.Lexeme, debug
 	var cstExprFunc *CstExprFunction
 
 	if p.storeCstData {
-		cstExprFunc = &CstExprFunction{
+		cstExprFunc = {
 			FunctionKeywordPosition: matchFunction.Location.Begin,
 		}
 	}
@@ -1366,7 +1366,7 @@ func (p *Parser) parseFunctionBody(hasself bool, matchFunction lex.Lexeme, debug
 		)
 
 		if cstExprFunc != nil {
-			vaAnnotPosSlice = []*lex.Position{nil}
+			vaAnnotPosSlice = {nil}
 			vaAnnotPosSliceRef = &vaAnnotPosSlice
 		}
 
@@ -1413,7 +1413,7 @@ func (p *Parser) parseFunctionBody(hasself bool, matchFunction lex.Lexeme, debug
 	var funLocal *AstLocal
 
 	if localName != nil {
-		funLocal = p.pushLocal(Binding{
+		funLocal = p.pushLocal({
 			NodeLoc: localName.NodeLoc,
 			Name: localName.Name,
 			IsConst: isConst,
@@ -1421,7 +1421,7 @@ func (p *Parser) parseFunctionBody(hasself bool, matchFunction lex.Lexeme, debug
 	}
 
 	localsBegin := len(p.localStack)
-	p.functionStack = append(p.functionStack, FunctionState{
+	p.functionStack = append(p.functionStack, {
 		Vararg: vararg,
 		LoopDepth: 0,
 	})

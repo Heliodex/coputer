@@ -310,7 +310,7 @@ func (p *Parser) fillNext() {
 			p.pendingComments = append(p.pendingComments, comment)
 
 			if hot, ok := strings.CutPrefix(nstr, "!"); ok && next.Type == lex.Comment {
-				p.hotcomments = append(p.hotcomments, HotComment{
+				p.hotcomments = append(p.hotcomments, {
 					Header: p.hotcommentHeader,
 					Content: strings.TrimRight(hot, " \t\r\n\v\f"),
 					Location: next.Location,
@@ -354,14 +354,14 @@ func (p *Parser) getprev() lex.Location {
 func (p *Parser) missingName() Binding {
 	begin := p.token_location.Begin
 
-	return Binding{
-		NodeLoc: &NodeLoc{
-			lex.Location{
+	return {
+		NodeLoc: {
+			{
 				Begin: begin,
 				End: begin,
 			},
 		},
-		Name: lex.AstName{
+		Name: {
 			Value: nameError,
 		},
 	}
@@ -433,9 +433,9 @@ func (p *Parser) pushLocal(binding Binding) *AstLocal {
 // prepareFunctionArguments sets up self and regular args as locals
 func (p *Parser) prepareFunctionArguments(start lex.Location, hasself bool, args []Binding) (selfLocal *AstLocal, vars []*AstLocal) {
 	if hasself {
-		selfLocal = p.pushLocal(Binding{
-			NodeLoc: &NodeLoc{start},
-			Name: lex.AstName{
+		selfLocal = p.pushLocal({
+			NodeLoc: {start},
+			Name: {
 				Value: nameSelf,
 			},
 		})
@@ -463,7 +463,7 @@ func (p *Parser) report(loc lex.Location, msg string) {
 		return
 	}
 
-	p.parseErrors = append(p.parseErrors, ParseError{
+	p.parseErrors = append(p.parseErrors, {
 		Location: loc,
 		Message: msg,
 	})
@@ -500,7 +500,7 @@ func (p *Parser) checkBinaryConfusables(limit int) *BinaryOp {
 	begin := p.token_location.Begin
 
 	p.nextLexeme()
-	p.report(lex.Location{
+	p.report({
 		Begin: begin,
 		End: p.token_location.End,
 	}, msg)
@@ -511,8 +511,8 @@ func (p *Parser) checkBinaryConfusables(limit int) *BinaryOp {
 func (p *Parser) reportExprError(location lex.Location, exprs []AstExpr, msg string) *AstExprError {
 	p.report(location, msg)
 
-	return &AstExprError{
-		NodeLoc: &NodeLoc{location},
+	return {
+		NodeLoc: {location},
 		Expressions: exprs,
 		MessageIndex: len(p.parseErrors) - 1,
 	}
@@ -521,10 +521,10 @@ func (p *Parser) reportExprError(location lex.Location, exprs []AstExpr, msg str
 // reportLValueError reports an error for an expression that cannot be assigned to, distinguishing constant locals from other non-lvalue expressions.
 func (p *Parser) reportLValueError(expr AstExpr) *AstExprError {
 	if e, ok := expr.(AstExprLocal); ok && e.Local.IsConst {
-		return p.reportExprError(expr.GetLocation(), []AstExpr{expr}, fmt.Sprintf("Variable '%s' is constant and may not be reassigned", e.Local.Name))
+		return p.reportExprError(expr.GetLocation(), {expr}, fmt.Sprintf("Variable '%s' is constant and may not be reassigned", e.Local.Name))
 	}
 
-	return p.reportExprError(expr.GetLocation(), []AstExpr{expr}, "Assigned expression must be a variable or a field")
+	return p.reportExprError(expr.GetLocation(), {expr}, "Assigned expression must be a variable or a field")
 }
 
 // Ast reports
@@ -532,8 +532,8 @@ func (p *Parser) reportLValueError(expr AstExpr) *AstExprError {
 func (p *Parser) reportStatError(location lex.Location, exprs []AstExpr, stats []AstStat, msg string) *AstStatError {
 	p.report(location, msg)
 
-	return &AstStatError{
-		NodeLoc: &NodeLoc{location},
+	return {
+		NodeLoc: {location},
 		Expressions: exprs,
 		Statements: stats,
 		MessageIndex: len(p.parseErrors) - 1,
@@ -543,7 +543,7 @@ func (p *Parser) reportStatError(location lex.Location, exprs []AstExpr, stats [
 // continue
 func (p *Parser) parseContinue(start lex.Location) AstStatContinueOrError {
 	if p.functionStack[len(p.functionStack)-1].LoopDepth == 0 {
-		return p.reportStatError(start, nil, []AstStat{
+		return p.reportStatError(start, nil, {
 			&AstStatContinue{
 				NodeLoc: &NodeLoc{start},
 			},
@@ -559,8 +559,8 @@ func (p *Parser) parseContinue(start lex.Location) AstStatContinueOrError {
 func (p *Parser) reportTypeError(location lex.Location, types []AstType, msg string) *AstTypeError {
 	p.report(location, msg)
 
-	return &AstTypeError{
-		NodeLoc: &NodeLoc{location},
+	return {
+		NodeLoc: {location},
 		Types: types,
 		MessageIndex: len(p.parseErrors) - 1,
 	}
@@ -624,7 +624,7 @@ func (p *Parser) parseBreak() AstStatBreakOrError {
 	p.nextLexeme()
 
 	if p.functionStack[len(p.functionStack)-1].LoopDepth == 0 {
-		return p.reportStatError(start, nil, []AstStat{
+		return p.reportStatError(start, nil, {
 			&AstStatBreak{
 				NodeLoc: &NodeLoc{start},
 			},
@@ -907,13 +907,13 @@ func (p *Parser) expectMatchEndAndConsume(type_, begin_type lex.LexemeType, posi
 // reportFunctionArgsError reports error for bad function call syntax
 func (p *Parser) reportFunctionArgsError(funcExpr AstExpr, selfCall bool) AstExpr {
 	if selfCall && p.token_location.Begin.Line != funcExpr.GetLocation().End.Line {
-		return p.reportExprError(funcExpr.GetLocation(), []AstExpr{funcExpr}, "Expected function call arguments after '('")
+		return p.reportExprError(funcExpr.GetLocation(), {funcExpr}, "Expected function call arguments after '('")
 	}
 
-	return p.reportExprError(lex.Location{
+	return p.reportExprError({
 		Begin: funcExpr.GetLocation().Begin,
 		End: p.token_location.Begin,
-	}, []AstExpr{funcExpr}, fmt.Sprintf("Expected '(', '{' or <string> when parsing function call, got %s", p.get_lexeme().String()))
+	}, {funcExpr}, fmt.Sprintf("Expected '(', '{' or <string> when parsing function call, got %s", p.get_lexeme().String()))
 }
 
 func (p *Parser) reportNameError(context string) {
@@ -1107,7 +1107,7 @@ func deprecatedArgsValidator(attrLoc lex.Location, args []AstExpr) (errors []Par
 	}
 
 	if len(args) > 1 {
-		errors = append(errors, ParseError{
+		errors = append(errors, {
 			Location: attrLoc,
 			Message: "@deprecated can be parametrized only by 1 argument",
 		})
@@ -1119,7 +1119,7 @@ func deprecatedArgsValidator(attrLoc lex.Location, args []AstExpr) (errors []Par
 	arg, ok := aarg.(AstExprTable)
 
 	if !ok {
-		errors = append(errors, ParseError{
+		errors = append(errors, {
 			Location: aarg.GetLocation(),
 			Message: "Unknown argument type for @deprecated",
 		})
@@ -1134,13 +1134,13 @@ func deprecatedArgsValidator(attrLoc lex.Location, args []AstExpr) (errors []Par
 
 				if _, ok := item.Value.(AstExprConstantString); ok {
 					if keyString != "use" && keyString != "reason" {
-						errors = append(errors, ParseError{
+						errors = append(errors, {
 							Location: itemKey.GetLocation(),
 							Message: fmt.Sprintf("Unknown argument '%s' for @deprecated. Only string constants for 'use' and 'reason' are allowed", keyString),
 						})
 					}
 				} else {
-					errors = append(errors, ParseError{
+					errors = append(errors, {
 						Location: item.Value.GetLocation(),
 						Message: fmt.Sprintf("Only constant string allowed as value for '%s'", keyString),
 					})
@@ -1150,7 +1150,7 @@ func deprecatedArgsValidator(attrLoc lex.Location, args []AstExpr) (errors []Par
 			}
 		}
 
-		errors = append(errors, ParseError{
+		errors = append(errors, {
 			Location: item.Value.GetLocation(),
 			Message: "Only constants keys 'use' and 'reason' are allowed for @deprecated attribute",
 		})

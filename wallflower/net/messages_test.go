@@ -22,14 +22,14 @@ func TestMessageRoundTrip(t *testing.T) {
 			WebProgramType,
 			pk,
 			"index",
-			WebArgs{
+			{
 				Method: "GET",
 			},
 		},
 		mRunResult{WebProgramType, pk, "index", [32]byte{4}, &res},
 		mRunResult{WebProgramType, pk, "index", [32]byte{4}, nil},
-		mStore{"index", pk, keys.HashSig{5}, []byte("bundle")},
-		mStore{strings.Repeat("a", 255), pk, keys.HashSig{5}, []byte("bundle")},
+		mStore{"index", pk, {5}, []byte("bundle")},
+		mStore{strings.Repeat("a", 255), pk, {5}, []byte("bundle")},
 		mStoreResult{[32]byte{6}},
 	}
 
@@ -65,7 +65,7 @@ func TestSerialiseRejectsNames(t *testing.T) {
 		for _, msg := range []SentMsg{
 			mRun{
 				Name: name,
-				Input: WebArgs{},
+				Input: {},
 			},
 			mRunResult{
 				Name: name,

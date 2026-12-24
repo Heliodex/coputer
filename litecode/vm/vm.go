@@ -131,7 +131,7 @@ func fmul(a, b float64) float64 {
 // Functions and Tables are used as pointers normally, as they need to be hashed
 
 func fn(f func(*Coroutine, ...Val) (r []Val, err error)) Function {
-	return Function{
+	return {
 		Run: &f,
 	}
 }
@@ -260,7 +260,7 @@ func forgloop(pc *int32, i *internal.Inst, stack *[]Val, openUpvals []*upval, co
 		}
 
 		// The slice literal's backing array stays on the stack (moveStack does not retain it), so this does not allocate or escape
-		moveStack(stack, openUpvals, []Val{nk, nv}, res, i.A+3)
+		moveStack(stack, openUpvals, {nk, nv}, res, i.A+3)
 	} else {
 		return invalidIter(std.TypeOf(v))
 	}
@@ -368,7 +368,7 @@ func enclose(pc *int32, A uint8, cl closure, code []internal.Inst, stack *[]Val,
 	for n := range nups {
 		switch pseudo := code[*pc+1]; pseudo.A {
 		case 0: // -- value
-			cl.upvals[n] = &upval{
+			cl.upvals[n] = {
 				Val: (*stack)[pseudo.B],
 			}
 		case 1: // -- reference
@@ -386,7 +386,7 @@ func enclose(pc *int32, A uint8, cl closure, code []internal.Inst, stack *[]Val,
 			}
 
 			if prev == nil {
-				prev = &upval{
+				prev = {
 					store: &(*stack)[idx],
 				}
 				l := int(idx) - len(*openUpvals) + 1
@@ -1140,13 +1140,13 @@ func execute(cl closure, stack, vargsList []Val, co *Coroutine) (r []Val, err er
 
 			pc++
 		case 53: // NEWTABLE
-			stack[i.A] = TableVal(&Table{})
+			stack[i.A] = TableVal({})
 			pc += 2 // -- adjust for aux
 		case 54: // DUPTABLE
 			if tmpl, ok := AsTable(i.K); ok {
 				stack[i.A] = TableVal(tmpl.Clone())
 			} else {
-				stack[i.A] = TableVal(&Table{}) // doesn't really apply here...
+				stack[i.A] = TableVal({}) // doesn't really apply here...
 			}
 
 			pc++
@@ -1333,7 +1333,7 @@ func wrapclosure(cl closure) Function {
 		co.Depth++
 
 		if initFile == nil {
-			cl.coroutines[co] = struct{}{}
+			cl.coroutines[co] = {}
 		}
 
 		// make sure any function is run with the paths of its own file
@@ -1387,13 +1387,11 @@ func loadmodule(p compile.Program, env Env, pr *program, args ProgramArgs) Corou
 		ProgramArgs: args,
 	}
 
-	return Coroutine{
-		Function: wrapclosure(closure{
-			module: &module{
-				program: pr,
-				file: file,
-				protoList: p.ProtoList,
-			},
+	return {
+		Function: wrapclosure({
+			program: pr,
+			file: file,
+			protoList: p.ProtoList,
 			proto: p.MainProto,
 		}),
 		YieldChan: make(chan internal.Yield, 1),

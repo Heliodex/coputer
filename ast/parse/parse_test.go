@@ -15,7 +15,7 @@ func getAST(t *testing.T, filename string) Result {
 		t.Fatal("error reading test file:", err)
 	}
 
-	ok, res := Parse(string(content), Options{})
+	ok, res := Parse(string(content), {})
 	if !ok {
 		t.Fatal("error parsing file:", res.Errors)
 	}

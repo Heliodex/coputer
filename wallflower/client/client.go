@@ -79,15 +79,15 @@ func programPath(pk keys.PK, name string) string {
 func (c Client) StartWebProgram(pk keys.PK, name string, args WebArgs) (rets WebRets, err error) {
 	status, b, err := c.do(http.MethodPost, "/web"+programPath(pk, name), args.Encode())
 	if err != nil {
-		return WebRets{}, fmt.Errorf("start web program: %w", err)
+		return {}, fmt.Errorf("start web program: %w", err)
 	}
 
 	if status != http.StatusOK {
-		return WebRets{}, fmt.Errorf("start web program: %w", c.badStatus(status, b))
+		return {}, fmt.Errorf("start web program: %w", c.badStatus(status, b))
 	}
 
 	if rets, err = DecodeRets[WebRets](b); err != nil {
-		return WebRets{}, fmt.Errorf("start web program: decode response body: %w", err)
+		return {}, fmt.Errorf("start web program: decode response body: %w", err)
 	}
 
 	return
@@ -97,7 +97,7 @@ func (c Client) StartWebProgram(pk keys.PK, name string, args WebArgs) (rets Web
 func (c Client) StoreProgram(pk keys.PK, name string, b []byte) (hash [32]byte, err error) {
 	status, body, err := c.do(http.MethodPut, "/store"+programPath(pk, name), b)
 	if err != nil {
-		return [32]byte{}, fmt.Errorf("store program: %w", err)
+		return {}, fmt.Errorf("store program: %w", err)
 	}
 
 	switch status {
@@ -105,5 +105,5 @@ func (c Client) StoreProgram(pk keys.PK, name string, b []byte) (hash [32]byte, 
 		return sha3.Sum256(b), nil
 	}
 
-	return [32]byte{}, fmt.Errorf("store program: %w", c.badStatus(status, body))
+	return {}, fmt.Errorf("store program: %w", c.badStatus(status, body))
 }

@@ -63,7 +63,7 @@ type (
 // DecodeAddrs reads addresses joined together by EncodeAddrs.
 func DecodeAddrs(b []byte) (mainAddr Address, altAddrs []Address, err error) {
 	if len(b) == 0 || len(b)%AddressLen != 0 {
-		return Address{}, nil, fmt.Errorf("invalid addresses length %d", len(b))
+		return {}, nil, fmt.Errorf("invalid addresses length %d", len(b))
 	}
 
 	altAddrs = make([]Address, 0, len(b)/AddressLen-1)
@@ -144,14 +144,14 @@ func Decrypt(kp Keypair, emsg []byte) (from Peer, msg []byte, err error) {
 
 	// Sender pk [29] + Address count [1]
 	if len(emsg) < keyEnc+1 {
-		return Peer{}, nil, fmt.Errorf("message too short (%d)", len(emsg))
+		return {}, nil, fmt.Errorf("message too short (%d)", len(emsg))
 	}
 
 	encryptedKey, ct := emsg[:keyEnc], emsg[keyEnc:]
 	ppk, addrCount, ok := decryptKey(encryptedKey, pk, sk)
 
 	if !ok {
-		return Peer{}, nil, errors.New("key decryption failed")
+		return {}, nil, errors.New("key decryption failed")
 	}
 
 	from.Pk = ppk
@@ -160,7 +160,7 @@ func Decrypt(kp Keypair, emsg []byte) (from Peer, msg []byte, err error) {
 	addrsEnc := addrsSize + box.Overhead
 
 	if len(ct) < addrsEnc {
-		return Peer{}, nil, errors.New("message too short for its addresses")
+		return {}, nil, errors.New("message too short for its addresses")
 	}
 
 	// Addresses [16]...
@@ -168,11 +168,11 @@ func Decrypt(kp Keypair, emsg []byte) (from Peer, msg []byte, err error) {
 	// encrypted [16] with recipient pk
 	addrs, ok := box.Open(nil, encryptedAddrs, ZeroNonce, peerpk, &sk)
 	if !ok {
-		return Peer{}, nil, errors.New("addresses decryption failed")
+		return {}, nil, errors.New("addresses decryption failed")
 	}
 
 	if from.MainAddr, from.AltAddrs, err = DecodeAddrs(addrs); err != nil {
-		return Peer{}, nil, err
+		return {}, nil, err
 	}
 
 	// chunking time
@@ -180,7 +180,7 @@ func Decrypt(kp Keypair, emsg []byte) (from Peer, msg []byte, err error) {
 
 	for chunk := range slices.Chunk(ct, chunkEnc) {
 		if msg, ok = box.Open(msg, chunk, ZeroNonce, peerpk, &sk); !ok {
-			return Peer{}, nil, errors.New("chunk decryption failed")
+			return {}, nil, errors.New("chunk decryption failed")
 		}
 	}
 
@@ -253,10 +253,10 @@ type HashSig [HashSigLen]byte
 func keypair(pk, sk [32]byte) (kp Keypair, err error) {
 	if pk[0] != 0 || pk[1] != 0 || pk[2] != 0 {
 		// not enough pow
-		return Keypair{}, errors.New("private key maps to an invalid public key")
+		return {}, errors.New("private key maps to an invalid public key")
 	}
 
-	return Keypair{PK(pk[3:]), sk}, nil
+	return {PK(pk[3:]), sk}, nil
 }
 
 func KeyWorker(found chan<- Keypair) {

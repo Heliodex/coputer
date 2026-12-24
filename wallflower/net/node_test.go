@@ -66,7 +66,7 @@ func TestRunTimeout(t *testing.T) {
 
 		defer n.Stop()
 
-		if _, err := n.RunWebProgram(n.Pk, "prog", WebArgs{}, false); err == nil {
+		if _, err := n.RunWebProgram(n.Pk, "prog", {}, false); err == nil {
 			t.Error("expected an error for a peer that doesn't answer")
 		}
 	})
@@ -81,7 +81,7 @@ func TestUnexpectedResult(t *testing.T) {
 	}
 	w := &runWait{map[keys.PK]struct{}{asked: {}}, make(chan *ProgramRets, 1)}
 
-	n.addRunWait(InputName{m.Pk, m.Name, m.InputHash}, w)
+	n.addRunWait({m.Pk, m.Name, m.InputHash}, w)
 	n.handleRunResult(&keys.Peer{
 		Pk: other,
 	}, m)
@@ -123,7 +123,7 @@ func fakeExecution(t *testing.T, program string) client.Client {
 
 	t.Cleanup(server.Close)
 
-	return client.Client{
+	return {
 		Addr: server.URL,
 		Name: "fake execution",
 	}
@@ -160,12 +160,12 @@ func TestRunMissingOnPeer(t *testing.T) {
 	nodes := startNodes(t, fakeExecution(t, "prog"), 2)
 
 	for range 3 {
-		if _, err := nodes[1].RunWebProgram(nodes[0].Pk, "other", WebArgs{}, false); err == nil {
+		if _, err := nodes[1].RunWebProgram(nodes[0].Pk, "other", {}, false); err == nil {
 			t.Error("expected an error for a program no peer has")
 		}
 	}
 
-	if _, err := nodes[1].RunWebProgram(nodes[0].Pk, "prog", WebArgs{}, false); err != nil {
+	if _, err := nodes[1].RunWebProgram(nodes[0].Pk, "prog", {}, false); err != nil {
 		t.Error("node stopped working after a failed run:", err)
 	}
 }
@@ -179,7 +179,7 @@ func TestRunOnPeer(t *testing.T) {
 	for range 20 {
 		for _, n := range nodes[1:] {
 			wg.Go(func() {
-				if rets, err := n.RunWebProgram(nodes[0].Pk, "prog", WebArgs{
+				if rets, err := n.RunWebProgram(nodes[0].Pk, "prog", {
 					Method: "GET",
 				}, false); err != nil {
 					t.Error(err)

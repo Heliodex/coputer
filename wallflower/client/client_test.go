@@ -18,7 +18,7 @@ func testClient(t *testing.T, status int, body string) Client {
 
 	t.Cleanup(server.Close)
 
-	return Client{server.URL, "test"}
+	return {server.URL, "test"}
 }
 
 func TestGetProfile(t *testing.T) {
@@ -36,7 +36,7 @@ func TestGetProfile(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			got, err := testClient(t, test.status, test.body).GetProfile(keys.PK{})
+			got, err := testClient(t, test.status, test.body).GetProfile({})
 			if err == nil != test.ok {
 				t.Fatal("unexpected error:", err)
 			}
@@ -55,16 +55,16 @@ func TestStatus(t *testing.T) {
 		http.StatusConflict: true,
 		http.StatusBadRequest: false,
 	} {
-		if _, err := testClient(t, status, "").StoreProgram(keys.PK{}, "a", nil); err == nil != ok {
+		if _, err := testClient(t, status, "").StoreProgram({}, "a", nil); err == nil != ok {
 			t.Errorf("store with status %d: %v", status, err)
 		}
 	}
 
-	if _, err := testClient(t, http.StatusNotFound, "{}").StartWebProgram(keys.PK{}, "a", WebArgs{}); err == nil {
+	if _, err := testClient(t, http.StatusNotFound, "{}").StartWebProgram({}, "a", {}); err == nil {
 		t.Error("expected an error running a program that wasn't found")
 	}
 
-	rets, err := testClient(t, http.StatusOK, `{"statuscode":204}`).StartWebProgram(keys.PK{}, "a", WebArgs{})
+	rets, err := testClient(t, http.StatusOK, `{"statuscode":204}`).StartWebProgram({}, "a", {})
 	if err != nil || rets.StatusCode != http.StatusNoContent {
 		t.Errorf("unexpected response: %v, %v", rets, err)
 	}

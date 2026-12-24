@@ -332,7 +332,7 @@ func (s *stream) readInst(code *[]internal.Inst) (bool, error) {
 	i.Aux = s.rUint32()
 
 	// the following slot is the instruction's auxiliary word placeholder
-	*code = append(*code, i, internal.Inst{})
+	*code = append(*code, i, {})
 
 	return true, nil
 }
@@ -415,7 +415,7 @@ func (s *stream) readProto(stringList []string) (p *internal.Proto, err error) {
 		protoStart = s.pos
 	}
 
-	p = &internal.Proto{
+	p = {
 		MaxStackSize: s.rByte(),
 		NumParams: s.rByte(),
 		Nups: s.rByte(),
@@ -662,7 +662,7 @@ func Deserialise(b []byte) (d internal.Deserialised, err error) {
 	mainProto := protoList[s.rVarInt()]
 	mainProto.Dbgname = "(main)"
 
-	return internal.Deserialised{
+	return {
 		MainProto: mainProto,
 		ProtoList: protoList,
 	}, s.checkEnd()

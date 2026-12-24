@@ -73,7 +73,7 @@ func decodeFile(t *testing.T, path string) (AST, bool) {
 	if _, ok := errors.AsType[*json.SyntaxError](err); ok {
 		// luau-ast leaves out the commas around the types of an explicit type instantiation
 		t.Logf("skipping %s, luau-ast wrote invalid JSON: %v", path, err)
-		return AST{}, false
+		return {}, false
 	}
 
 	if err != nil {
@@ -195,8 +195,8 @@ func sourceFiles(t *testing.T, dir string) {
 		t.Log(" -- Testing", name, "--")
 
 		filename := fmt.Sprintf("../%s/%s", dir, name)
-		content, err := os.ReadFile(filename + Ext)
 
+		content, err := os.ReadFile(filename + Ext)
 		if err != nil {
 			t.Fatal("error reading test file:", err)
 		}

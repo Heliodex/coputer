@@ -13,7 +13,7 @@ const resumeDepth = 100
 
 var (
 	errClosed = errors.New("coroutine closed")
-	Libcoroutine = NewLib([]Function{
+	Libcoroutine = NewLib({
 		MakeFn("close", coroutine_close),
 		MakeFn("create", coroutine_create),
 		MakeFn("isyieldable", coroutine_isyieldable),
@@ -42,7 +42,7 @@ func coroutine_yield(args Args) (r []Val, err error) {
 	}
 
 	// fmt.Println("C.Y yielding")
-	co.YieldChan <- internal.Yield{
+	co.YieldChan <- {
 		Rets: args.List,
 	}
 
@@ -59,7 +59,7 @@ func coroutine_yield(args Args) (r []Val, err error) {
 
 func newCoroutine(body Function, currentCo *Coroutine) *Coroutine {
 	// first time i actually ran into the channel axiom issues
-	return &Coroutine{
+	return {
 		Function: body,
 		Filepath: currentCo.Filepath,
 		Dbgpath: currentCo.Dbgpath,

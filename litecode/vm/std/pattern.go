@@ -368,7 +368,7 @@ func startCapture(s, p string, si, pi, what int, caps *captures) (si2 int, err e
 	}
 
 	for len(caps.captures) <= level {
-		caps.captures = append(caps.captures, capture{})
+		caps.captures = append(caps.captures, {})
 	}
 
 	caps.captures[level].init = si
@@ -684,7 +684,7 @@ func match(s, p string, init int, caps *captures) (start, end int, err error) {
 func stringFindAux(s, p string, i int, plain, find bool) (r []Val, err error) {
 	init := max(1, string_posrelat(i, len(s))) - 1
 	if init > len(s) { // start after string's end?
-		return []Val{NilVal}, nil // cannot find anything
+		return {NilVal}, nil // cannot find anything
 	}
 
 	// explicit request or no special characters?
@@ -692,10 +692,10 @@ func stringFindAux(s, p string, i int, plain, find bool) (r []Val, err error) {
 		// do a plain search, good-style
 		pos := strings.Index(s[init:], p)
 		if pos == -1 {
-			return []Val{NilVal}, nil // one nil
+			return {NilVal}, nil // one nil
 		}
 
-		return []Val{Num(float64(init + pos + 1)), Num(float64(init + pos + len(p)))}, nil
+		return {Num(float64(init + pos + 1)), Num(float64(init + pos + len(p)))}, nil
 	}
 
 	// pattern matching
@@ -707,7 +707,7 @@ func stringFindAux(s, p string, i int, plain, find bool) (r []Val, err error) {
 	}
 
 	if start == -1 {
-		return []Val{NilVal}, nil // not found
+		return {NilVal}, nil // not found
 	}
 
 	// fmt.Println("DONE!", caps)

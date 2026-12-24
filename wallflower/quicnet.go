@@ -22,7 +22,7 @@ const maxMsgSize = 2 * bundle.MaxUnbundledSize
 
 // NewQuicNet creates a network that communicates with peers over QUIC. The reset key must stay the same when restarting, so that peers with a connection from before the restart are told that it no longer exists.
 func NewQuicNet(tlsConf *tls.Config, quicConf *quic.Config, resetKey quic.StatelessResetKey) (n net.Net, err error) {
-	server, err := gnet.ListenUDP("udp6", &gnet.UDPAddr{
+	server, err := gnet.ListenUDP("udp6", {
 		Port: PortCommunication,
 	})
 	if err != nil {
@@ -66,7 +66,7 @@ type QuicNet struct {
 }
 
 func addrToUdp(addr keys.Address) *gnet.UDPAddr {
-	return &gnet.UDPAddr{
+	return {
 		IP: gnet.IP(addr[:]),
 		Port: PortCommunication,
 	}

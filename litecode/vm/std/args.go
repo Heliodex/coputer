@@ -6,7 +6,7 @@ import (
 	. "github.com/Heliodex/coputer/litecode/types"
 )
 
-var Libargs = NewLib([]Function{MakeFn("web", args_web)})
+var Libargs = NewLib({MakeFn("web", args_web)})
 
 func args_web(args Args) (r []Val, err error) {
 	pargs, ok := args.Co.ProgramArgs.(WebArgs)
@@ -23,7 +23,7 @@ func args_web(args Args) (r []Val, err error) {
 			params[i] = Str(v)
 		}
 
-		query[Str(k)] = TableVal(&Table{
+		query[Str(k)] = TableVal({
 			List: params,
 			Readonly: true,
 		})
@@ -38,12 +38,12 @@ func args_web(args Args) (r []Val, err error) {
 	bb := Buffer(pargs.Body)
 	webargs := &Table{
 		Hash: map[Val]Val{
-			Str("url"): TableVal(&Table{
-				Hash: map[Val]Val{
+			Str("url"): TableVal({
+				Hash: {
 					Str("rawpath"): Str(pargs.Url.Rawpath),
 					Str("path"): Str(pargs.Url.Path),
 					Str("rawquery"): Str(pargs.Url.Rawquery),
-					Str("query"): TableVal(&Table{
+					Str("query"): TableVal({
 						Hash: query,
 						Readonly: true,
 					}),
@@ -51,7 +51,7 @@ func args_web(args Args) (r []Val, err error) {
 				Readonly: true,
 			}),
 			Str("method"): Str(pargs.Method),
-			Str("headers"): TableVal(&Table{
+			Str("headers"): TableVal({
 				Hash: headers,
 				Readonly: true,
 			}),

@@ -76,8 +76,8 @@ func serveWeb(w http.ResponseWriter, r *http.Request, pk keys.PK, name string) {
 		Headers: headers,
 		Body: body,
 	}
-	rets, err := client.Communication.StartWebProgram(pk, name, args)
 
+	rets, err := client.Communication.StartWebProgram(pk, name, args)
 	if err != nil {
 		http.Error(w, fmt.Sprintf("Failed to start web program: %v", err), http.StatusInternalServerError)
 		return
@@ -100,25 +100,25 @@ func serveWeb(w http.ResponseWriter, r *http.Request, pk keys.PK, name string) {
 func validateSubdomain(hn string) (pk keys.PK, name string, err error) {
 	sub, ok := strings.CutSuffix(hn, "."+host)
 	if !ok {
-		return keys.PK{}, "", fmt.Errorf("invalid hostname: %s", hn)
+		return {}, "", fmt.Errorf("invalid hostname: %s", hn)
 	}
 
 	// subdomain is either {name}-{pk} or just {pk}
 	i := len(sub) - pkLength
 	if i < 0 {
-		return keys.PK{}, "", fmt.Errorf("invalid subdomain: %s", sub)
+		return {}, "", fmt.Errorf("invalid subdomain: %s", sub)
 	}
 
 	name, pks := sub[:i], sub[i:]
 	if name != "" {
 		if name, ok = strings.CutSuffix(name, "-"); !ok || name == "" {
-			return keys.PK{}, "", fmt.Errorf("invalid subdomain format: %s", sub)
+			return {}, "", fmt.Errorf("invalid subdomain format: %s", sub)
 		}
 	}
 
 	pk, err = keys.DecodePKNoPrefix(pks)
 	if err != nil {
-		return keys.PK{}, "", fmt.Errorf("decode public key: %v", err)
+		return {}, "", fmt.Errorf("decode public key: %v", err)
 	}
 
 	return

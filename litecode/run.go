@@ -21,7 +21,7 @@ var errTimeout = errors.New("program took too long to run")
 func startWeb(v Val) (rets WebRets, err error) {
 	t, ok := AsTable(v)
 	if !ok {
-		return WebRets{}, errors.New("web program did not return a table")
+		return {}, errors.New("web program did not return a table")
 	}
 
 	// ahh, error checking beauty
@@ -30,19 +30,19 @@ func startWeb(v Val) (rets WebRets, err error) {
 	if statuscode := t.GetHash(Str("statuscode")); IsNil(statuscode) {
 		tstatuscode = 200
 	} else if tstatuscode, ok = AsNum(statuscode); !ok {
-		return WebRets{}, errors.New("return statuscode, if provided, must be a number")
+		return {}, errors.New("return statuscode, if provided, must be a number")
 	}
 
 	rets.StatusCode = int(tstatuscode)
 
 	if rets.StatusCode < 100 || rets.StatusCode > 599 {
-		return WebRets{}, errors.New("return statuscode, if provided, must be between 100 and 599")
+		return {}, errors.New("return statuscode, if provided, must be between 100 and 599")
 	}
 
 	if headers := t.GetHash(Str("headers")); !IsNil(headers) {
 		theaders, ok := AsTable(headers)
 		if !ok {
-			return WebRets{}, errors.New("return headers, if provided, must be a table")
+			return {}, errors.New("return headers, if provided, must be a table")
 		}
 
 		rets.Headers = make(map[string]string, len(theaders.Hash))
@@ -50,9 +50,9 @@ func startWeb(v Val) (rets WebRets, err error) {
 		// we don't have to care about the list content, but we will here
 		for k, v := range theaders.Iter() {
 			if tk, ok := AsString(k); !ok {
-				return WebRets{}, errors.New("header keys must be strings")
+				return {}, errors.New("header keys must be strings")
 			} else if tv, ok := AsString(v); !ok {
-				return WebRets{}, errors.New("header values must be strings")
+				return {}, errors.New("header values must be strings")
 			} else {
 				rets.Headers[tk] = tv
 			}
@@ -62,7 +62,7 @@ func startWeb(v Val) (rets WebRets, err error) {
 	if body := t.GetHash(Str("body")); !IsNil(body) {
 		tbody, ok := AsBuffer(body)
 		if !ok {
-			return WebRets{}, errors.New("return body, if provided, must be a buffer")
+			return {}, errors.New("return body, if provided, must be a buffer")
 		}
 
 		rets.Body = *tbody

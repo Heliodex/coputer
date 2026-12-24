@@ -62,10 +62,10 @@ func (e EncryptedMsg) Decode(kp keys.Keypair) (am AnyMsg, err error) {
 	}
 
 	if len(body) == 0 {
-		return AnyMsg{}, errors.New("empty message")
+		return {}, errors.New("empty message")
 	}
 
-	return AnyMsg{
+	return {
 		From: &from,
 		Type: body[0],
 		Body: body[1:],
@@ -79,8 +79,8 @@ func NewNode(kp keys.Keypair, mainAddr keys.Address, altAddrs ...keys.Address) (
 		AltAddrs: altAddrs,
 	}
 
-	return &Node{
-		ThisPeer: keys.ThisPeer{
+	return {
+		ThisPeer: {
 			Peer: peer,
 			Kp: kp,
 		},
@@ -208,7 +208,7 @@ func (n *Node) send(p *keys.Peer, sm SentMsg) (err error) {
 	}
 
 	select {
-	case n.sent <- AddressedMsg{ct, p}:
+	case n.sent <- {ct, p}:
 		return nil
 	case <-n.done:
 		return errStopped
@@ -329,7 +329,7 @@ func (n *Node) handleRunResult(from *keys.Peer, m mRunResult) {
 
 	var expected bool
 
-	for _, w := range n.runWaits[InputName{m.Pk, m.Name, m.InputHash}] {
+	for _, w := range n.runWaits[{m.Pk, m.Name, m.InputHash}] {
 		expected = w.answer(from.Pk, m.Result) || expected
 	}
 
@@ -406,7 +406,7 @@ func (n *Node) peerRunName(pk keys.PK, name string, ptype ProgramType, input Pro
 	n.addRunWait(h, w)
 
 	defer n.removeRunWait(h, w)
-	go n.askPeers(peers, mRun{ptype, pk, name, input}, w) // the first peer might answer before the last is reached
+	go n.askPeers(peers, {ptype, pk, name, input}, w) // the first peer might answer before the last is reached
 
 	timeout := time.After(runTimeout)
 
@@ -443,7 +443,7 @@ func (n *Node) RunWebProgram(pk keys.PK, name string, input WebArgs, useLocal bo
 
 	res, ok := r.(WebRets)
 	if !ok {
-		return WebRets{}, errors.New("invalid program type")
+		return {}, errors.New("invalid program type")
 	}
 
 	return res, nil

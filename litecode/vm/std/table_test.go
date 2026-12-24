@@ -238,28 +238,28 @@ func TestHeapSort(t *testing.T) {
 
 func TestTableErrors(t *testing.T) {
 	list := func() Val {
-		return TableVal(&Table{
+		return TableVal({
 			List: nums(3, 1, 2),
 		})
 	}
-	frozen := TableVal(&Table{
+	frozen := TableVal({
 		List: nums(1),
 		Readonly: true,
 	})
 	modified := list()
 
-	testErrors(t, []errorCase{
+	testErrors(t, {
 		{Libtable, "create", nums(1<<26 + 1), "table overflow"},
 		{Libtable, "create", nums(1 << 31), "invalid argument #1 to 'create' (size out of range)"},
 		{Libtable, "create", nums(math.NaN()), "invalid argument #1 to 'create' (size out of range)"},
 		{
 			Libtable,
 			"find",
-			[]Val{list(), Num(1), Num(1e300)},
+			{list(), Num(1), Num(1e300)},
 			"invalid argument #3 to 'find' (index out of range)",
 		},
-		{Libtable, "freeze", []Val{frozen}, "invalid argument #1 to 'freeze' (table is already frozen)"},
-		{Libtable, "insert", []Val{frozen, Num(1)}, "attempt to modify a readonly table"},
+		{Libtable, "freeze", {frozen}, "invalid argument #1 to 'freeze' (table is already frozen)"},
+		{Libtable, "insert", {frozen, Num(1)}, "attempt to modify a readonly table"},
 		{Libtable, "move", append([]Val{list()}, nums(1, 1<<31-1, 1)...), "table overflow"},
 		{
 			Libtable,
@@ -273,11 +273,11 @@ func TestTableErrors(t *testing.T) {
 			append([]Val{list()}, nums(1, 10, 1<<31-1)...),
 			"invalid argument #4 to 'move' (destination wrap around)",
 		},
-		{Libtable, "remove", []Val{frozen}, "attempt to modify a readonly table"},
+		{Libtable, "remove", {frozen}, "attempt to modify a readonly table"},
 		{
 			Libtable,
 			"sort",
-			[]Val{
+			{
 				modified,
 				FnVal(MakeFn("insert", func(Args) ([]Val, error) {
 					tb := MustTable(modified)
@@ -292,7 +292,7 @@ func TestTableErrors(t *testing.T) {
 		{
 			Libtable,
 			"sort",
-			[]Val{
+			{
 				modified,
 				FnVal(MakeFn("clear", func(Args) ([]Val, error) {
 					MustTable(modified).List = nil
@@ -302,6 +302,6 @@ func TestTableErrors(t *testing.T) {
 			},
 			"table modified during sorting",
 		},
-		{Libtable, "unpack", []Val{list(), Num(-1e300), Num(1)}, "too many results to unpack"},
+		{Libtable, "unpack", {list(), Num(-1e300), Num(1)}, "too many results to unpack"},
 	})
 }

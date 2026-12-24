@@ -63,7 +63,7 @@ func nums(ns ...float64) (vs []Val) {
 
 // run calls a library function in a coroutine of its own, as argument errors never return to the caller.
 func run(lib *Table, name string, args ...Val) ([]Val, error) {
-	co := newCoroutine(MustFunction(lib.GetHash(Str(name))), &Coroutine{})
+	co := newCoroutine(MustFunction(lib.GetHash(Str(name))), {})
 	r, err := co.Resume(args...)
 
 	if ce, ok := errors.AsType[*internal.CoError](err); ok {

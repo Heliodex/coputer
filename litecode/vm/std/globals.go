@@ -602,7 +602,7 @@ func num2str(n float64) string {
 		return "-0"
 	}
 
-	s := num2str2(exponent, fraction, &bufPos{})
+	s := num2str2(exponent, fraction, {})
 
 	// sign bit
 	if sign {

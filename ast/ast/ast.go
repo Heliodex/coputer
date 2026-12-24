@@ -185,8 +185,8 @@ func collectBlocks(v reflect.Value, blocks []AstStatBlock) []AstStatBlock {
 			blocks = collectBlocks(v.Index(i), blocks)
 		}
 	case reflect.Struct:
-		for i := range v.NumField() {
-			blocks = collectBlocks(v.Field(i), blocks)
+		for _, field := range v.Fields() {
+			blocks = collectBlocks(field, blocks)
 		}
 
 		if v.Type() == statBlockType {
@@ -199,7 +199,7 @@ func collectBlocks(v reflect.Value, blocks []AstStatBlock) []AstStatBlock {
 
 func DecodeAST(data []byte) (ast AST, err error) {
 	if err := json.Unmarshal(data, &ast); err != nil {
-		return AST{}, fmt.Errorf("unmarshal AST: %w", err)
+		return {}, fmt.Errorf("unmarshal AST: %w", err)
 	}
 
 	blocks := collectBlocks(reflect.ValueOf(ast.Root), nil)

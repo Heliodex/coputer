@@ -15,7 +15,7 @@ func TestSourceComments(t *testing.T) {
 		src string = "-- leading comment\n" + "local x = 1 -- trailing comment\n" + "--[[ block comment ]]\n" + "local function f()\n" + "\t-- inner comment\n" + "\treturn x -- return comment\n" + "end\n" + "do\n" + "\t--[[ multi\n" + "\tline ]]\n" + "end\n"
 	)
 
-	ok, res := Parse(src, Options{})
+	ok, res := Parse(src, {})
 	if !ok {
 		t.Fatal("error parsing source:", res.Errors)
 	}
@@ -29,7 +29,7 @@ func TestSourceComments(t *testing.T) {
 func TestSourceCommentsOption(t *testing.T) {
 	const src string = "-- comment\nlocal x = 1\n"
 
-	_, res := Parse(src, Options{})
+	_, res := Parse(src, {})
 	if len(res.CommentLocations) != 0 {
 		t.Errorf("expected no comment locations without CaptureComments, got %d", len(res.CommentLocations))
 	}
@@ -38,7 +38,7 @@ func TestSourceCommentsOption(t *testing.T) {
 		t.Errorf("expected Source() to include comments without CaptureComments")
 	}
 
-	_, res = Parse(src, Options{
+	_, res = Parse(src, {
 		CaptureComments: true,
 	})
 
@@ -54,8 +54,8 @@ func TestSourceCommentsOption(t *testing.T) {
 // TestSourceDeclareNodes checks Source() for declaration nodes, which are part of the AST but aren't produced by this parser.
 func TestSourceDeclareNodes(t *testing.T) {
 	ref := func(name string) AstTypeReference {
-		return AstTypeReference{
-			NodeLoc: &NodeLoc{},
+		return {
+			NodeLoc: {},
 			Name: name,
 		}
 	}
@@ -238,7 +238,7 @@ func TestSourceDirectiveSorting(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			ok, res := Parse(tc.src, Options{})
+			ok, res := Parse(tc.src, {})
 			if !ok {
 				t.Fatal("error parsing source:", res.Errors)
 			}
@@ -248,7 +248,7 @@ func TestSourceDirectiveSorting(t *testing.T) {
 				t.Errorf("unexpected source:\n-- Expected\n%s\n-- Got\n%s\n", tc.want, got)
 			}
 
-			ok, res2 := Parse(got, Options{})
+			ok, res2 := Parse(got, {})
 			if !ok {
 				t.Fatal("error parsing generated source:", res2.Errors)
 			}
@@ -304,7 +304,7 @@ func TestSourceEmptyDoBlocks(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			ok, res := Parse(tc.src, Options{})
+			ok, res := Parse(tc.src, {})
 			if !ok {
 				t.Fatal("error parsing source:", res.Errors)
 			}
@@ -318,7 +318,7 @@ func TestSourceEmptyDoBlocks(t *testing.T) {
 				return
 			}
 
-			ok, res2 := Parse(got, Options{})
+			ok, res2 := Parse(got, {})
 			if !ok {
 				t.Fatal("error parsing generated source:", res2.Errors)
 			}
@@ -381,7 +381,7 @@ end
 `
 	)
 
-	ok, res := Parse(src, Options{})
+	ok, res := Parse(src, {})
 	if !ok {
 		t.Fatal("error parsing source:", res.Errors)
 	}
@@ -435,7 +435,7 @@ func TestSourceFunctionSpacing(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			ok, res := Parse(tc.src, Options{})
+			ok, res := Parse(tc.src, {})
 			if !ok {
 				t.Fatal("error parsing source:", res.Errors)
 			}
@@ -445,7 +445,7 @@ func TestSourceFunctionSpacing(t *testing.T) {
 				t.Errorf("unexpected source:\n-- Expected\n%s\n-- Got\n%s\n", tc.want, got)
 			}
 
-			ok, res2 := Parse(got, Options{})
+			ok, res2 := Parse(got, {})
 			if !ok {
 				t.Fatal("error parsing generated source:", res2.Errors)
 			}
@@ -541,7 +541,7 @@ func TestSourceMethodCalls(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			ok, res := Parse(tc.src, Options{})
+			ok, res := Parse(tc.src, {})
 			if !ok {
 				t.Fatal("error parsing source:", res.Errors)
 			}
@@ -551,7 +551,7 @@ func TestSourceMethodCalls(t *testing.T) {
 				t.Errorf("unexpected source:\n-- Expected\n%s\n-- Got\n%s\n", tc.want, got)
 			}
 
-			ok, res2 := Parse(got, Options{})
+			ok, res2 := Parse(got, {})
 			if !ok {
 				t.Fatal("error parsing generated source:", res2.Errors)
 			}
@@ -680,7 +680,7 @@ func TestSourceNumberLiterals(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			src := "local n = " + tc.lit
-			ok, res := Parse(src, Options{})
+			ok, res := Parse(src, {})
 
 			if !ok {
 				t.Fatal("error parsing source:", res.Errors)
@@ -693,7 +693,7 @@ func TestSourceNumberLiterals(t *testing.T) {
 				t.Errorf("unexpected source:\n-- Expected\n%s\n-- Got\n%s\n", want, got)
 			}
 
-			ok, res2 := Parse(got, Options{})
+			ok, res2 := Parse(got, {})
 			if !ok {
 				t.Fatal("error parsing generated source:", res2.Errors)
 			}
@@ -749,7 +749,7 @@ func TestSourceRequireSorting(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			ok, res := Parse(tc.src, Options{})
+			ok, res := Parse(tc.src, {})
 			if !ok {
 				t.Fatal("error parsing source:", res.Errors)
 			}
@@ -759,7 +759,7 @@ func TestSourceRequireSorting(t *testing.T) {
 				t.Errorf("unexpected source:\n-- Expected\n%s\n-- Got\n%s\n", tc.want, got)
 			}
 
-			ok, res2 := Parse(got, Options{})
+			ok, res2 := Parse(got, {})
 			if !ok {
 				t.Fatal("error parsing generated source:", res2.Errors)
 			}
@@ -830,7 +830,7 @@ func TestSourceServiceSorting(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			ok, res := Parse(tc.src, Options{})
+			ok, res := Parse(tc.src, {})
 			if !ok {
 				t.Fatal("error parsing source:", res.Errors)
 			}
@@ -841,7 +841,7 @@ func TestSourceServiceSorting(t *testing.T) {
 			}
 
 			// the rewritten source must be stable
-			ok, res2 := Parse(got, Options{})
+			ok, res2 := Parse(got, {})
 			if !ok {
 				t.Fatal("error parsing generated source:", res2.Errors)
 			}
@@ -866,20 +866,20 @@ func sourceFiles(t *testing.T, dir string) {
 		}
 
 		name := trimext(fn)
-		content, err := os.ReadFile("../" + dir + "/" + name + Ext)
 
+		content, err := os.ReadFile("../" + dir + "/" + name + Ext)
 		if err != nil {
 			t.Fatal("error reading file:", err)
 		}
 
-		ok, res := Parse(string(content), Options{})
+		ok, res := Parse(string(content), {})
 		if !ok {
 			t.Errorf("%s/%s: source failed to parse: %v", dir, name, res.Errors)
 			continue
 		}
 
 		source := res.Root.Source()
-		ok, res2 := Parse(source, Options{})
+		ok, res2 := Parse(source, {})
 
 		if !ok {
 			t.Errorf("%s/%s: generated source failed to parse: %v\n--- source\n%s", dir, name, res2.Errors, source)

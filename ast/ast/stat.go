@@ -153,7 +153,7 @@ func (n AstStatAssign) String() string {
 func (n *AstStatBlock) UnmarshalJSON(data []byte) error {
 	type plain AstStatBlock
 
-	n.comments = &[]*Comment{}
+	n.comments = {}
 
 	return json.Unmarshal(data, (*plain)(n))
 }

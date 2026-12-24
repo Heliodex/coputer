@@ -15,7 +15,7 @@ type comp func(a, b Val) (bool, error) // ton, compton, aint no city quite like 
 var (
 	errReadonly = errors.New("attempt to modify a readonly table")
 	invalidOrderFunc = errors.New("invalid order function for sorting")
-	Libtable = NewLib([]Function{
+	Libtable = NewLib({
 		MakeFn("clear", table_clear),
 		MakeFn("clone", table_clone),
 		MakeFn("concat", table_concat),
@@ -248,7 +248,7 @@ func table_clear(args Args) (r []Val, err error) {
 		return nil, errReadonly
 	}
 
-	*t = Table{}
+	*t = {}
 
 	return
 }
@@ -301,7 +301,7 @@ func table_create(args Args) (r []Val, err error) {
 		// no value fill or fill with nil (tests/niltable.luau)
 		a := make([]Val, 0, s)
 
-		return args.Rets(TableVal(&Table{
+		return args.Rets(TableVal({
 			List: a,
 		})), nil
 	}
@@ -312,7 +312,7 @@ func table_create(args Args) (r []Val, err error) {
 		a[i] = val
 	}
 
-	return args.Rets(TableVal(&Table{
+	return args.Rets(TableVal({
 		List: a,
 	})), nil
 }
@@ -470,7 +470,7 @@ func table_sort(args Args) (r []Val, err error) {
 
 	c := Lt
 
-	if f := args.GetFunction(Function{}); f.Run != nil {
+	if f := args.GetFunction({}); f.Run != nil {
 		c = func(a, b Val) (r bool, err error) {
 			res, err := (*f.Run)(args.Co, a, b)
 

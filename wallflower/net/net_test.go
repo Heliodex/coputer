@@ -335,7 +335,7 @@ func wurl(s string) (w WebArgsUrl) {
 		panic(err)
 	}
 
-	return WebArgsUrl{
+	return {
 		Rawpath: url.String(),
 		Path: url.Path,
 		Rawquery: url.RawQuery,

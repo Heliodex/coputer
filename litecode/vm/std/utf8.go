@@ -11,7 +11,7 @@ import (
 var (
 	errInvalidUTF8 = errors.New("invalid UTF-8 code")
 	codesIter = MakeFn("codes", iter_aux)
-	Libutf8 = NewLib([]Function{
+	Libutf8 = NewLib({
 		MakeFn("char", utf8_char),
 		MakeFn("codes", utf8_codes),
 		MakeFn("codepoint", utf8_codepoint),

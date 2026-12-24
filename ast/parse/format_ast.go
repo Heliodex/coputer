@@ -8,7 +8,7 @@ func asFuncValue(expr AstExpr) (AstExprFunction, bool) {
 		return e, true
 	}
 
-	return AstExprFunction{}, false
+	return {}, false
 }
 
 // asLocalFunction rewrites `local x = function ... end` (and the `const` and `export` equivalents) as a local function declaration, reporting whether it applies. Only a single unannotated binding with a single function value qualifies: an annotation has nowhere to go on a declaration, and `export const function` isn't valid syntax so the constness couldn't survive the rewrite. A function that uses an outer variable of the same name doesn't qualify either, since a declaration's name is in scope inside its own body.
@@ -34,7 +34,7 @@ func asLocalFunction(n *AstStatLocal) (*AstStatLocalFunction, bool) {
 		return nil, false
 	}
 
-	return &AstStatLocalFunction{
+	return {
 		NodeLoc: n.NodeLoc,
 		Name: n.Vars[0],
 		Func: fn,
@@ -114,7 +114,7 @@ func flattenStatUnits(header []Comment, units []sourceStatUnit) ([]AstStat, []Co
 		loc := c.GetLocation()
 		loc.Begin.Line = l
 		loc.End.Line = l
-		c.NodeLoc = &NodeLoc{
+		c.NodeLoc = {
 			Location: loc,
 		}
 		comments = append(comments, *c)
@@ -188,7 +188,7 @@ func asStatFunction(n *AstStatAssign) (*AstStatFunction, bool) {
 		return nil, false
 	}
 
-	return &AstStatFunction{
+	return {
 		NodeLoc: n.NodeLoc,
 		Name: n.Vars[0],
 		Func: fn,

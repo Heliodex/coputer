@@ -10,7 +10,7 @@ import (
 func TestBufferErrors(t *testing.T) {
 	const oob = "buffer access out of bounds"
 
-	b := BufVal(&Buffer{1, 2, 3})
+	b := BufVal({1, 2, 3})
 	with := func(vs ...Val) []Val {
 		return append([]Val{b}, vs...)
 	}

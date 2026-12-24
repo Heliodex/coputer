@@ -179,10 +179,10 @@ func TestPatternFindUnit(t *testing.T) {
 }
 
 func gsubResults(s, p, repl string) (string, error) {
-	r, err := string_gsub(Args{
-		Co: &Coroutine{},
+	r, err := string_gsub({
+		Co: {},
 		Name: "gsub",
-		List: []Val{Str(s), Str(p), Str(repl)},
+		List: {Str(s), Str(p), Str(repl)},
 	})
 	if err != nil {
 		return "", err

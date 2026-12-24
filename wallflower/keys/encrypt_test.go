@@ -21,10 +21,8 @@ func testPeer(t *testing.T, sks string, alts int) ThisPeer {
 	Assert(t, err)
 
 	p := ThisPeer{
-		Peer: Peer{
-			Pk: kp.Pk,
-			MainAddr: Address{1},
-		},
+		Pk: kp.Pk,
+		MainAddr: Address{1},
 		Kp: kp,
 	}
 
@@ -73,7 +71,7 @@ func TestEncrypt(t *testing.T) {
 		from := testPeer(t, skf1, alts)
 
 		for _, size := range []int{0, 1, chunkSize - 1, chunkSize, chunkSize + 1, chunkSize*2 + 5} {
-			msg := bytes.Repeat([]byte{42}, size)
+			msg := bytes.Repeat({42}, size)
 
 			ct, err := from.Encrypt(msg, to.Pk)
 			if err != nil {
