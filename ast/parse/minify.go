@@ -3,8 +3,6 @@ package main
 import (
 	"fmt"
 	"strings"
-
-	"github.com/Heliodex/coputer/ast/lex"
 )
 
 // This file implements Minify() for every AST node. Each Minify() renders the node as compact Luau, stripping non-directive comments and all optional whitespace.
@@ -118,31 +116,6 @@ func minifyDirectives(comments []Comment) string {
 	return strings.Join(lines, "\n")
 }
 
-// minifyLastTokenCallable reports whether the final token of a rendered statement is a prefix expression that a following `(` would be parsed as calling.
-func minifyLastTokenCallable(s string) bool {
-	l := lex.NewLexer(s)
-
-	var last lex.Lexeme
-
-	for {
-		tok := l.Next0()
-		if tok.Type == lex.Eof {
-			break
-		}
-
-		if tok.Type != lex.Comment && tok.Type != lex.BlockComment {
-			last = tok
-		}
-	}
-
-	switch last.Type {
-	case ')', ']', lex.Name:
-		return true
-	}
-
-	return false
-}
-
 // minifyParens wraps an expression in parentheses.
 func minifyParens(s string) string {
 	return "(" + s + ")"
@@ -169,7 +142,7 @@ func minifyWordByte(c byte) bool {
 // minifyNeedsSpace reports whether a space must separate two adjacent bytes so that they don't lex as a different token.
 func minifyNeedsSpace(prev, next byte) bool {
 	switch {
-	case minifyWordByte(prev) && minifyWordByte(next), '0' <= prev && prev <= '9' && next == '.', prev == '-' && next == '-', prev == '[' && next == '[', prev == '>' && next == '=':
+	case minifyWordByte(prev) && minifyWordByte(next), '0' <= prev && prev <= '9' && next == '.', prev == '-' && next == '-', prev == '.' && next == '.', prev == '[' && next == '[', prev == '>' && next == '=':
 		return true
 	}
 
@@ -201,7 +174,7 @@ func (m *minifyBuilder) writeByte(c byte) {
 }
 
 // minifyStatementSeparator returns the separator to place between two rendered statements: none when they concatenate safely, a newline when the tokens would merge, and a semicolon when a newline still wouldn't split them.
-func minifyStatementSeparator(prev, next string) string {
+func minifyStatementSeparator(prevStat AstStat, prev, next string) string {
 	if prev == "" || next == "" {
 		return ""
 	}
@@ -215,7 +188,7 @@ func minifyStatementSeparator(prev, next string) string {
 	}
 
 	// `f` followed by `(` is parsed as the call `f(...)`, even across a newline
-	if c == '(' && minifyLastTokenCallable(prev) {
+	if c == '(' && statEndsCallable(prevStat) {
 		return ";"
 	}
 
@@ -239,10 +212,10 @@ func minifyStatList(stats []AstStat) string {
 
 	b.WriteString(prev)
 
-	for _, stat := range stats[1:] {
+	for i, stat := range stats[1:] {
 		next := stat.Minify()
 
-		b.WriteString(minifyStatementSeparator(prev, next))
+		b.WriteString(minifyStatementSeparator(stats[i], prev, next))
 		b.WriteString(next)
 
 		prev = next

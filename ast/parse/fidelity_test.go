@@ -223,3 +223,40 @@ func TestStatementsStaySeparate(t *testing.T) {
 		},
 	})
 }
+
+// TestMinifyStatementCalls checks that a minified statement ending in a call without parentheses isn't merged with the one after it.
+func TestMinifyStatementCalls(t *testing.T) {
+	checkFidelity(t, []fidelityCase{
+		{
+			name: "a string call",
+			src: "f \"x\";\n(a or b)()",
+			minified: "f\"x\";(a or b)()",
+		},
+		{
+			name: "a table call",
+			src: "local x = f {};\n(a or b)()",
+			minified: "local x=f{};(a or b)()",
+		},
+		{
+			name: "a type instantiation",
+			src: "local x = f<<number>>;\n(a or b)()",
+			minified: "local x=f<<number>>;(a or b)()",
+		},
+		{
+			name: "statements that don't end in a callable expression",
+			src: "type T = A\n(a or b)()\nlocal x\n(a or b)()\nlocal y = f :: T\n(a or b)()",
+			minified: "type T=A(a or b)()local x(a or b)()local y=f::T(a or b)()",
+		},
+	})
+}
+
+// TestMinifyVarargConcat checks that a concatenation with ... isn't merged into one token.
+func TestMinifyVarargConcat(t *testing.T) {
+	checkFidelity(t, []fidelityCase{
+		{
+			name: "on each side",
+			src: "f(... .. a .. ...)",
+			minified: "f(... ..a.. ...)",
+		},
+	})
+}
