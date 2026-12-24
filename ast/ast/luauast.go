@@ -2,6 +2,7 @@ package ast
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -14,9 +15,13 @@ func transformAst(in []byte) []byte {
 func LuauAst(path string) (out []byte, err error) {
 	cmd := exec.Command("luau-ast", path)
 
-	out, err = cmd.Output()
-	if err != nil {
-		return
+	if out, err = cmd.Output(); err != nil {
+		// luau-ast explains what went wrong on stderr
+		if exitErr, ok := errors.AsType[*exec.ExitError](err); ok && len(exitErr.Stderr) > 0 {
+			return nil, fmt.Errorf("luau-ast: %w: %s", err, bytes.TrimSpace(exitErr.Stderr))
+		}
+
+		return nil, fmt.Errorf("luau-ast: %w", err)
 	}
 
 	return transformAst(out), nil

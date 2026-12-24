@@ -11,6 +11,8 @@ import (
 
 const (
 	AstDir = "../test/ast"
+	// AstDumpDir has the expected descriptions of ASTs from luau-ast. Those in AstDir are descriptions of the ASTs from the parser in ../parse, which have a different format.
+	AstDumpDir = "../test/ast2"
 	BenchmarkDir = "../test/benchmark"
 	ConformanceDir = "../test/conformance"
 	Ext = ".luau"
@@ -60,7 +62,7 @@ func trimext(s string) string {
 }
 
 func TestAST(t *testing.T) {
-	files, err := os.ReadDir("../" + AstDir)
+	files, err := os.ReadDir("../" + AstDumpDir)
 	if err != nil {
 		t.Fatal("error reading AST tests directory:", err)
 	}
@@ -73,57 +75,33 @@ func TestAST(t *testing.T) {
 
 		name := trimext(fn)
 
-		t.Log(" -- Testing", name, "--")
+		t.Run(name, func(t *testing.T) {
+			filename := fmt.Sprintf("../%s/%s", AstDumpDir, name)
 
-		filename := fmt.Sprintf("../%s/%s", AstDir, name)
-
-		out, err := LuauAst(filename + Ext)
-		if err != nil {
-			t.Fatal("error running luau-ast:", err)
-		}
-
-		// Decode the AST
-		ast, err := DecodeAST(out)
-		if err != nil {
-			t.Fatal("error decoding AST:", err)
-		}
-
-		o := ast.String()
-
-		// write to file
-		// if err = os.WriteFile(filename+".txt", []byte(o), 0o644); err != nil {
-		// 	t.Fatal("error writing output file:", err)
-		// }
-		ogb, err := os.ReadFile(filename + ".txt")
-		if err != nil {
-			t.Fatal("error reading expected output:", err)
-		}
-
-		og := string(ogb)
-		if o != og {
-			t.Errorf("output mismatch:\n-- Expected\n%s\n-- Got\n%s\n", og, o)
-			fmt.Println()
-
-			// print mismatch
-			oLines, ogLines := strings.Split(o, "\n"), strings.Split(og, "\n")
-			olen, oglen := len(oLines), len(ogLines)
-
-			if olen != oglen {
-				t.Errorf("line count mismatch: expected %d, got %d", oglen, olen)
-			}
-
-			for i := range max(olen, oglen) {
-				if i >= olen || i >= oglen {
-					continue
+			out, err := LuauAst(filename + Ext)
+			if err != nil {
+				// the old declare class syntax is rejected by newer versions of luau-ast
+				if strings.Contains(err.Error(), "Parse errors were encountered") {
+					t.Skip("syntax not supported by this version of luau-ast:", err)
 				}
 
-				if oline, ogline := oLines[i], ogLines[i]; oline != ogline {
-					t.Errorf("mismatched line, expected:\n%s\n%v\ngot:\n%s\n%v\n", ogline, []byte(ogline), oline, []byte(oline))
-				}
+				t.Fatal("error running luau-ast:", err)
 			}
 
-			os.Exit(1)
-		}
+			ast, err := DecodeAST(out)
+			if err != nil {
+				t.Fatal("error decoding AST:", err)
+			}
+
+			expected, err := os.ReadFile(filename + ".txt")
+			if err != nil {
+				t.Fatal("error reading expected output:", err)
+			}
+
+			if got := ast.String(); got != string(expected) {
+				t.Errorf("output mismatch:\n-- Expected\n%s\n-- Got\n%s\n", expected, got)
+			}
+		})
 	}
 }
 
