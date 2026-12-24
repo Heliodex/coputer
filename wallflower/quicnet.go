@@ -1,17 +1,24 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"crypto/tls"
 	"encoding/binary"
+	"errors"
 	"fmt"
+	"io"
 	gnet "net"
 	"os"
 
+	"github.com/Heliodex/coputer/bundle"
 	"github.com/Heliodex/coputer/wallflower/keys"
 	"github.com/Heliodex/coputer/wallflower/net"
 	"github.com/quic-go/quic-go"
 )
+
+// The longest message that will be sent or received, which leaves room for a bundle of the largest size that can be stored.
+const maxMsgSize = 2 * bundle.MaxUnbundledSize
 
 func NewQuicNet(tlsConf *tls.Config, quicConf *quic.Config) (n net.Net, err error) {
 	server, err := gnet.ListenUDP("udp6", &gnet.UDPAddr{
@@ -44,7 +51,7 @@ func NewQuicNet(tlsConf *tls.Config, quicConf *quic.Config) (n net.Net, err erro
 	}, nil
 }
 
-func addrToReadable(addr keys.Address) (readable string) {
+func addrToReadable(addr keys.Address) string {
 	return gnet.IP(addr[:]).String()
 }
 
@@ -56,14 +63,11 @@ type QuicNet struct {
 	streams map[keys.Address]*quic.SendStream
 }
 
-func addrToUdp(addr keys.Address) (udpAddr *gnet.UDPAddr) {
-	// Convert keys.Address to net.UDPAddr
-	udpAddr = &gnet.UDPAddr{
+func addrToUdp(addr keys.Address) *gnet.UDPAddr {
+	return &gnet.UDPAddr{
 		IP: gnet.IP(addr[:]),
 		Port: PortCommunication,
 	}
-
-	return
 }
 
 func (n *QuicNet) dialStream(addr keys.Address) (err error) {
@@ -76,6 +80,8 @@ func (n *QuicNet) dialStream(addr keys.Address) (err error) {
 
 	stream, err := qc.OpenUniStream()
 	if err != nil {
+		qc.CloseWithError(0, "")
+
 		return fmt.Errorf("open QUIC stream: %w", err)
 	}
 
@@ -84,82 +90,73 @@ func (n *QuicNet) dialStream(addr keys.Address) (err error) {
 	return
 }
 
-func readChunks(stream *quic.ReceiveStream, chunkChan chan<- []byte) {
+// readMsgs passes the messages of a stream to receive, until the stream ends or receive returns false.
+func readMsgs(stream io.Reader, receive func(net.EncryptedMsg) bool) error {
 	for {
-		b := make([]byte, msgChunk)
-		n, err := stream.Read(b)
+		var lb [4]byte
 
-		if err != nil || n == 0 {
-			continue
+		if _, err := io.ReadFull(stream, lb[:]); errors.Is(err, io.EOF) {
+			return nil
+		} else if err != nil {
+			return fmt.Errorf("read message length: %w", err)
 		}
 
-		chunkChan <- b[:n]
-	}
-}
-
-func readMsgs(chunkChan <-chan []byte, msgChan chan<- net.EncryptedMsg) {
-	const minMsgSize = 4 // well not really, as a message can't be just a length and 0 bytes, but whatever
-
-	b := make([]byte, 0, minMsgSize)
-
-	for {
-		// get enough chunk to read the size
-		for len(b) < minMsgSize {
-			b = append(b, <-chunkChan...)
-		}
-
-		l := binary.BigEndian.Uint32(b[:4])
-		b = b[4:] // remove the length bytes
-
+		l := binary.BigEndian.Uint32(lb[:])
 		if l == 0 {
 			continue
 		}
 
-		// we are not, I repeat, NOT, preallocating the memory for the message here, in case some yobo decides to send loads of messages with 4GiB length
-		il := int(l)
-
-		for len(b) < il { // now time for the real message
-			b = append(b, <-chunkChan...)
+		if l > maxMsgSize {
+			return fmt.Errorf("message of %d bytes is too long", l)
 		}
 
-		msgChan <- b[:il] // send it off!!!!!!!
+		// we are not, I repeat, NOT, preallocating the memory for the message here, in case some yobo decides to send loads of messages with huge lengths
+		var msg bytes.Buffer
 
-		b = b[il:] // remaining bytes are for the next message
+		if _, err := io.CopyN(&msg, stream, int64(l)); err != nil {
+			return fmt.Errorf("read message: %w", err)
+		}
+
+		if !receive(msg.Bytes()) { // send it off!!!!!!!
+			return nil
+		}
 	}
 }
 
-func parseStream(stream *quic.ReceiveStream, r net.Receiver) {
-	chunkChan := make(chan []byte)
+func serveConn(qc *quic.Conn, node *net.Node) {
+	defer qc.CloseWithError(0, "")
 
-	go readChunks(stream, chunkChan)
-	go readMsgs(chunkChan, r)
+	for {
+		stream, err := qc.AcceptUniStream(context.TODO())
+		if err != nil {
+			fmt.Println("Connection from ", qc.RemoteAddr(), "ended:", err)
+			return
+		}
+
+		go func() {
+			if err := readMsgs(stream, node.Receive); err != nil {
+				fmt.Println("Error reading from", qc.RemoteAddr(), ":", err)
+				stream.CancelRead(0) // so that the peer finds out, and opens a new stream
+			}
+		}()
+	}
 }
 
-func (n *QuicNet) serveToReceiver(ln *quic.Listener, r net.Receiver) {
+func (n *QuicNet) serveToReceiver(node *net.Node) {
 	for {
-		qc, err := ln.Accept(context.TODO())
+		qc, err := n.listener.Accept(context.TODO())
 		if err != nil {
-			fmt.Println("Error accepting connection:", err)
-			continue
+			fmt.Println("Error accepting connections:", err) // only happens once the listener is closed
+			return
 		}
 
 		fmt.Println("Accepted connection from", qc.RemoteAddr())
 
-		stream, err := qc.AcceptUniStream(context.TODO())
-		if err != nil {
-			fmt.Println("Error accepting stream:", err)
-			continue
-		}
-
-		go parseStream(stream, r)
+		go serveConn(qc, node) // a peer that connects but doesn't open a stream shouldn't hold up the others
 	}
 }
 
-func sendMsg(stream *quic.SendStream, msg []byte) (ok bool) {
-	if len(msg) == 0 {
-		return true
-	}
-
+func sendMsg(stream io.Writer, msg []byte) error {
 	msgl := make([]byte, 4+len(msg))
 
 	binary.BigEndian.PutUint32(msgl[:4], uint32(len(msg)))
@@ -167,30 +164,37 @@ func sendMsg(stream *quic.SendStream, msg []byte) (ok bool) {
 
 	_, err := stream.Write(msgl)
 
-	return err == nil
+	return err
 }
 
 func (n *QuicNet) sendTo(addr keys.Address, msg net.EncryptedMsg) (ok bool) {
 	stream, ok := n.streams[addr]
 	if !ok {
 		fmt.Println("No stream for   ", addrToReadable(addr))
-		return // no stream for this address
+		return false // no stream for this address
 	}
 
 	fmt.Println("Sending message ", addrToReadable(addr), "(existing)  length", len(msg))
 
 	// send message on existing stream
-	if !sendMsg(stream, msg) {
-		delete(n.streams, addr) // remove broken stream
-		return
+	if err := sendMsg(stream, msg); err != nil {
+		fmt.Println("Stream broken for", addrToReadable(addr), ":", err)
+		delete(n.streams, addr) // it'll be dialled again
+
+		return false
 	}
 
 	return true
 }
 
-func (n *QuicNet) transportFromSender(s net.Sender) {
+func (n *QuicNet) transportFromSender(node *net.Node) {
 mainloop:
-	for msg := range s {
+	for msg := range node.Sent() {
+		if len(msg.EncryptedMsg) > maxMsgSize {
+			fmt.Println("Message is too long to send", len(msg.EncryptedMsg))
+			continue
+		}
+
 		fmt.Println("Transporting message", len(msg.EncryptedMsg))
 
 		addrs := append([]keys.Address{msg.MainAddr}, msg.AltAddrs...)
@@ -214,6 +218,6 @@ mainloop:
 }
 
 func (n *QuicNet) AddNode(node *net.Node) {
-	go n.transportFromSender(node.SendRaw)
-	go n.serveToReceiver(n.listener, node.ReceiveRaw)
+	go n.transportFromSender(node)
+	go n.serveToReceiver(node)
 }

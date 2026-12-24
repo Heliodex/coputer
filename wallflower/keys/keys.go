@@ -89,6 +89,33 @@ func (p Peer) Equals(p2 Peer) bool {
 	return p.Pk == p2.Pk && p.MainAddr == p2.MainAddr && slices.Equal(p.AltAddrs, p2.AltAddrs)
 }
 
+// EncodeAddrs returns the peer's addresses joined together. The main address is always first.
+func (p Peer) EncodeAddrs() []byte {
+	b := make([]byte, 0, AddressLen*(1+len(p.AltAddrs)))
+	b = append(b, p.MainAddr[:]...)
+
+	for _, addr := range p.AltAddrs {
+		b = append(b, addr[:]...)
+	}
+
+	return b
+}
+
+// DecodeAddrs reads addresses joined together by EncodeAddrs.
+func DecodeAddrs(b []byte) (mainAddr Address, altAddrs []Address, err error) {
+	if len(b) == 0 || len(b)%AddressLen != 0 {
+		return Address{}, nil, fmt.Errorf("invalid addresses length %d", len(b))
+	}
+
+	altAddrs = make([]Address, 0, len(b)/AddressLen-1)
+
+	for addr := range slices.Chunk(b[AddressLen:], AddressLen) {
+		altAddrs = append(altAddrs, Address(addr))
+	}
+
+	return Address(b[:AddressLen]), altAddrs, nil
+}
+
 func (sk SK) Sign(msg []byte) (sig []byte) {
 	// encrypt to a pk everyone knows with our sk
 	return box.Seal(nil, msg, ZeroNonce, ZeroPK, (*[32]byte)(&sk))
@@ -98,22 +125,6 @@ func (sk SK) SignHash(b []byte) (sig HashSig) {
 	hash := sha3.Sum256(b)
 
 	return HashSig(sk.Sign(hash[:]))
-}
-
-func decryptAddrs(encryptedAddrs []byte, peerpk *[32]byte, sk [32]byte) (addrs []Address, ok bool) {
-	// encrypted [16] with recipient pk
-	dec, ok := box.Open(nil, encryptedAddrs, ZeroNonce, peerpk, &sk)
-	if !ok || len(dec)%AddressLen != 0 {
-		return
-	}
-
-	addrs = make([]Address, len(dec)/AddressLen)
-
-	for i := range addrs {
-		copy(addrs[i][:], dec[i*AddressLen:][:AddressLen])
-	}
-
-	return addrs, true
 }
 
 func decryptKey(encryptedKey []byte, pk *[32]byte, sk [32]byte) (peerpk PK, addrcount int, ok bool) {
@@ -154,13 +165,16 @@ func Decrypt(kp Keypair, emsg []byte) (from Peer, msg []byte, err error) {
 
 	// Addresses [16]...
 	encryptedAddrs, ct := ct[:addrsEnc], ct[addrsEnc:]
-	addrs, ok := decryptAddrs(encryptedAddrs, peerpk, sk)
+	// encrypted [16] with recipient pk
+	addrs, ok := box.Open(nil, encryptedAddrs, ZeroNonce, peerpk, &sk)
 
 	if !ok {
 		return Peer{}, nil, errors.New("addresses decryption failed")
 	}
 
-	from.MainAddr, from.AltAddrs = addrs[0], addrs[1:]
+	if from.MainAddr, from.AltAddrs, err = DecodeAddrs(addrs); err != nil {
+		return Peer{}, nil, err
+	}
 
 	// chunking time
 	msg = make([]byte, 0, len(ct))
@@ -172,19 +186,6 @@ func Decrypt(kp Keypair, emsg []byte) (from Peer, msg []byte, err error) {
 	}
 
 	return
-}
-
-func encryptAddresses(p ThisPeer, pk *[32]byte, sk [32]byte) []byte {
-	c := p.MainAddr[:] // main address is always first
-
-	// Addresses [16]...
-
-	for _, addr := range p.AltAddrs {
-		c = append(c, addr[:]...)
-	}
-
-	// encrypted [16] with recipient pk
-	return box.Seal(nil, c, ZeroNonce, pk, &sk)
 }
 
 // We could do real anonymous messages someday but having keys for every message at the moment is valuable
@@ -237,7 +238,8 @@ func (p ThisPeer) Encrypt(msg []byte, to PK) (out []byte, err error) {
 	}
 
 	out = append(out, enc...)
-	out = append(out, encryptAddresses(p, pk, sk)...)
+	// Addresses [16]... encrypted [16] with recipient pk
+	out = box.Seal(out, p.EncodeAddrs(), ZeroNonce, pk, &sk)
 
 	// chunking time
 	for chunk := range slices.Chunk(msg, chunkSize) {

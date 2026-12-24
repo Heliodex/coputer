@@ -6,7 +6,11 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"iter"
+	"maps"
+	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	. "github.com/Heliodex/coputer/litecode/types"
@@ -22,23 +26,43 @@ type (
 		InputHash [32]byte
 	}
 
+	// runWait is a wait for any of the peers asked to run a program to return a result.
+	runWait struct {
+		asked map[keys.PK]struct{} // peers that haven't answered yet
+		results chan *ProgramRets // has room for every asked peer's result, so answering never blocks
+	}
+
 	Node struct {
 		keys.ThisPeer
 
-		Peers map[keys.PK]*keys.Peer // known peers
-		SendRaw Sender
-		ReceiveRaw Receiver
-		resultsWaitingName map[InputName]chan *ProgramRets
-		running bool
+		execution client.Client // where programs are stored and run
+		sent chan AddressedMsg
+		received chan EncryptedMsg
+		done chan struct{} // closed when the node is stopped
+
+		mu sync.Mutex // guards the below
+		peers map[keys.PK]*keys.Peer // known peers, which are replaced rather than modified
+		runWaits map[InputName][]*runWait
 	}
 )
 
-const FindStart = "cofind:"
+const (
+	FindStart = "cofind:"
+
+	// longer than an execution server lets a program run for, plus some time to get there and back
+	runTimeout = 15 * time.Second
+)
+
+var errStopped = errors.New("node stopped")
 
 func (e EncryptedMsg) Decode(kp keys.Keypair) (am AnyMsg, err error) {
 	from, body, err := keys.Decrypt(kp, e)
 	if err != nil {
 		return
+	}
+
+	if len(body) == 0 {
+		return AnyMsg{}, errors.New("empty message")
 	}
 
 	return AnyMsg{
@@ -60,64 +84,92 @@ func NewNode(kp keys.Keypair, mainAddr keys.Address, altAddrs ...keys.Address) (
 			Peer: peer,
 			Kp: kp,
 		},
-		Peers: make(map[keys.PK]*keys.Peer),
-		SendRaw: make(Sender),
-		ReceiveRaw: make(Receiver),
-		resultsWaitingName: make(map[InputName]chan *ProgramRets),
+		execution: client.Execution,
+		sent: make(chan AddressedMsg),
+		received: make(chan EncryptedMsg),
+		done: make(chan struct{}),
+		peers: make(map[keys.PK]*keys.Peer),
+		runWaits: make(map[InputName][]*runWait),
 	}
 }
 
 func (n *Node) AddPeer(p *keys.Peer) {
-	if p == nil {
+	if p == nil || p.Pk == n.Pk {
 		return
 	}
 
-	if _, ok := n.Peers[p.Pk]; !ok {
-		n.Peers[p.Pk] = p
+	n.mu.Lock()
+	defer n.mu.Unlock()
+
+	if _, ok := n.peers[p.Pk]; !ok {
+		n.peers[p.Pk] = p
 	}
+}
+
+// knownPeers returns the peers known at the moment.
+func (n *Node) knownPeers() []*keys.Peer {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+
+	return slices.Collect(maps.Values(n.peers))
 }
 
 // A find string encodes the pk and addresses
-func (n Node) FindString() string {
-	pk := n.Kp.Pk.Encode()[6:]
-	addrs := make([]byte, (len(n.AltAddrs)+1)*keys.AddressLen)
-
-	copy(addrs[:keys.AddressLen], n.MainAddr[:]) // main address is always first
-
-	for i, addr := range n.AltAddrs {
-		copy(addrs[(i+1)*keys.AddressLen:], addr[:])
-	}
-
-	signedAddrs := n.Kp.Sk.Sign(addrs) // yes, actually works now
+func (n *Node) FindString() string {
+	signedAddrs := n.Kp.Sk.Sign(n.EncodeAddrs()) // yes, actually works now
 	encodedAddrs := base64.RawURLEncoding.EncodeToString(signedAddrs) // we might do ipv6/libp2p/port enocding or smth later
 
-	return fmt.Sprintf("cofind:%s.%s", pk, encodedAddrs)
+	return FindStart + n.Pk.EncodeNoPrefix() + "." + encodedAddrs
 }
 
 // unoptimised; debug
-func (n Node) log(msg ...any) {
-	pke := n.Kp.Pk.Encode()
-	logId := pke[6:][:2]
+func (n *Node) log(msg ...any) {
+	logId := n.Pk.EncodeNoPrefix()[:2]
 	m := strings.ReplaceAll(fmt.Sprint(msg...), "\n", "\n     ")
 
 	fmt.Printf("[%s]\n     %s\n", logId, m)
 }
 
+// Stop stops the node. It can't be started again.
 func (n *Node) Stop() {
 	n.log("Stopping")
-
-	n.running = false
-
-	close(n.SendRaw)
-	close(n.ReceiveRaw)
+	close(n.done)
 }
 
-func (n *Node) seenPeer(p *keys.Peer) {
-	if _, ok := n.Peers[p.Pk]; !ok {
-		n.Peers[p.Pk] = p
+// Sent returns the messages for a network to transport, until the node is stopped.
+func (n *Node) Sent() iter.Seq[AddressedMsg] {
+	return func(yield func(AddressedMsg) bool) {
+		for {
+			select {
+			case msg := <-n.sent:
+				if !yield(msg) {
+					return
+				}
+			case <-n.done:
+				return
+			}
+		}
 	}
+}
 
-	n.Peers[p.Pk].LastSeen = time.Now()
+// Receive passes a message from a network to the node, and reports whether the node is still running.
+func (n *Node) Receive(msg EncryptedMsg) bool {
+	select {
+	case n.received <- msg:
+		return true
+	case <-n.done:
+		return false
+	}
+}
+
+// seenPeer remembers a peer that sent a message, with the addresses it has now.
+func (n *Node) seenPeer(p *keys.Peer) {
+	p.LastSeen = time.Now()
+
+	n.mu.Lock()
+	defer n.mu.Unlock()
+
+	n.peers[p.Pk] = p
 }
 
 func (n *Node) send(p *keys.Peer, sm SentMsg) (err error) {
@@ -131,22 +183,78 @@ func (n *Node) send(p *keys.Peer, sm SentMsg) (err error) {
 		return fmt.Errorf("encrypt message: %w", err)
 	}
 
-	n.SendRaw <- AddressedMsg{
-		EncryptedMsg: ct,
-		Peer: p,
+	select {
+	case n.sent <- AddressedMsg{ct, p}:
+		return nil
+	case <-n.done:
+		return errStopped
+	}
+}
+
+func (n *Node) reply(p *keys.Peer, sm SentMsg) {
+	if err := n.send(p, sm); err != nil {
+		n.log("Failed to reply to peer\n", p.Pk.Encode(), "\n", err)
+	}
+}
+
+// handleRun runs a program for a peer.
+func (n *Node) handleRun(from *keys.Peer, m mRun) {
+	n.log("Running program\n", "PK: ", m.Pk.Encode(), "\n", "Name: ", m.Name)
+
+	result := mRunResult{m.Type, m.Pk, m.Name, sha3.Sum256(m.Input.Encode()), nil}
+
+	switch tin := m.Input.(type) {
+	case WebArgs:
+		ret, err := n.execution.StartWebProgram(m.Pk, m.Name, tin)
+		if err != nil {
+			n.log("Failed to run web program\n", err)
+			break
+		}
+
+		pret := ProgramRets(ret)
+		result.Result = &pret
+	default:
+		n.log("Unknown program type\n", m.Input.Type())
+	}
+
+	n.reply(from, result)
+}
+
+// answer passes a peer's result, or nil if it doesn't have one, to a wait that asked for it. It must be called with the node locked.
+func (w *runWait) answer(from keys.PK, result *ProgramRets) (ok bool) {
+	if _, ok = w.asked[from]; ok {
+		delete(w.asked, from)
+
+		w.results <- result
 	}
 
 	return
 }
 
+// handleRunResult passes a peer's result to everything waiting for it.
+func (n *Node) handleRunResult(from *keys.Peer, m mRunResult) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+
+	var expected bool
+
+	for _, w := range n.runWaits[InputName{m.Pk, m.Name, m.InputHash}] {
+		expected = w.answer(from.Pk, m.Result) || expected
+	}
+
+	if !expected {
+		n.log("Received result for unexpected program\n", "PK: ", m.Pk.Encode(), "\n", "Name: ", m.Name)
+	}
+}
+
 func (n *Node) StoreProgram(pk keys.PK, name string, sig keys.HashSig, b []byte) (err error) {
-	if _, err = client.Execution.StoreProgram(pk, name, b); err != nil {
+	if _, err = n.execution.StoreProgram(pk, name, b); err != nil {
 		return // maybe we can still continue if this happens
 	}
 
 	m := mStore{name, pk, sig, b}
 
-	for _, peer := range n.Peers {
+	for _, peer := range n.knownPeers() {
 		if err = n.send(peer, m); err != nil {
 			return
 		}
@@ -171,87 +279,105 @@ func (n *Node) handleMessage(am AnyMsg) {
 			break
 		}
 
-		hash, err := client.Execution.StoreProgram(m.Pk, m.Name, m.Bundled)
+		hash, err := n.execution.StoreProgram(m.Pk, m.Name, m.Bundled)
 		if err != nil {
 			n.log("Failed to store program\n", err)
 			break
 		}
 
 		// show result was successful
-		res := mStoreResult{hash}
-
-		n.send(am.From, res)
+		go n.reply(am.From, mStoreResult{hash})
 	case mStoreResult:
 		n.log("Program storage successful\n", "Hash: ", hex.EncodeToString(m.Hash[:]))
 	case mRun:
-		n.log("Running program\n", "PK: ", m.Pk.Encode(), "\n", "Name: ", m.Name)
-
-		switch tin := m.Input.(type) {
-		case WebArgs:
-			// serialise
-			ret, err := client.Execution.StartWebProgram(m.Pk, m.Name, tin)
-			if err != nil {
-				n.log("Failed to run web program\n", err)
-				n.send(am.From, mRunResult{WebProgramType, m.Pk, m.Name, sha3.Sum256(tin.Encode()), nil})
-
-				break
-			}
-
-			// return result
-			pret := ProgramRets(ret)
-
-			n.send(am.From, mRunResult{WebProgramType, m.Pk, m.Name, sha3.Sum256(tin.Encode()), &pret})
-		default:
-			n.log("Unknown program type\n", m.Input.Type())
-		}
+		go n.handleRun(am.From, m) // don't make other messages wait for the program
 	case mRunResult:
-		h := InputName{m.Pk, m.Name, m.InputHash}
-
-		if ch, ok := n.resultsWaitingName[h]; ok {
-			ch <- m.Result
-		} else {
-			n.log("Received name result for unexpected program\n", m.Result)
-		}
+		n.handleRunResult(am.From, m)
 	default:
 		// any unknown is dropped
 		n.log("Unknown message type\n", am.Type, m)
 	}
 }
 
-// we don't have the program; ask peers for it
-func (n *Node) peerRunName(pk keys.PK, name string, inputhash [32]byte, ptype ProgramType, input ProgramArgs) (ProgramRets, error) {
-	if len(n.Peers) == 0 {
-		return nil, errors.New("no peers to run program")
+func (n *Node) addRunWait(h InputName, w *runWait) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+
+	n.runWaits[h] = append(n.runWaits[h], w)
+}
+
+func (n *Node) removeRunWait(h InputName, w *runWait) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+
+	i := slices.Index(n.runWaits[h], w)
+	n.runWaits[h] = slices.Delete(n.runWaits[h], i, i+1)
+
+	if len(n.runWaits[h]) == 0 {
+		delete(n.runWaits, h)
 	}
+}
 
-	ch := make(chan *ProgramRets)
-	h := InputName{pk, name, inputhash}
-	n.resultsWaitingName[h] = ch
-
-	for _, peer := range n.Peers {
-		if err := n.send(peer, mRun{ptype, pk, name, input}); err != nil {
-			return nil, err
-		}
-	}
-
-	for range n.Peers {
-		pres := <-ch
-		if pres == nil {
+// askPeers sends a message to run a program to every peer waited for.
+func (n *Node) askPeers(peers []*keys.Peer, m mRun, w *runWait) {
+	for _, peer := range peers {
+		err := n.send(peer, m)
+		if err == nil {
 			continue
 		}
 
-		delete(n.resultsWaitingName, h)
-		close(ch)
+		n.log("Failed to ask peer to run program\n", peer.Pk.Encode(), "\n", err)
 
-		return *pres, nil
+		n.mu.Lock()
+		w.answer(peer.Pk, nil)
+		n.mu.Unlock()
+	}
+}
+
+// we don't have the program; ask peers for it
+func (n *Node) peerRunName(pk keys.PK, name string, ptype ProgramType, input ProgramArgs) (ProgramRets, error) {
+	peers := n.knownPeers()
+	if len(peers) == 0 {
+		return nil, errors.New("no peers to run program")
 	}
 
-	return nil, errors.New("no peers have the program")
+	w := &runWait{
+		asked: make(map[keys.PK]struct{}, len(peers)),
+		results: make(chan *ProgramRets, len(peers)),
+	}
+
+	for _, peer := range peers {
+		w.asked[peer.Pk] = struct{}{}
+	}
+
+	h := InputName{pk, name, sha3.Sum256(input.Encode())}
+
+	n.addRunWait(h, w)
+	defer n.removeRunWait(h, w)
+
+	go n.askPeers(peers, mRun{ptype, pk, name, input}, w) // the first peer might answer before the last is reached
+
+	timeout := time.After(runTimeout)
+
+	for range peers {
+		select {
+		case res := <-w.results:
+			if res != nil {
+				return *res, nil
+			}
+		case <-timeout:
+			return nil, errors.New("timed out waiting for peers to run program")
+		case <-n.done:
+			return nil, errStopped
+		}
+	}
+
+	return nil, errors.New("no peers could run the program")
 }
 
 func (n *Node) RunWebProgram(pk keys.PK, name string, input WebArgs, useLocal bool) (res WebRets, err error) {
 	if useLocal { // testing; to prevent 2 communication servers (from realising they're) using the same execution server
-		res, err = client.Execution.StartWebProgram(pk, name, input)
+		res, err = n.execution.StartWebProgram(pk, name, input)
 		if err == nil {
 			return // we have the program!
 		}
@@ -259,47 +385,50 @@ func (n *Node) RunWebProgram(pk keys.PK, name string, input WebArgs, useLocal bo
 		fmt.Println("Failed to run web program locally:", err)
 	}
 
-	r, err := n.peerRunName(pk, name, sha3.Sum256(input.Encode()), WebProgramType, input)
+	r, err := n.peerRunName(pk, name, WebProgramType, input)
 	if err != nil {
 		return
 	}
 
-	if r.Type() != WebProgramType {
+	res, ok := r.(WebRets)
+	if !ok {
 		return WebRets{}, errors.New("invalid program type")
 	}
 
-	return r.(WebRets), nil
+	return res, nil
+}
+
+func (n *Node) handleReceived(rec EncryptedMsg) {
+	msg, err := rec.Decode(n.Kp)
+	if err != nil {
+		n.log("Failed to decode message\n", err)
+		return
+	}
+
+	n.seenPeer(msg.From)
+	n.handleMessage(msg)
 }
 
 func (n *Node) receive() {
 	for {
-		rec := <-n.ReceiveRaw
-
-		if !n.running {
-			break
+		select {
+		case rec := <-n.received:
+			n.handleReceived(rec)
+		case <-n.done:
+			return
 		}
-
-		msg, err := rec.Decode(n.Kp)
-		if err != nil {
-			n.log("Failed to decode message\n", err)
-			continue
-		}
-
-		n.seenPeer(msg.From)
-		n.handleMessage(msg)
 	}
 }
 
 func (n *Node) Start() {
-	pke := n.Kp.Pk.Encode()
-	n.running = true
+	peers := n.knownPeers()
 
-	n.log("Starting\n", "I'm ", pke, "\n", "My primary address is ", n.MainAddr, "\n", "I know ", len(n.Peers), " peers")
+	n.log("Starting\n", "I'm ", n.Pk.Encode(), "\n", "My primary address is ", n.MainAddr, "\n", "I know ", len(peers), " peers")
 
 	// Receiver
 	go n.receive()
 
-	for _, peer := range n.Peers {
+	for _, peer := range peers {
 		n.log("Sending hi message to peer\n", peer.Pk.Encode())
 
 		if err := n.send(peer, mHi{}); err != nil {
@@ -309,41 +438,31 @@ func (n *Node) Start() {
 }
 
 func PeerFromFindString(find string) (p *keys.Peer, err error) {
-	if !strings.HasPrefix(find, FindStart) || find[56] != '.' {
+	rest, ok := strings.CutPrefix(find, FindStart)
+	pks, encodedAddrs, ok2 := strings.Cut(rest, ".")
+
+	if !ok || !ok2 {
 		return nil, errors.New("not a valid find string")
 	}
 
-	pk, err := keys.DecodePKNoPrefix(find[7:56]) // up until 1st dot
+	pk, err := keys.DecodePKNoPrefix(pks)
 	if err != nil {
 		return
 	}
 
-	rest := find[57:] // after the dot
-
-	decodedAddrs, err := base64.RawURLEncoding.DecodeString(rest)
+	signedAddrs, err := base64.RawURLEncoding.DecodeString(encodedAddrs)
 	if err != nil {
 		return
 	}
 
-	addrs, ok := pk.Verify(decodedAddrs)
+	addrs, ok := pk.Verify(signedAddrs)
 	if !ok {
 		return nil, errors.New("invalid addresses signature")
 	}
 
-	addrsSize := len(addrs)
-	if addrsSize%keys.AddressLen != 0 {
-		return nil, errors.New("invalid addresses part length")
-	}
-
-	addrsCount := addrsSize / keys.AddressLen
-	mainAddr := keys.Address{}
-
-	copy(mainAddr[:], addrs[:keys.AddressLen]) // first address is always the main
-
-	altAddrs := make([]keys.Address, addrsCount-1)
-
-	for i := range altAddrs {
-		copy(altAddrs[i][:], addrs[(i+1)*keys.AddressLen:][:keys.AddressLen])
+	mainAddr, altAddrs, err := keys.DecodeAddrs(addrs)
+	if err != nil {
+		return
 	}
 
 	return &keys.Peer{

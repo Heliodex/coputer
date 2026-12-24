@@ -14,15 +14,13 @@ func NewTestNet() Net {
 
 func (n *TestNet) sendToReceiver(addr keys.Address, msg EncryptedMsg) {
 	if node, ok := n.peers[addr]; ok {
-		node.ReceiveRaw <- msg
+		node.Receive(msg)
 	}
 }
 
-func (n *TestNet) receiveFromSender(s Sender) {
-	for msg := range s {
-		addr := msg.Peer.MainAddr // TestNet only uses main addresses
-
-		n.sendToReceiver(addr, msg.EncryptedMsg)
+func (n *TestNet) receiveFromSender(node *Node) {
+	for msg := range node.Sent() {
+		n.sendToReceiver(msg.MainAddr, msg.EncryptedMsg) // TestNet only uses main addresses
 	}
 }
 
@@ -33,5 +31,5 @@ func (n *TestNet) AddNode(node *Node) {
 		n.peers[addr] = node
 	}
 
-	go n.receiveFromSender(node.SendRaw)
+	go n.receiveFromSender(node)
 }

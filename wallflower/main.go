@@ -37,8 +37,6 @@ const (
 	PortManagement
 )
 
-const msgChunk = 2 << 19
-
 func gatewayServer(n *net.Node) {
 	mux := http.NewServeMux()
 

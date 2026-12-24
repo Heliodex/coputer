@@ -11,7 +11,4 @@ type (
 	Net interface {
 		AddNode(node *Node)
 	}
-
-	Receiver chan EncryptedMsg
-	Sender chan AddressedMsg
 )
