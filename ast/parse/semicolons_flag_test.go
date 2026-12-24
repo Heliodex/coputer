@@ -48,6 +48,16 @@ func TestSemicolonsOnOneLine(t *testing.T) {
 			want: "type A = { a: number; b: string }",
 		},
 		{
+			name: "a table over several lines that is put on one line",
+			src: "local t = {\n\t1,\n\t2\n}\n",
+			want: "local t = { 1; 2 }",
+		},
+		{
+			name: "a type table whose last entry is an indexer",
+			src: "type A = {a: number, [string]: string}\n",
+			want: "type A = { [string]: string; a: number }",
+		},
+		{
 			name: "a table over several lines keeps its commas",
 			src: "local t = {\n\t1,\n\t2,\n}\n",
 			want: "local t = {\n\t1,\n\t2,\n}",

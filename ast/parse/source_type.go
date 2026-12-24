@@ -218,11 +218,7 @@ func sourceTypeTableInline(indexer *AstTableIndexer, props []AstTableProp) strin
 		parts[i] = e.src
 
 		if i < len(entries)-1 {
-			parts[i] += ","
-
-			if e.sep == SemicolonSeparator {
-				parts[i] = e.src + ";"
-			}
+			parts[i] += sourceInlineSeparator(e.sep)
 		}
 	}
 

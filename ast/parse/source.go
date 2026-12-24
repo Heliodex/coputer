@@ -757,6 +757,15 @@ func sourceSeparatorText(sep TableSeparator) string {
 	return ","
 }
 
+// sourceInlineSeparator gives the text of a separator inside a table written on one line, where -compat uses only semicolons.
+func sourceInlineSeparator(sep TableSeparator) string {
+	if semicolonsOnOneLine {
+		return ";"
+	}
+
+	return sourceSeparatorText(sep)
+}
+
 // sourceStatUnits splits statements and comments into per-statement units, preserving the existing comment attachment rules: comments before a statement lead it, comments on the statement's end line trail it, and comments after the last statement become a trailing commentless unit.
 func sourceStatUnits(stats []AstStat, comments []Comment) []sourceStatUnit {
 	units := make([]sourceStatUnit, 0, len(stats))
@@ -1893,7 +1902,7 @@ func sourceTableItemsInline(items []AstExprTableItem) string {
 		parts[i] = sourceTableItem(item, i == len(items)-1 && item.Kind == List)
 
 		if i < len(items)-1 {
-			parts[i] += sourceSeparatorText(item.Separator)
+			parts[i] += sourceInlineSeparator(item.Separator)
 		}
 	}
 
