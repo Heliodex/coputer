@@ -3,6 +3,8 @@ package bundle
 import (
 	"bytes"
 	"compress/gzip"
+	"errors"
+	"io"
 	"os"
 	"path/filepath"
 )
@@ -48,21 +50,25 @@ func bundleFile(root, p string) (bf File, err error) {
 	return compress(filepath.ToSlash(name), f)
 }
 
-func decompress(c []byte) (f File, err error) {
-	var b bytes.Buffer
-
+// decompress reads a compressed file of at most limit bytes.
+func decompress(c []byte, limit int64) (f File, err error) {
 	r, err := gzip.NewReader(bytes.NewReader(append(gzheader[:], c...))) // add the header
 	if err != nil {
 		return
 	}
 
-	if _, err = b.ReadFrom(r); err != nil {
+	b, err := io.ReadAll(io.LimitReader(r, limit+1))
+	if err != nil {
 		return
+	}
+
+	if int64(len(b)) > limit {
+		return File{}, errors.New("decompressed files are too large")
 	}
 
 	if err = r.Close(); err != nil {
 		return
 	}
 
-	return File{r.Name, b.Bytes()}, nil
+	return File{r.Name, b}, nil
 }

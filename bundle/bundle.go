@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 )
 
 const (
@@ -21,7 +22,11 @@ const (
 	InvalidEntrypoint = "init.luau"
 	DataDir = "./data"
 	ProgramsDir = DataDir + "/programs"
+	// MaxUnbundledSize is the most data a bundle's files can decompress to, so a small bundle can't fill up all of a peer's memory.
+	MaxUnbundledSize = 64 << 20
 )
+
+var errNoEntrypoint = fmt.Errorf("entrypoint (%s) not found", EntrypointFilename)
 
 func Bundle(path string) (b []byte, err error) {
 	var cFiles []File
@@ -48,7 +53,7 @@ func Bundle(path string) (b []byte, err error) {
 	}
 
 	if len(cFiles) == 0 || cFiles[0].path != EntrypointFilename {
-		return nil, errors.New("entrypoint (main.luau) not found")
+		return nil, errNoEntrypoint
 	}
 
 	// write compressed files
@@ -61,60 +66,55 @@ func Bundle(path string) (b []byte, err error) {
 	return
 }
 
-func BundleStored(hexhash string) (b bool) {
-	path := filepath.Join(ProgramsDir, hexhash)
-	_, err := os.Stat(path)
+// BundleStored reports whether the bundle with a hash is stored in the programs directory.
+func BundleStored(hexhash string) bool {
+	_, err := os.Stat(filepath.Join(ProgramsDir, hexhash, EntrypointFilename))
 
 	return err == nil
 }
 
+// Unbundle decompresses the files of a bundle. Bundles come from other peers, so nothing about their contents can be trusted.
 func Unbundle(b []byte) (fs []File, err error) {
 	if len(b) == 0 {
 		return nil, errors.New("bad bundle: 0 length")
 	}
 
-	for i, lb := uint64(0), uint64(len(b)); i < lb; {
-		// read file length
-		l, n := binary.Uvarint(b[i:])
-		i += uint64(n)
+	remaining := int64(MaxUnbundledSize)
 
-		if i+l > lb {
+	for len(b) > 0 {
+		// read file length
+		l, n := binary.Uvarint(b)
+		if n <= 0 {
+			return nil, errors.New("bad bundle: invalid file length")
+		}
+
+		b = b[n:]
+
+		if l > uint64(len(b)) {
 			return nil, errors.New("bad bundle: file length exceeds bundle length")
 		}
 
 		// read file
-		c := b[i:][:l]
-		i += l
-
-		f, err := decompress(c)
+		f, err := decompress(b[:l], remaining)
 		if err != nil {
 			return nil, fmt.Errorf("bad bundle: %w", err)
 		}
 
+		if !filepath.IsLocal(filepath.FromSlash(f.path)) {
+			return nil, fmt.Errorf("bad bundle: invalid file path %q", f.path)
+		}
+
+		b = b[l:]
+		remaining -= int64(len(f.data))
 		fs = append(fs, f)
 	}
 
 	return
 }
 
-func UnbundleToDir(b []byte) (entrypath string, err error) {
-	hash := sha3.Sum256(b)
-	hexhash := hex.EncodeToString(hash[:])
-	path := filepath.Join(ProgramsDir, hexhash)
-	entrypath = filepath.Join(path, EntrypointFilename)
-
-	// if dir exists, return
-	if _, err = os.Stat(entrypath); err == nil {
-		return
-	}
-
-	ub, err := Unbundle(b)
-	if err != nil {
-		return
-	}
-
-	for _, f := range ub {
-		p := filepath.Join(path, f.path)
+func writeFiles(dir string, fs []File) (err error) {
+	for _, f := range fs {
+		p := filepath.Join(dir, filepath.FromSlash(f.path))
 
 		if err = os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 			return
@@ -123,6 +123,56 @@ func UnbundleToDir(b []byte) (entrypath string, err error) {
 		if err = os.WriteFile(p, f.data, 0o644); err != nil {
 			return
 		}
+	}
+
+	return
+}
+
+// UnbundleToDir stores a bundle's files in the programs directory, under the hash of the bundle.
+func UnbundleToDir(b []byte) (entrypath string, err error) {
+	hash := sha3.Sum256(b)
+	hexhash := hex.EncodeToString(hash[:])
+	path := filepath.Join(ProgramsDir, hexhash)
+	entrypath = filepath.Join(path, EntrypointFilename)
+
+	if BundleStored(hexhash) {
+		return
+	}
+
+	fs, err := Unbundle(b)
+	if err != nil {
+		return
+	}
+
+	if !slices.ContainsFunc(fs, func(f File) bool {
+		return f.path == EntrypointFilename
+	}) {
+		return "", errNoEntrypoint
+	}
+
+	if err = os.MkdirAll(ProgramsDir, 0o755); err != nil {
+		return
+	}
+
+	// write everything to a temporary directory first, so a program is either stored completely or not at all
+	tmp, err := os.MkdirTemp(ProgramsDir, ".unbundle-")
+	if err != nil {
+		return
+	}
+
+	defer os.RemoveAll(tmp)
+
+	if err = os.Chmod(tmp, 0o755); err != nil {
+		return
+	}
+
+	if err = writeFiles(tmp, fs); err != nil {
+		return
+	}
+
+	// if this fails because the same bundle was stored in the meantime, that one is just as good
+	if err = os.Rename(tmp, path); err != nil && BundleStored(hexhash) {
+		err = nil
 	}
 
 	return
