@@ -191,3 +191,35 @@ func TestDependentRequiresKeepOrder(t *testing.T) {
 		},
 	})
 }
+
+// TestStatementsStaySeparate checks that statements brought together by formatting aren't parsed as one call.
+func TestStatementsStaySeparate(t *testing.T) {
+	checkFidelity(t, []fidelityCase{
+		{
+			name: "an empty block between them",
+			src: "local x = f do end (a or b)()",
+			want: "local x = f;\n(a or b)()",
+			minified: "local x=f\ndo end(a or b)()",
+		},
+		{
+			name: "an empty block with a comment between them",
+			src: "f()\ndo --[[c]] end\n(a or b)()",
+			want: "f();\n--[[c]]\n(a or b)()",
+		},
+		{
+			name: "an empty block in a function",
+			src: "function f() x = -a.b do end; (a or b).c = 1 end",
+			want: "function f()\n\tx = -a.b;\n\t(a or b).c = 1\nend",
+		},
+		{
+			name: "sorted requires",
+			src: "local b = require \"b\"\nlocal a = require \"a\";\n(a or b)()",
+			want: "local a = require \"a\";\nlocal b = require \"b\";\n\n(a or b)()",
+		},
+		{
+			name: "statements that don't end in a callable expression",
+			src: "local x = 1 do end (a or b)() local y = f :: T do end (a or b)() x = f do end (a)()",
+			want: "local x = 1\n(a or b)()\nlocal y = f :: T\n(a or b)()\nx = f\na()",
+		},
+	})
+}

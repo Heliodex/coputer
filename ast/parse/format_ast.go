@@ -150,6 +150,87 @@ func asStatFunction(n *AstStatAssign) (*AstStatFunction, bool) {
 	}, true
 }
 
+// exprEndsCallable reports whether a ( straight after expr, even on the next line, is parsed as calling it.
+func exprEndsCallable(expr AstExpr) bool {
+	switch e := expr.(type) {
+	case AstExprBinary:
+		return exprEndsCallable(e.Right)
+	case AstExprGroup:
+		return true
+	case AstExprIfElse:
+		return exprEndsCallable(e.FalseExpr)
+	case AstExprUnary:
+		return exprEndsCallable(e.Expr)
+	}
+
+	return sourcePostfixBase(expr)
+}
+
+// statEndsCallable reports whether a statement starting with ( after stat is parsed as a call of the end of stat, unless a semicolon separates them.
+func statEndsCallable(stat AstStat) bool {
+	var exprs []AstExpr
+
+	switch s := stat.(type) {
+	case *AstStatAssign:
+		exprs = s.Values
+	case *AstStatCompoundAssign:
+		return exprEndsCallable(s.Value)
+	case *AstStatExpr:
+		return exprEndsCallable(s.Expr)
+	case *AstStatLocal:
+		exprs = s.Values
+	case *AstStatRepeat:
+		return exprEndsCallable(s.Condition)
+	}
+
+	return len(exprs) > 0 && exprEndsCallable(exprs[len(exprs)-1])
+}
+
+// exprStartsParens reports whether expr is rendered with a ( at its start.
+func exprStartsParens(expr AstExpr) bool {
+	for {
+		switch e := expr.(type) {
+		case AstExprCall:
+			expr = e.Func
+		case AstExprGroup:
+			if expr = sourceUnwrapGroup(e); !sourcePostfixBase(expr) {
+				return true
+			}
+		case AstExprIndexExpr:
+			expr = e.Expr
+		case AstExprIndexName:
+			expr = e.Expr
+		case AstExprInstantiate:
+			expr = e.Expr
+		default:
+			return false
+		}
+	}
+}
+
+// statStartsParens reports whether stat is rendered with a ( at its start.
+func statStartsParens(stat AstStat) bool {
+	switch s := stat.(type) {
+	case *AstStatAssign:
+		return exprStartsParens(s.Vars[0])
+	case *AstStatCompoundAssign:
+		return exprStartsParens(s.Var)
+	case *AstStatExpr:
+		return exprStartsParens(s.Expr)
+	}
+
+	return false
+}
+
+// separateCalls gives a semicolon to each statement that a statement after it would otherwise be parsed as calling. The parser only accepts such statements when they are already separated, but removing or reordering statements can bring them together.
+func separateCalls(stats []AstStat) {
+	for i := range len(stats) - 1 {
+		if statStartsParens(stats[i+1]) && statEndsCallable(stats[i]) && !sourceHasSemicolon(stats[i]) {
+			stats[i].SetHasSemicolon()
+		}
+	}
+}
+
 func formatBlock(block *AstStatBlock) {
 	if block == nil {
 		return
@@ -171,6 +252,8 @@ func formatBlock(block *AstStatBlock) {
 	}
 
 	block.Body = block.Body[:kept]
+
+	separateCalls(block.Body)
 
 	// hoisted comments arrive at the end; restore source order so comment attachment re-derives identically when rendering
 	sort.SliceStable(block.Comments, func(i, j int) bool {
@@ -519,6 +602,9 @@ func formatAST(result Result) Result {
 	}
 
 	root.Body, root.Comments = flattenStatUnits(header, units)
+
+	separateCalls(root.Body)
+
 	result.Root = root
 
 	return result
