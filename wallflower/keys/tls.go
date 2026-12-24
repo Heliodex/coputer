@@ -1,14 +1,13 @@
 package keys
 
 import (
-	"bytes"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
+	"crypto/sha3"
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
-	"encoding/pem"
 	"fmt"
 	"math/big"
 	"net"
@@ -17,11 +16,12 @@ import (
 
 func (sk SK) TLS() (cert tls.Certificate, err error) {
 	// fuck the secret key, as long as it's d e t e r m i n i s t i c
-	skr := bytes.NewReader(append(sk[:], sk[:]...)) // long enough lmaoooo
+	// (ecdsa.GenerateKey ignores its reader since Go 1.26)
+	raw := sha3.Sum384(sk[:])
 
-	esk, err := ecdsa.GenerateKey(elliptic.P384(), skr)
+	esk, err := ecdsa.ParseRawPrivateKey(elliptic.P384(), raw[:])
 	if err != nil {
-		return tls.Certificate{}, fmt.Errorf("generate ECDSA key: %v", err)
+		return tls.Certificate{}, fmt.Errorf("derive ECDSA key: %v", err)
 	}
 
 	notBefore := time.Now()
@@ -50,24 +50,8 @@ func (sk SK) TLS() (cert tls.Certificate, err error) {
 		return tls.Certificate{}, fmt.Errorf("create X.509 certificate: %v", err)
 	}
 
-	certPem := pem.EncodeToMemory(&pem.Block{
-		Type: "CERTIFICATE",
-		Bytes: der,
-	})
-
-	skBytes, err := x509.MarshalECPrivateKey(esk)
-	if err != nil {
-		return tls.Certificate{}, fmt.Errorf("marshal ECDSA private key: %v", err)
-	}
-
-	keyPem := pem.EncodeToMemory(&pem.Block{
-		Type: "EC PRIVATE KEY",
-		Bytes: skBytes,
-	})
-
-	if cert, err = tls.X509KeyPair(certPem, keyPem); err != nil {
-		return tls.Certificate{}, fmt.Errorf("create TLS certificate: %v", err)
-	}
-
-	return
+	return tls.Certificate{
+		Certificate: [][]byte{der},
+		PrivateKey: esk,
+	}, nil
 }
