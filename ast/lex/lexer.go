@@ -511,6 +511,27 @@ func LocationLen(start Position, l uint32) Location {
 	}
 }
 
+// readOperator reads a character that forms a longer operator when second follows it.
+func (l *Lexer) readOperator(start Position, second byte, double LexemeType) Lexeme {
+	first := l.peekch0()
+
+	l.consume()
+
+	if l.peekch0() != second {
+		return Lexeme{
+			Location: LocationLen(start, 1),
+			Type: LexemeType(first),
+		}
+	}
+
+	l.consume()
+
+	return Lexeme{
+		Location: LocationLen(start, 2),
+		Type: double,
+	}
+}
+
 func (l *Lexer) readNext() Lexeme {
 	start := l.position()
 
@@ -598,69 +619,13 @@ func (l *Lexer) readNext() Lexeme {
 
 		return l.readInterpolatedStringSection(start, InterpStringMid, InterpStringEnd)
 	case '=':
-		l.consume()
-
-		if l.peekch0() == '=' {
-			l.consume()
-
-			return Lexeme{
-				Location: LocationLen(start, 2),
-				Type: Equal,
-			}
-		}
-
-		return Lexeme{
-			Location: LocationLen(start, 1),
-			Type: '=',
-		}
+		return l.readOperator(start, '=', Equal)
 	case '<':
-		l.consume()
-
-		if l.peekch0() == '=' {
-			l.consume()
-
-			return Lexeme{
-				Location: LocationLen(start, 2),
-				Type: LessEqual,
-			}
-		}
-
-		return Lexeme{
-			Location: LocationLen(start, 1),
-			Type: '<',
-		}
+		return l.readOperator(start, '=', LessEqual)
 	case '>':
-		l.consume()
-
-		if l.peekch0() == '=' {
-			l.consume()
-
-			return Lexeme{
-				Location: LocationLen(start, 2),
-				Type: GreaterEqual,
-			}
-		}
-
-		return Lexeme{
-			Location: LocationLen(start, 1),
-			Type: '>',
-		}
+		return l.readOperator(start, '=', GreaterEqual)
 	case '~':
-		l.consume()
-
-		if l.peekch0() == '=' {
-			l.consume()
-
-			return Lexeme{
-				Location: LocationLen(start, 2),
-				Type: NotEqual,
-			}
-		}
-
-		return Lexeme{
-			Location: LocationLen(start, 1),
-			Type: '~', // is this even a valid luau token
-		}
+		return l.readOperator(start, '=', NotEqual)
 	case '"', '\'':
 		return l.readQuotedString()
 	case '`':
@@ -703,21 +668,7 @@ func (l *Lexer) readNext() Lexeme {
 			Type: '.',
 		}
 	case '+':
-		l.consume()
-
-		if l.peekch0() == '=' {
-			l.consume()
-
-			return Lexeme{
-				Location: LocationLen(start, 2),
-				Type: AddAssign,
-			}
-		}
-
-		return Lexeme{
-			Location: LocationLen(start, 1),
-			Type: '+',
-		}
+		return l.readOperator(start, '=', AddAssign)
 	case '/':
 		l.consume()
 
@@ -752,69 +703,13 @@ func (l *Lexer) readNext() Lexeme {
 			Type: '/',
 		}
 	case '*':
-		l.consume()
-
-		if l.peekch0() == '=' {
-			l.consume()
-
-			return Lexeme{
-				Location: LocationLen(start, 2),
-				Type: MulAssign,
-			}
-		}
-
-		return Lexeme{
-			Location: LocationLen(start, 1),
-			Type: '*',
-		}
+		return l.readOperator(start, '=', MulAssign)
 	case '%':
-		l.consume()
-
-		if l.peekch0() == '=' {
-			l.consume()
-
-			return Lexeme{
-				Location: LocationLen(start, 2),
-				Type: ModAssign,
-			}
-		}
-
-		return Lexeme{
-			Location: LocationLen(start, 1),
-			Type: '%',
-		}
+		return l.readOperator(start, '=', ModAssign)
 	case '^':
-		l.consume()
-
-		if l.peekch0() == '=' {
-			l.consume()
-
-			return Lexeme{
-				Location: LocationLen(start, 2),
-				Type: PowAssign,
-			}
-		}
-
-		return Lexeme{
-			Location: LocationLen(start, 1),
-			Type: '^',
-		}
+		return l.readOperator(start, '=', PowAssign)
 	case ':':
-		l.consume()
-
-		if l.peekch0() == ':' {
-			l.consume()
-
-			return Lexeme{
-				Location: LocationLen(start, 2),
-				Type: DoubleColon,
-			}
-		}
-
-		return Lexeme{
-			Location: LocationLen(start, 1),
-			Type: ':',
-		}
+		return l.readOperator(start, ':', DoubleColon)
 	case '#', '&', '(', ')', ',', ';', '?', ']', '|':
 		ch := l.peekch0()
 
