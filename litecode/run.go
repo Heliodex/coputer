@@ -13,6 +13,11 @@ import (
 	"github.com/Heliodex/coputer/litecode/vm/compile"
 )
 
+// Programs are cancelled if they run for longer than this. Wallflower waits for a little longer than it for other peers to run programs.
+const runTimeout = 5 * time.Second
+
+var errTimeout = errors.New("program took too long to run")
+
 func startWeb(v Val) (rets WebRets, err error) {
 	t, ok := AsTable(v)
 	if !ok {
@@ -86,13 +91,13 @@ func Start(c Compiler, hash string, args ProgramArgs) (output ProgramRets, err e
 	}
 
 	co, cancel := vm.Load(p, nil, args)
-
-	go func() {
-		time.Sleep(5 * time.Second)
-		cancel()
-	}()
+	timer := time.AfterFunc(runTimeout, cancel)
 
 	r, err := co.Resume()
+	if !timer.Stop() {
+		return nil, errTimeout
+	}
+
 	if err != nil {
 		return
 	}
