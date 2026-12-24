@@ -100,7 +100,7 @@ type (
 	AstTypeSingletonString struct {
 		NodeLoc
 
-		Value string `json:"value"`
+		Value String `json:"value"`
 	}
 
 	AstTypeTable struct {
@@ -298,7 +298,7 @@ func (n AstTypeSingletonString) String() string {
 }
 
 func (n AstTypeSingletonString) Source(int) string {
-	return StringToSource(n.Value)
+	return StringToSource(string(n.Value))
 }
 
 func (n AstTypeTable) String() string {

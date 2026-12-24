@@ -101,7 +101,7 @@ type (
 	AstExprInterpString struct {
 		NodeLoc
 
-		Strings []string `json:"strings"`
+		Strings []String `json:"strings"`
 		Expressions []Child `json:"expressions"`
 	}
 
@@ -331,13 +331,11 @@ func (n AstExprInterpString) String() string {
 
 	for _, str := range n.Strings {
 		b.WriteByte('\n')
-		b.WriteString(indentStart(str))
+		b.WriteString(indentStart(string(str)))
 	}
 
 	return n.describe("\nStrings:", b.String(), describeNodes("Expressions", n.Expressions...))
 }
-
-var interpEscapes = strings.NewReplacer("\\", "\\\\", "`", "\\`", "{", "\\{")
 
 func (n AstExprInterpString) Source(indent int) string {
 	var b strings.Builder
@@ -345,10 +343,20 @@ func (n AstExprInterpString) Source(indent int) string {
 	b.WriteByte('`')
 
 	for i, part := range n.Strings {
-		b.WriteString(interpEscapes.Replace(part))
+		b.WriteString(escapeString(string(part), "`{"))
 
 		if i < len(n.Expressions) {
-			b.WriteString("{" + n.Expressions[i].Source(indent) + "}")
+			expr := n.Expressions[i].Source(indent)
+
+			b.WriteByte('{')
+
+			// Luau rejects {{ in an interpolated string
+			if expr[0] == '{' {
+				b.WriteByte(' ')
+			}
+
+			b.WriteString(expr)
+			b.WriteByte('}')
 		}
 	}
 

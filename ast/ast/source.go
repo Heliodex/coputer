@@ -1,12 +1,14 @@
 package ast
 
 import (
+	"bytes"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"strings"
-	"unicode"
+	"unicode/utf8"
 )
 
 type (
@@ -15,15 +17,24 @@ type (
 	String string
 )
 
-var escapes = map[byte][]byte{
-	'\a': []byte("\\a"),
-	'\b': []byte("\\b"),
-	'\f': []byte("\\f"),
-	'\n': []byte("\\n"),
-	'\r': []byte("\\r"),
-	'\t': []byte("\\t"),
-	'\v': []byte("\\v"),
+var escapes = map[byte]string{
+	'\a': `\a`,
+	'\b': `\b`,
+	'\f': `\f`,
+	'\n': `\n`,
+	'\r': `\r`,
+	'\t': `\t`,
+	'\v': `\v`,
 	// idk about \z
+}
+
+// jsonEscapes gives the characters of the JSON escapes that aren't the character after the backslash.
+var jsonEscapes = map[byte]byte{
+	'b': '\b',
+	'f': '\f',
+	'n': '\n',
+	'r': '\r',
+	't': '\t',
 }
 
 func BinopToSource(name string) string {
@@ -108,93 +119,67 @@ func NumberToSource(n Number) string {
 	return rep
 }
 
+// escapeString escapes a string so it can be written between delimiters, escaping each byte in special with a backslash.
+func escapeString(str, special string) string {
+	var b strings.Builder
+
+	for i := 0; i < len(str); {
+		r, size := utf8.DecodeRuneInString(str[i:])
+		c := str[i]
+
+		switch {
+		case r == utf8.RuneError && size == 1, c < ' ', c == 0x7f:
+			if esc, ok := escapes[c]; ok {
+				b.WriteString(esc)
+			} else if i+1 < len(str) && '0' <= str[i+1] && str[i+1] <= '9' {
+				// all three digits are needed, so that the digit after them isn't taken as part of the escape
+				fmt.Fprintf(&b, "\\%03d", c)
+			} else {
+				fmt.Fprintf(&b, "\\%d", c)
+			}
+		case c == '\\' || strings.IndexByte(special, c) >= 0:
+			b.WriteByte('\\')
+			b.WriteByte(c)
+		default:
+			b.WriteString(str[i : i+size])
+		}
+
+		i += size
+	}
+
+	return b.String()
+}
+
 // we're not gonna use `string`s here, to reserve those for only interpolated strings
 func StringToSource(str string) string {
-	containsNewline := strings.ContainsRune(str, '\n')
-	containsOtherControl := strings.ContainsAny(str, "\a\b\f\r\t\v")
-	containsDquote := strings.ContainsRune(str, '"')
-	containsSquote := strings.ContainsRune(str, '\'')
-
-	if containsNewline && !containsOtherControl {
+	if strings.Contains(str, "\n") && !strings.ContainsAny(str, "\a\b\f\r\t\v") && utf8.ValidString(str) {
 		// [[string]] or [=...[string]=...]
 		// these types of strings can't hold escapes
+		content := str
+
+		// the first newline in one of these strings isn't part of its value
+		if str[0] == '\n' {
+			content = "\n" + str
+		}
+
 		for eqCount := 0; ; eqCount++ {
 			eqs := strings.Repeat("=", eqCount)
-			endDelimiter := "]" + eqs + "]"
 
-			if strings.Contains(str, endDelimiter) {
-				continue
+			// a string ending in ] can also end early
+			if endDelimiter := "]" + eqs + "]"; strings.Index(content+endDelimiter, endDelimiter) == len(content) {
+				return "[" + eqs + "[" + content + endDelimiter
 			}
-
-			startDelimiter := "[" + eqs + "["
-
-			return startDelimiter + str + endDelimiter
 		}
 	}
 
-	str = strings.ReplaceAll(str, "\\", "\\\\")
-	str = strings.ReplaceAll(str, "\r", "\\r")
-	str = strings.ReplaceAll(str, "\t", "\\t")
+	// prefer double quotes, unless they would need more escapes
+	quote := "\""
 
-	// fmt.Println([]byte(str))
-
-	// UTF-8 MANGLING!!!!
-
-	// fmt.Println("StringToSource", str)
-	sbs := []byte(str)
-
-	var bs []byte
-
-	for i := 0; i < len(sbs); i++ {
-		b := sbs[i]
-
-		// fmt.Println(str, "b", b, string(b))
-		if esc, ok := escapes[b]; ok {
-			bs = append(bs, esc...)
-			continue
-		}
-
-		r := []rune(string(sbs[i:]))[0]
-		if unicode.IsControl(r) {
-			bs = append(bs, fmt.Appendf(nil, "\\%d", r)...)
-			i += len(string(r)) - 1
-
-			continue
-		}
-
-		if r == unicode.ReplacementChar && unicode.IsControl(rune(b)) {
-			// invalid utf-8 byte
-			bs = append(bs, fmt.Appendf(nil, "\\%d", b)...)
-			continue
-		}
-
-		bs = append(bs, b)
+	if strings.Count(str, "\"") > strings.Count(str, "'") {
+		quote = "'"
 	}
 
-	str = string(bs)
-
-	if !containsDquote {
-		// 'string'
-		return "\"" + str + "\""
-	}
-
-	if !containsSquote {
-		// "string"
-		return "'" + str + "'"
-	}
-
-	// string contains both single and double quotes
-
-	// prefer double quotes in cases which each are equal
-	if strings.Count(str, "\"") <= strings.Count(str, "'") {
-		replaced := strings.ReplaceAll(str, "\"", "\\\"")
-
-		return "\"" + replaced + "\""
-	}
-
-	replaced := strings.ReplaceAll(str, "'", "\\'")
-
-	return "'" + replaced + "'"
+	return quote + escapeString(str, quote) + quote
 }
 
 func UnopToSource(name string) string {
@@ -243,71 +228,49 @@ func (s String) MarshalJSON() ([]byte, error) {
 
 // oh god
 // trying to get the JSON strings from luau-ast's insane format
-func (s *String) UnmarshalJSON(data []byte) (err error) {
-	// dataNoQuotes := strings.Trim(string(data), `"`)
-	dataNoQuotes := string(data[1 : len(data)-1])
+func (s *String) UnmarshalJSON(data []byte) error {
+	in := data[1 : len(data)-1]
+	out := make([]byte, 0, len(in))
 
-	var data2 []byte
-
-	lnq := len(dataNoQuotes)
-
-	for i := 0; i < lnq; i++ {
-		lenLeft := lnq - i
-		next10 := dataNoQuotes[i:][:min(10, lenLeft)]
-
-		if lenLeft < 10 || next10[:8] != `\uffffff` { // fix luau-ast invalid unicode escapes
-			data2 = append(data2, dataNoQuotes[i])
+	for i := 0; i < len(in); i++ {
+		if in[i] != '\\' {
+			out = append(out, in[i])
 			continue
 		}
 
-		char := next10[8:]
+		i++
 
-		decoded, err := hex.DecodeString(char)
+		if c := in[i]; c != 'u' {
+			if esc, ok := jsonEscapes[c]; ok {
+				c = esc
+			}
+
+			out = append(out, c)
+
+			continue
+		}
+
+		// a byte is written as the hex digits of a signed number, so there are 4 of them, or 8 when it is over 127
+		digits := 4
+
+		if bytes.HasPrefix(in[i+1:], []byte("ffffff")) {
+			digits = 8
+		}
+
+		if i+digits >= len(in) {
+			return errors.New("truncated unicode escape")
+		}
+
+		decoded, err := hex.DecodeString(string(in[i+1 : i+1+digits]))
 		if err != nil {
 			return err
 		}
 
-		data2 = append(data2, decoded[0])
-		i += 9
+		out = append(out, decoded[len(decoded)-1])
+		i += digits
 	}
 
-	// fmt.Println("UnmarshalJSON", string(data2))
+	*s = String(out)
 
-	// another pass to check and replace \u escapes
-	d2s := string(data2)
-	d2s = strings.ReplaceAll(d2s, `\"`, `"`)
-	d2s = strings.ReplaceAll(d2s, `\\`, `\`)
-
-	var data3 []byte
-
-	ld2 := len(d2s)
-
-	for i := 0; i < ld2; i++ {
-		lenLeft := ld2 - i
-		next6 := d2s[i:][:min(6, lenLeft)]
-
-		if lenLeft < 6 || next6[:2] != `\u` {
-			data3 = append(data3, d2s[i])
-			continue
-		}
-
-		char := next6[2:]
-
-		decoded, err := hex.DecodeString(char)
-		if err != nil {
-			return err
-		}
-
-		if decoded[0] == 0 {
-			decoded = decoded[1:]
-		}
-
-		// fmt.Println("decoded", decoded)
-		data3 = append(data3, decoded...)
-		i += 5
-	}
-
-	*s = String(string(data3))
-
-	return
+	return nil
 }
