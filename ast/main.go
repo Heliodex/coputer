@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -11,186 +12,132 @@ import (
 
 const LuauExt = ".luau"
 
-func cmdInput(content []byte) error {
+// format converts Luau source to its AST and back.
+func format(content []byte) (string, error) {
 	out, err := ast.LuauAstInput(content)
 	if err != nil {
-		return fmt.Errorf("convert to Luau AST: %w", err)
+		return "", fmt.Errorf("convert to Luau AST: %w", err)
 	}
 
-	// encode as AST
 	tree, err := ast.DecodeAST(out)
 	if err != nil {
-		return fmt.Errorf("decode AST: %w", err)
+		return "", fmt.Errorf("decode AST: %w", err)
 	}
 
-	newsource, err := tree.Source(string(content))
+	source, err := tree.Source(string(content))
 	if err != nil {
-		return fmt.Errorf("encode AST: %w", err)
+		return "", fmt.Errorf("encode AST: %w", err)
 	}
 
-	fmt.Print(newsource)
-
-	return nil
+	return source, nil
 }
 
-func processFile(filepath string, stdout bool) error {
-	content, err := os.ReadFile(filepath)
+func formatFile(path string) (string, error) {
+	content, err := os.ReadFile(path)
 	if err != nil {
-		return fmt.Errorf("read file: %w", err)
+		return "", fmt.Errorf("read file: %w", err)
 	}
 
-	out, err := ast.LuauAst(filepath)
-	if err != nil {
-		return fmt.Errorf("convert to Luau AST: %w", err)
-	}
+	return format(content)
+}
 
-	// write to ast.json
-	// err = os.WriteFile("ast.json", out, 0o644)
-	// if err != nil {
-	// 	return fmt.Errorf("write ast.json: %w", err)
-	// }
-
-	// encode as AST
-	tree, err := ast.DecodeAST(out)
-	if err != nil {
-		return fmt.Errorf("decode AST: %w", err)
-	}
-
-	// fmt.Println(tree)
-	newsource, err := tree.Source(string(content))
-	if err != nil {
-		return fmt.Errorf("encode AST: %w", err)
-	}
-
-	// fmt.Println(new)
-	if stdout {
-		fmt.Print(newsource)
-		return nil
-	}
-
-	if err = os.WriteFile(filepath, []byte(newsource), 0o644); err != nil {
-		return fmt.Errorf("write file: %w", err)
+func printSource(source string) error {
+	if _, err := fmt.Print(source); err != nil {
+		return fmt.Errorf("write output: %w", err)
 	}
 
 	return nil
 }
 
-func cmdDir(dirarg string) error {
-	info, err := os.Stat(dirarg)
+func cmdInput() error {
+	content, err := io.ReadAll(os.Stdin)
 	if err != nil {
-		// fmt.Println("Error getting file stat:", err)
-		return fmt.Errorf("get file stat: %w", err)
+		return fmt.Errorf("read stdin: %w", err)
 	}
 
-	if !info.IsDir() {
-		// fmt.Println("Provided path is not a directory, use 'file' command instead")
-		return fmt.Errorf("provided path is not a directory, use 'file' command instead")
+	source, err := format(content)
+	if err != nil {
+		return err
 	}
 
-	dirEntries, err := os.ReadDir(dirarg)
+	return printSource(source)
+}
+
+// cmdDir formats each .luau file directly inside a directory in place, carrying on past files that fail.
+func cmdDir(path string) error {
+	entries, err := os.ReadDir(path)
 	if err != nil {
-		// fmt.Println("Error reading directory:", err)
 		return fmt.Errorf("read directory: %w", err)
 	}
 
-	var files []string
+	var errs []error
 
-	for _, entry := range dirEntries {
-		if entry.IsDir() {
+	for _, entry := range entries {
+		if entry.IsDir() || filepath.Ext(entry.Name()) != LuauExt {
 			continue
 		}
 
-		if ext := filepath.Ext(entry.Name()); ext != LuauExt {
-			continue
-		}
+		file := filepath.Join(path, entry.Name())
 
-		files = append(files, dirarg+"/"+entry.Name())
-	}
-
-	for _, file := range files {
 		fmt.Println("Processing file", file)
 
-		if err := processFile(file, false); err != nil {
-			fmt.Println("Error processing file:", err)
+		source, err := formatFile(file)
+		if err == nil {
+			err = os.WriteFile(file, []byte(source), 0o644)
+		}
+
+		if err != nil {
+			errs = append(errs, fmt.Errorf("process %s: %w", file, err))
 		}
 	}
 
-	return nil
+	return errors.Join(errs...)
 }
 
-func cmdFile(filearg string) error {
-	info, err := os.Stat(filearg)
+func cmdFile(path string) error {
+	info, err := os.Stat(path)
 	if err != nil {
-		// fmt.Println("Error getting file stat:", err)
 		return fmt.Errorf("get file stat: %w", err)
 	}
 
 	if info.IsDir() {
-		// fmt.Println("Provided path is a directory, use 'dir' command instead")
-		return fmt.Errorf("provided path is a directory, use 'dir' command instead")
+		return errors.New("provided path is a directory, use 'dir' command instead")
 	}
 
-	if filepath.Ext(filearg) != LuauExt {
-		// fmt.Println("File is not a .luau file")
-		return fmt.Errorf("file is not a .luau file")
+	if filepath.Ext(path) != LuauExt {
+		return errors.New("file is not a .luau file")
 	}
 
-	// fmt.Println("Processing file", filearg)
-	if err = processFile(filearg, true); err != nil {
-		// fmt.Println("Error processing file:", err)
+	source, err := formatFile(path)
+	if err != nil {
 		return fmt.Errorf("process file: %w", err)
 	}
 
-	return nil
+	return printSource(source)
+}
+
+func run(args []string) error {
+	const commands = "available commands: file <path>, dir <path>, input"
+
+	switch {
+	case len(args) == 0:
+		return errors.New("no command given, " + commands)
+	case args[0] == "input":
+		return cmdInput()
+	case args[0] != "file" && args[0] != "dir":
+		return fmt.Errorf("unknown command %s, %s", args[0], commands)
+	case len(args) < 2:
+		return fmt.Errorf("%s needs a path", args[0])
+	case args[0] == "file":
+		return cmdFile(args[1])
+	}
+
+	return cmdDir(args[1])
 }
 
 func main() {
-	if len(os.Args) < 2 {
-		fmt.Println("Usage: <command>")
-		fmt.Println("Available commands: file, dir, input")
-
-		return
-	}
-
-	switch command := os.Args[1]; command {
-	case "file":
-		if len(os.Args) < 3 {
-			fmt.Println("Usage: file <path>")
-			return
-		}
-
-		filearg := os.Args[2]
-
-		if err := cmdFile(filearg); err != nil {
-			fmt.Println("Error:", err)
-			os.Exit(1)
-		}
-	case "dir":
-		if len(os.Args) < 3 {
-			fmt.Println("Usage: dir <path>")
-			return
-		}
-
-		dirarg := os.Args[2]
-
-		if err := cmdDir(dirarg); err != nil {
-			fmt.Println("Error:", err)
-			os.Exit(1)
-		}
-	case "input":
-		content, err := io.ReadAll(os.Stdin)
-		if err != nil {
-			fmt.Println("Error reading from stdin:", err)
-			os.Exit(1)
-		}
-
-		if err := cmdInput(content); err != nil {
-			fmt.Println("Error:", err)
-			os.Exit(1)
-		}
-	default:
-		fmt.Println("Unknown command:", command)
-		fmt.Println("Available commands: file, dir, input")
+	if err := run(os.Args[1:]); err != nil {
+		fmt.Fprintln(os.Stderr, "Error:", err)
 		os.Exit(1)
 	}
 }
