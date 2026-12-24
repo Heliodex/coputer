@@ -1,11 +1,11 @@
 // The module 'vscode' contains the VS Code extensibility API
 // Import the module and reference it with the alias vscode in your code below
 import * as vscode from "vscode"
-import { formatContent, formatFile } from "./format"
+import { format } from "./format"
 
 // This method is called when your extension is activated
 // Your extension is activated the very first time the command is executed
-async function format(
+async function formatDocument(
 	document: vscode.TextDocument
 ): Promise<vscode.TextEdit[]> {
 	vscode.window.showInformationMessage("Formatting document...")
@@ -18,13 +18,10 @@ async function format(
 		return []
 	}
 
-	// Disk files can be formatted directly, content files will need to be written to a temp file by the formatter
-	const isDiskFile = document.uri.scheme === "file"
+	// Format the text in the editor rather than the file on disk, which doesn't have unsaved changes
 	let formatted: string
 	try {
-		formatted = isDiskFile
-			? formatFile(tool, document.uri.fsPath)
-			: await formatContent(tool, document.getText())
+		formatted = await format(tool, document.getText())
 	} catch (err) {
 		const e = err as Error
 		vscode.window.showErrorMessage(
@@ -47,7 +44,7 @@ export function activate(context: vscode.ExtensionContext) {
 	vscode.window.showInformationMessage("Coputer extension is now active")
 	const disposable = vscode.languages.registerDocumentFormattingEditProvider(
 		"luau",
-		{ provideDocumentFormattingEdits: format }
+		{ provideDocumentFormattingEdits: formatDocument }
 	)
 
 	context.subscriptions.push(disposable)

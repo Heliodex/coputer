@@ -1,27 +1,33 @@
-import { spawn, spawnSync } from "node:child_process"
+import { spawn } from "node:child_process"
 
-export function formatFile(tool: string, path: string) {
-	const proc = spawnSync(tool, ["file", path])
+export function format(tool: string, content: string): Promise<string> {
+	return new Promise((resolve, reject) => {
+		const proc = spawn(tool, ["input"])
+		const out: Buffer[] = []
+		const err: Buffer[] = []
 
-	if (proc.error) throw proc.error
-	return proc.output[1]?.toString() || ""
-}
+		proc.stdout.on("data", (data: Buffer) => out.push(data))
+		proc.stderr.on("data", (data: Buffer) => err.push(data))
 
-export async function formatContent(tool: string, content: string) {
-	const proc = spawn(tool, ["input"])
-	proc.stdin?.write(content)
-	proc.stdin?.end()
+		// The tool couldn't be started
+		proc.on("error", reject)
+		// The tool stopped before reading everything, its exit code says why
+		proc.stdin.on("error", () => {})
 
-	const arr: Buffer[] = []
-	proc.stdout.on("data", data => {
-		arr.push(data as Buffer)
+		proc.on("close", (code, signal) => {
+			if (code === 0) {
+				resolve(Buffer.concat(out).toString())
+				return
+			}
+
+			const message = Buffer.concat(err).toString().trim()
+			reject(
+				new Error(
+					message || `Formatter exited with ${signal ?? `code ${code}`}`
+				)
+			)
+		})
+
+		proc.stdin.end(content)
 	})
-
-	await new Promise(r => proc.on("close", r))
-
-	if (proc.exitCode !== 0)
-		throw new Error(`Formatter exited with code ${proc.exitCode}`)
-	if (!proc.stdout) throw new Error("No output from formatter")
-
-	return Buffer.concat(arr).toString()
 }
