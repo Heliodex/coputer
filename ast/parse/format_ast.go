@@ -440,6 +440,21 @@ func formatFuncValueBodies(attrs *[]AstAttr, body *AstStatBlock) {
 	formatBlock(body)
 }
 
+// canReorder reports whether a run of declarations, each of one local with one value, means the same in any order: no two share a name, and none uses another's name.
+func canReorder(run []sourceStatUnit) bool {
+	for i := range run {
+		name := asStatLocal(run[i].stat).Vars[0].Name
+
+		for j := range run {
+			if other := asStatLocal(run[j].stat); i != j && (other.Vars[0].Name == name || referencesOuter(other.Values[0], name)) {
+				return false
+			}
+		}
+	}
+
+	return true
+}
+
 // This file implements formatAST, the AST-to-AST transformation step of formatting. Parsing produces statements and comments in source order; formatAST reorders the top-level chunk (comment directives, `game:GetService` declarations and `require` declarations are each sorted) so that rendering only lays out already-ordered code. Run it between Parse and Source; Minify intentionally skips it and keeps source order.
 
 // formatAST returns result with its top-level block transformed, mirroring what renderRoot used to do while rendering: the header directives are pulled together and sorted, the leading runs of `game:GetService` and `require` declarations are sorted, and the header section is split off. Plain function assignments anywhere in the tree are rewritten as function declarations first, and empty `do end` blocks are dropped entirely. The statements and comments keep travelling together as units, so every comment stays attached to its statement.
@@ -484,9 +499,7 @@ func formatAST(result Result) Result {
 		})
 	}
 
-	if requireEnd-serviceEnd >= 2 {
-		run := units[serviceEnd:requireEnd]
-
+	if run := units[serviceEnd:requireEnd]; canReorder(run) {
 		sort.SliceStable(run, func(i, j int) bool {
 			ak, as, _ := requireDeclaration(run[i].stat)
 			bk, bs, _ := requireDeclaration(run[j].stat)

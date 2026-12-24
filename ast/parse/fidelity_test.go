@@ -170,3 +170,24 @@ func TestLocalFunctionScope(t *testing.T) {
 		},
 	})
 }
+
+// TestDependentRequiresKeepOrder checks that requires that depend on their order aren't sorted.
+func TestDependentRequiresKeepOrder(t *testing.T) {
+	checkFidelity(t, []fidelityCase{
+		{
+			name: "a require using another",
+			src: "local Z = require(script.Z)\nlocal A = require(Z.A)",
+			want: "local Z = require(script.Z)\nlocal A = require(Z.A)",
+		},
+		{
+			name: "requires sharing a name",
+			src: "local x = require \"b\"\nlocal x = require \"a\"",
+			want: "local x = require \"b\"\nlocal x = require \"a\"",
+		},
+		{
+			name: "independent requires",
+			src: "local b = require(script.b)\nlocal a = require \"z\"",
+			want: "local a = require \"z\"\nlocal b = require(script.b)",
+		},
+	})
+}
