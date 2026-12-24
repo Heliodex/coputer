@@ -10,6 +10,8 @@
 	- Same for range-over-slice `for i := range slice` instead of `for i := 0; i < len(slice); i++`
 - Use guard clauses where possible to reduce nesting and improve readability
 - Put function declarations above their usage in the same file, never below
+- If multiple function parameters have the same type, group them like `func foo(a, b int)` instead of `func foo(a int, b int)`
+- If multiple struct fields have the same type, group them like `type Foo struct { a, b int }` instead of `type Foo struct { a int; b int }`
 
 ## Comments
 
