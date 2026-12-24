@@ -204,21 +204,21 @@ func (l Lexeme) String() string {
 
 		return "number"
 	case Name:
-		if l.name != nil {
-			return fmt.Sprintf("'%s'", *l.name)
+		if l.Data != nil {
+			return fmt.Sprintf("'%s'", string(l.Data))
 		}
 
 		return "identifier"
 	case Comment:
 		return "comment"
 	case Attribute:
-		if l.name != nil {
-			return fmt.Sprintf("'%s'", *l.name)
+		if l.Data != nil {
+			return fmt.Sprintf("'%s'", string(l.Data))
 		}
 
 		return "attribute"
 	case AttributeOpen:
-		return "'@["
+		return "'@['"
 	case BrokenString:
 		return "malformed string"
 	case BrokenComment:
