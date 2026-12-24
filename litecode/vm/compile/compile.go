@@ -17,7 +17,6 @@ type Program struct {
 
 	Filepath string
 	Compiler Compiler
-	RequireHistory []string
 }
 
 const Ext = ".luau"

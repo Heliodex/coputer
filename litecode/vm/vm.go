@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"slices"
 	"strings"
 	"sync/atomic"
 
@@ -384,7 +383,7 @@ func enclose(pc *int32, A uint8, cl closure, code []internal.Inst, stack *[]Val,
 func handleRequire(pr *program, p compile.Program, co *Coroutine) (rets []Val, err error) {
 	if c, ok := pr.requireCache[p.Filepath]; ok {
 		if IsNil(c) {
-			return nil, errors.New("cyclic module dependency")
+			return nil, errors.New("cyclic module dependency: file requires itself indirectly")
 		}
 
 		return co.Rets(c), nil
@@ -1294,7 +1293,6 @@ func setFile(co, file *Coroutine) {
 	co.Env = file.Env
 	co.Filepath = file.Filepath
 	co.Dbgpath = file.Dbgpath
-	co.RequireHistory = file.RequireHistory
 	co.Compiler = file.Compiler
 	co.ProgramArgs = file.ProgramArgs
 }
@@ -1388,7 +1386,6 @@ func loadmodule(p compile.Program, env Env, pr *program, args ProgramArgs) Corou
 		Env: env,
 		Filepath: p.Filepath,
 		Dbgpath: p.Dbgpath,
-		RequireHistory: slices.Clip(p.RequireHistory), // every module this one requires appends to it
 		Compiler: p.Compiler,
 		ProgramArgs: args,
 	}

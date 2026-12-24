@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"math"
 	"path/filepath"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -281,13 +280,6 @@ func global_require(args Args) (r []Val, err error) {
 	if err != nil {
 		return nil, fmt.Errorf("error requiring module: %w", err)
 	}
-
-	rh := args.Co.RequireHistory
-	if slices.Contains(rh, path) {
-		return nil, errors.New("cyclic module dependency: file requires itself indirectly")
-	}
-
-	p.RequireHistory = append(rh, fp)
 
 	// this is where we take it to the top babbyyyyy (with the same as parent global env)
 	return args.Rets(ObjVal(p)), nil

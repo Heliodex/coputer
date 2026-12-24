@@ -25,7 +25,6 @@ type (
 		Env
 
 		Filepath, Dbgpath string // actually does well here
-		RequireHistory []string // prevents cyclic module dependencies
 		YieldChan chan internal.Yield
 		ResumeChan chan []Val
 		Dbg debugging
@@ -33,7 +32,7 @@ type (
 		internal.Status
 		ProgramArgs // idk how
 
-		// File is the source of the fields that depend on the file whose code is running: Env, Filepath, Dbgpath, RequireHistory, Compiler, and ProgramArgs. It is nil until the coroutine runs its first Luau function.
+		// File is the source of the fields that depend on the file whose code is running: Env, Filepath, Dbgpath, Compiler, and ProgramArgs. It is nil until the coroutine runs its first Luau function.
 		File *Coroutine
 		// Depth is the number of active calls of Luau functions.
 		Depth int
