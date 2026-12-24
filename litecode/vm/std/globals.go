@@ -19,12 +19,13 @@ type bufPos struct {
 }
 
 const (
-	chars = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+	spaces = " \t\n\v\f\r"
 	kPow10TableMin = -292
 )
 
 var (
 	ipairs = MakeFn("ipairs", ipairs_iter)
+	pairsNext = MakeFn("next", global_next)
 	kPow10Table = [39][3]uint64{
 		{0xff77b1fcbebcdc4f, 0x25e8e89c13bb0f7b, 0x333443443333443b},
 		{0x8dd01fad907ffc3b, 0xae3da7d97f6792e4, 0xbbb3ab3cb3ba3cbc},
@@ -154,72 +155,87 @@ func global_next(args Args) (r []Val, err error) {
 func global_pairs(args Args) (r []Val, err error) {
 	t := args.GetTable()
 
-	return args.Rets(FnVal(MakeFn("next", global_next)), TableVal(t)), nil
+	return args.Rets(FnVal(pairsNext), TableVal(t)), nil
+}
+
+// parseNumber parses a decimal or hexadecimal number like the reference implementation, which leaves it to C.
+func parseNumber(s string) (float64, bool) {
+	s = strings.Trim(s, spaces)
+
+	if strings.Contains(s, "_") { // which Go allows
+		return 0, false
+	}
+
+	// Go needs an exponent for hexadecimal numbers
+	if digits := strings.ToLower(strings.TrimLeft(s, "+-")); strings.HasPrefix(digits, "0x") && !strings.Contains(digits, "p") {
+		s += "p0"
+	}
+
+	f, err := strconv.ParseFloat(s, 64)
+
+	// numbers out of range are infinite
+	return f, err == nil || errors.Is(err, strconv.ErrRange)
+}
+
+// parseInteger parses an integer in any base. Negative numbers wrap to 64 bits, and numbers out of range give the largest one.
+func parseInteger(s string, base int) (float64, bool) {
+	s = strings.Trim(s, spaces)
+	digits, negative := strings.CutPrefix(s, "-")
+
+	if !negative {
+		digits = strings.TrimPrefix(digits, "+")
+	}
+
+	if base == 16 && len(digits) > 2 && strings.EqualFold(digits[:2], "0x") {
+		digits = digits[2:]
+	}
+
+	n, err := strconv.ParseUint(digits, base, 64)
+	if err != nil && !errors.Is(err, strconv.ErrRange) {
+		return 0, false
+	}
+
+	if negative && err == nil { // the limit has no sign
+		n = -n
+	}
+
+	return float64(n), true
 }
 
 func global_tonumber(args Args) (r []Val, err error) {
 	value := args.GetAny()
-	radix := uint64(args.GetNumber(10))
+
+	base := args.getInt(10)
+	if base < 2 || base > 36 {
+		return nil, args.invalidArg(2, "base out of range")
+	}
+
+	if base == 10 && IsNum(value) {
+		return args.Rets(value), nil
+	}
+
 	str, ok := AsString(value)
-
-	if !ok || radix < 2 || radix > 36 {
-		return args.Rets(NilVal), nil
-		// panic("base out of range") // invalid argument #2
-	}
-
-	if radix == 10 {
-		if f, err := strconv.ParseFloat(str, 64); err == nil {
-			return args.Rets(Num(f)), nil
-		}
-	}
-
-	var negative bool
-
-	if strings.HasPrefix(str, "-") {
-		str = str[1:]
-		negative = true
-	}
-
-	ogRadix := radix
-
-	switch radix {
-	case 10, 16:
-		if strings.HasPrefix(str, "0x") {
-			str = str[2:]
-			radix = 16
-		}
-		// case 2:
-		// 	if strings.HasPrefix(str, "0b") {
-		// 		str = str[2:]
-		// 	}
-	}
-
-	str = strings.ToUpper(str)
-	radixChars := chars[:radix]
-
-	var n uint64
-
-	for _, c := range str {
-		n *= radix
-		index := strings.IndexRune(radixChars, c)
-
-		if index == -1 {
+	if !ok {
+		if base == 10 {
 			return args.Rets(NilVal), nil
 		}
 
-		n += uint64(index)
+		return nil, invalidArgType(1, args.Name, "string", TypeOf(value))
 	}
 
-	if !negative {
-		return args.Rets(Num(float64(n))), nil
+	var n float64
+
+	if base == 10 {
+		n, ok = parseNumber(str)
+	} else {
+		n, ok = parseInteger(str, base)
 	}
 
-	if ogRadix == 10 {
-		// this is wild Luau, fix yo shit
-		return args.Rets(Num(-float64(n))), nil
+	if !ok {
+		return args.Rets(NilVal), nil
 	}
 
-	return args.Rets(Num(float64(-n))), nil
+	return args.Rets(Num(n)), nil
 }
 
 func global_tostring(args Args) (r []Val, err error) {
@@ -235,7 +251,7 @@ func global_type(args Args) (r []Val, err error) {
 }
 
 func hasValidPrefix(path string) bool {
-	return path[:2] == "./" || path[:3] == "../"
+	return strings.HasPrefix(path, "./") || strings.HasPrefix(path, "../")
 }
 
 func global_require(args Args) (r []Val, err error) {
@@ -293,14 +309,10 @@ typeof: not much use without metatables
 
 func ipairs_iter(args Args) (r []Val, err error) {
 	a := args.GetTable()
-	i := args.GetNumber() + 1
+	i := args.getInt() + 1
 
-	if a.List == nil || int(i) > len(a.List) {
-		return
-	}
-
-	if v := a.List[int(i)-1]; !IsNil(v) {
-		return args.Rets(Num(i), v), nil
+	if v := a.GetInt(i); !IsNil(v) {
+		return args.Rets(Num(float64(i)), v), nil
 	}
 
 	return // would prefer nil, nil but whateverrrrr
