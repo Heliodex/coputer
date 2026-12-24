@@ -3,7 +3,6 @@ package std
 import (
 	"fmt"
 	"strconv"
-	"strings"
 
 	. "github.com/Heliodex/coputer/litecode/types"
 )
@@ -15,11 +14,11 @@ func ToString(a Val) string {
 	}
 
 	if i, ok := AsInt(a); ok {
-		return strconv.Itoa(int(i))
+		return strconv.FormatInt(i, 10)
 	}
 
 	if s, ok := AsString(a); ok {
-		return strings.ReplaceAll(s, "\n", "\r\n") // bruh
+		return s
 	}
 
 	if IsNil(a) {
@@ -92,6 +91,10 @@ func TypeOf(v Val) string {
 
 	if IsBuffer(v) {
 		return "buffer"
+	}
+
+	if IsInt(v) {
+		return "integer"
 	}
 
 	if IsVector(v) {

@@ -1,6 +1,7 @@
 package std
 
 import (
+	"math"
 	"strings"
 	"testing"
 
@@ -87,4 +88,32 @@ func BenchmarkStringSub(b *testing.B) {
 
 		stringSink = r
 	}
+}
+
+func TestStringErrors(t *testing.T) {
+	big := Str(strings.Repeat("a", 1<<20))
+	constant := func(v Val) Val {
+		return FnVal(MakeFn("constant", func(Args) ([]Val, error) {
+			return []Val{v}, nil
+		}))
+	}
+
+	testErrors(t, []errorCase{
+		{Libstring, "byte", []Val{big, Num(1), Num(-1)}, "stack overflow (string slice too long)"},
+		{Libstring, "char", nums(65, 256), "invalid argument #2 to 'char' (invalid value)"},
+		{Libstring, "char", nums(-1), "invalid argument #1 to 'char' (invalid value)"},
+		{Libstring, "format", []Val{Str("%"), Num(1)}, "invalid option '%' to 'format'"},
+		{Libstring, "format", []Val{Str("%5"), Num(1)}, "invalid option '%' to 'format'"},
+		{Libstring, "format", []Val{Str("%d%"), Num(1)}, "missing argument #3 to 'format'"},
+		{Libstring, "format", []Val{Str("%++++++d"), Num(1)}, "invalid format (repeated flags)"},
+		{Libstring, "format", []Val{Str("%123d"), Num(1)}, "invalid format (width or precision too long)"},
+		{Libstring, "gsub", []Val{Str("a"), Str("a"), Str("%")}, "invalid use of '%' in replacement string"},
+		{Libstring, "gsub", []Val{Str("a"), Str("a"), Str("%a")}, "invalid use of '%' in replacement string"},
+		{Libstring, "gsub", []Val{Str("a"), Str("a"), Str("%2")}, "invalid capture index"},
+		{Libstring, "gsub", []Val{Str("a"), Str("a"), constant(Bool(true))}, "invalid replacement value (a boolean)"},
+		{Libstring, "gsub", []Val{Str("a"), Str("a"), constant(TableVal(&Table{}))}, "invalid replacement value (a table)"},
+		{Libstring, "rep", []Val{Str("ab"), Num(math.MaxInt32)}, "resulting string too large"},
+		{Libstring, "split", []Val{Str(strings.Repeat(",", 1<<26))}, "table overflow"},
+		{Libstring, "sub", []Val{Str("a")}, "missing argument #2 to 'sub' (number expected)"},
+	})
 }

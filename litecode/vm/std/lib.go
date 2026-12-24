@@ -18,6 +18,7 @@ const (
 var (
 	errTooBig = errors.New("memory allocation error: block too big")
 	errTableOverflow = errors.New("table overflow")
+	errSliceTooLong = errors.New("stack overflow (string slice too long)")
 )
 
 // Args represents the arguments passed to a user-defined native function.
