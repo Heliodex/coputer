@@ -57,15 +57,26 @@ func Parse(src string, opts Options) (bool, Result) {
 
 	func() {
 		defer func() {
-			if r := recover(); r != nil {
-				// on panic, return what we have
+			r := recover()
+			if r == nil {
+				return
 			}
+
+			// only a fatal syntax error stops the parser on purpose, anything else is a bug that must not pass as a successful parse
+			err, ok := r.(ParseError)
+			if !ok {
+				panic(r)
+			}
+
+			p.parseErrors = append(p.parseErrors, err)
 		}()
 
 		p.parse()
 	}()
 
-	var rootBlock AstStatBlock
+	rootBlock := AstStatBlock{
+		NodeLoc: &NodeLoc{},
+	}
 
 	if root := p.parseRoot; root != nil {
 		rootBlock = *root

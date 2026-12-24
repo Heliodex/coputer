@@ -556,6 +556,14 @@ func (p *Parser) prepareFunctionArguments(start lex.Location, hasself bool, args
 
 // Error reports
 
+// raise stops parsing with a fatal error, which Parse adds to the reported ones.
+func (p *Parser) raise(loc lex.Location, msg string) {
+	panic(ParseError{
+		Location: loc,
+		Message: msg,
+	})
+}
+
 func (p *Parser) report(loc lex.Location, msg string) {
 	if len(p.parseErrors) > 0 && p.parseErrors[len(p.parseErrors)-1].Location == loc {
 		return
@@ -566,12 +574,8 @@ func (p *Parser) report(loc lex.Location, msg string) {
 		Message: msg,
 	})
 
-	if ErrorLimit == 1 {
-		panic(msg)
-	}
-
 	if len(p.parseErrors) >= ErrorLimit {
-		panic(fmt.Sprintf("Reached error limit (%d)", ErrorLimit))
+		p.raise(loc, fmt.Sprintf("Reached error limit (%d)", ErrorLimit))
 	}
 }
 
@@ -722,10 +726,7 @@ func (p *Parser) incrementRecursionCounter(context string) {
 	p.recursionCounter++
 
 	if p.recursionCounter > RecursionLimit {
-		msg := fmt.Sprintf("Exceeded allowed recursion depth; simplify your %s to make the code compile", context)
-
-		p.report(p.snapshot(), msg) // lol y
-		panic(msg)
+		p.raise(p.snapshot(), fmt.Sprintf("Exceeded allowed recursion depth; simplify your %s to make the code compile", context))
 	}
 }
 

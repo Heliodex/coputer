@@ -201,7 +201,9 @@ func (p *Parser) parseBlockNoScope() *AstStatBlock {
 	// fmt.Println("Current token type at start of block:", token_type)
 	for !BlockFollow[p.token_type] {
 		oldRecursion := p.recursionCounter
-		p.recursionCounter++
+
+		p.incrementRecursionCounter("block")
+
 		stat := p.parseStat()
 		p.recursionCounter = oldRecursion
 
@@ -345,7 +347,9 @@ func (p *Parser) parseIfTail(start lex.Location, cond AstExpr, condLocal *AstLoc
 	if p.token_type == lex.ReservedElseif {
 		thenBody.HasEnd = true
 		oldRecursionCount := p.recursionCounter
-		p.recursionCounter++
+
+		p.incrementRecursionCounter("elseif")
+
 		el := p.snapshot()
 		elseLocation = &el
 		elsebody = p.parseIf()

@@ -984,7 +984,7 @@ loop:
 		}
 
 		if len(parts) > TypeLengthLimit+optionalCount {
-			p.report(parts[len(parts)-1].GetLocation(), "Exceeded allowed type length; simplify your type annotation to make the code compile")
+			p.raise(parts[len(parts)-1].GetLocation(), "Exceeded allowed type length; simplify your type annotation to make the code compile")
 		}
 	}
 
@@ -1047,6 +1047,7 @@ loop:
 
 // parseSimpleTypeOrPack parses a single type (possibly pack if followed by `...')
 func (p *Parser) parseSimpleTypeOrPack() (AstType, AstTypePack) {
+	oldRecursion := p.recursionCounter
 	begin := p.snapshot()
 	type_, typePack := p.parseSimpleType(true)
 
@@ -1054,22 +1055,27 @@ func (p *Parser) parseSimpleTypeOrPack() (AstType, AstTypePack) {
 		return nil, typePack
 	}
 
+	p.recursionCounter = oldRecursion
 	type_ = p.parseTypeSuffix(type_, begin)
+	p.recursionCounter = oldRecursion
 
 	return type_, nil
 }
 
 // parseType parses a full type expression
 func (p *Parser) parseType() AstType {
+	oldRecursion := p.recursionCounter
 	begin := p.snapshot()
 
 	var type_ AstType
 
 	if p.token_type != '|' && p.token_type != '&' {
 		type_, _ = p.parseSimpleType(false)
+		p.recursionCounter = oldRecursion
 	}
 
 	type_ = p.parseTypeSuffix(type_, begin)
+	p.recursionCounter = oldRecursion
 
 	return type_
 }
