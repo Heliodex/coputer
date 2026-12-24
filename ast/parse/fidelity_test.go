@@ -149,3 +149,24 @@ func TestArrayTypeAccess(t *testing.T) {
 		},
 	})
 }
+
+// TestLocalFunctionScope checks that a function using an outer variable with its own name isn't rewritten as a declaration, which would make it call itself.
+func TestLocalFunctionScope(t *testing.T) {
+	checkFidelity(t, []fidelityCase{
+		{
+			name: "a global",
+			src: "local print = function(x) print(x) end",
+			want: "local print = function(x)\n\tprint(x)\nend",
+		},
+		{
+			name: "an outer local",
+			src: "local f = g\nlocal f = function() return function() return f end end",
+			want: "local f = g\nlocal f = function()\n\treturn function()\n\t\treturn f\n\tend\nend",
+		},
+		{
+			name: "a parameter, a field, and a local of the same name inside",
+			src: "local f = function(f) local f = f.f end",
+			want: "local function f(f)\n\tlocal f = f.f\nend",
+		},
+	})
+}
