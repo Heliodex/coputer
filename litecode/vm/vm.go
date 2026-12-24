@@ -444,6 +444,11 @@ func call(top *int32, A int32, B, C uint8, towrap toWrap, stack *[]Val, openUpva
 			// it's a require
 			// fmt.Println("REQUIRE", lc.filepath)
 
+			// When require() is itself the body of a coroutine, it doesn't know the caller's compiler
+			if p.Compiler = co.Compiler; !compile.Within(p.Compiler.Root, p.Filepath) {
+				return errors.New("module is outside the program's directory")
+			}
+
 			// We intercept here, rather than in the require() implementation itself (global_require()), because we have the toWrap value available here which includes the require cache and all that useful jazz
 			if retList, err = handleRequire(towrap, p, co); err != nil {
 				return

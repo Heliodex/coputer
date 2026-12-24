@@ -1,0 +1,2 @@
+{PATH}/requireoutside.luau:1: function (main)
+error requiring module: path is outside the program's directory

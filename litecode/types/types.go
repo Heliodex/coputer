@@ -1,13 +1,20 @@
 // package types holds type definitions used for interfacing with the Litecode VM.
 package types
 
-import "github.com/Heliodex/coputer/litecode/internal"
+import (
+	"sync"
+
+	"github.com/Heliodex/coputer/litecode/internal"
+)
 
 type (
-	// Compiler allows programs to be compiled and deserialised with a cache and given optimisation level.
+	// Compiler allows programs to be compiled and deserialised with a cache and given optimisation level. Copies share the cache, and can be used concurrently.
 	Compiler struct {
-		Cache map[[32]byte]internal.Deserpath
+		// Cache maps paths to their internal.Deserpath.
+		Cache *sync.Map
 		O uint8
+		// Root is the directory that required modules must be in. It is empty for a compiler that hasn't compiled a main file.
+		Root string
 	}
 
 	// Luau types
