@@ -29,7 +29,7 @@ func (p *Parser) parseGenericTypeList(withDefaultValues bool, openPosRef *lex.Po
 		for {
 			nameLoc := p.snapshot()
 
-			nameBinding := p.parseName(nil)
+			nameBinding := p.parseName("")
 
 			if name := nameBinding.Name.Value; p.token_type == lex.Dot3 || seenPack {
 				seenPack = true
@@ -180,7 +180,7 @@ func (p *Parser) parseTypeList(result *[]AstType, resultNames *[]*AstArgumentNam
 				*nameColonPositions = append(*nameColonPositions, &colonPos)
 			}
 
-			p.expectAndConsume(':', new(""))
+			p.expectAndConsume(':', "")
 		} else if len(*resultNames) > 0 {
 			*resultNames = append(*resultNames, nil)
 
@@ -263,12 +263,10 @@ func (p *Parser) parseReturnType() AstTypePack {
 			},
 		}
 
-		if p.storeCstData {
-			p.cstNodes[cstKeyOf(node)] = CstTypePackExplicit{
-				OpenParenthesesPosition: openPos,
-				CloseParenthesesPosition: closePos,
-			}
-		}
+		p.storeCst(node, CstTypePackExplicit{
+			OpenParenthesesPosition: openPos,
+			CloseParenthesesPosition: closePos,
+		})
 
 		return node
 	}
@@ -439,7 +437,7 @@ func (p *Parser) parseTableIndexer(access string, accessLoc *lex.Location, begin
 
 	colonPos := p.token_location.Begin
 
-	p.expectAndConsume(':', new("table field"))
+	p.expectAndConsume(':', "table field")
 
 	result := p.parseType()
 	resultLoc := result.GetLocation()
@@ -474,7 +472,7 @@ func (p *Parser) parseTableType() AstTypeTable {
 	start := p.snapshot()
 	matchBrace := p.get_lexeme()
 
-	p.expectAndConsume('{', new("table type"))
+	p.expectAndConsume('{', "table type")
 
 	for p.token_type != '}' {
 		propsBefore := len(props)
@@ -528,9 +526,8 @@ func (p *Parser) parseTableType() AstTypeTable {
 				p.expectMatchAndConsume(']', begin.Type, begin.Location.Begin, nil)
 
 				colonPos := p.token_location.Begin
-				context2 := "table field"
 
-				p.expectAndConsume(':', &context2)
+				p.expectAndConsume(':', "table field")
 
 				type_ := p.parseType()
 
@@ -620,17 +617,15 @@ func (p *Parser) parseTableType() AstTypeTable {
 
 			break
 		} else {
-			ctx := "table field"
-			nameOpt := p.parseNameOpt(&ctx)
+			nameOpt := p.parseNameOpt("table field")
 
 			if nameOpt == nil {
 				break
 			}
 
 			colonPos := p.token_location.Begin
-			ctx2 := "table field"
 
-			p.expectAndConsume(':', &ctx2)
+			p.expectAndConsume(':', "table field")
 
 			type_ := p.parseType()
 			typeLoc := type_.GetLocation()
@@ -696,14 +691,12 @@ func (p *Parser) parseTableType() AstTypeTable {
 		Indexer: indexer,
 	}
 
-	p.attachTypeTableComments(&node)
+	node.Comments = p.takeComments(node.Location)
 
-	if p.storeCstData {
-		p.cstNodes[cstKeyOf(node)] = CstTypeTable{
-			Items: cstItems,
-			IsArray: indexer != nil && len(props) == 0,
-		}
-	}
+	p.storeCst(node, CstTypeTable{
+		Items: cstItems,
+		IsArray: indexer != nil && len(props) == 0,
+	})
 
 	return node
 }
@@ -730,7 +723,7 @@ func (p *Parser) parseFunctionType(allowPack bool) (AstType, AstTypePack) {
 	generics, genericPacks := p.parseGenericTypeList(false, openGenPosRef, &genCommaPos, closeGenPosRef)
 	paramStart := p.get_lexeme()
 
-	p.expectAndConsume('(', new("function parameters"))
+	p.expectAndConsume('(', "function parameters")
 
 	p.matchRecovery[lex.SkinnyArrow]++
 
@@ -832,18 +825,16 @@ func (p *Parser) parseFunctionType(allowPack bool) (AstType, AstTypePack) {
 
 	node := p.parseFunctionTypeTail(begin, generics, genericPacks, params, names, tailPtr)
 
-	if p.storeCstData {
-		p.cstNodes[cstKeyOf(node)] = CstTypeFunction{
-			OpenGenericsPosition: openGenPosRef,
-			GenericsCommaPositions: genCommaPos,
-			CloseGenericsPosition: closeGenPosRef,
-			OpenArgsPosition: paramStart.Location.Begin,
-			ArgumentNameColonPositions: nameColonPos,
-			ArgumentsCommaPositions: argCommaPos,
-			CloseArgsPosition: closeArgsPos,
-			ReturnArrowPosition: returnArrowPosition,
-		}
-	}
+	p.storeCst(node, CstTypeFunction{
+		OpenGenericsPosition: openGenPosRef,
+		GenericsCommaPositions: genCommaPos,
+		CloseGenericsPosition: closeGenPosRef,
+		OpenArgsPosition: paramStart.Location.Begin,
+		ArgumentNameColonPositions: nameColonPos,
+		ArgumentsCommaPositions: argCommaPos,
+		CloseArgsPosition: closeArgsPos,
+		ReturnArrowPosition: returnArrowPosition,
+	})
 
 	return node, nil
 }
@@ -868,7 +859,7 @@ func (p *Parser) parseFunctionTypeTail(begin lex.Lexeme, generics []AstGenericTy
 			NameLocation: begin.Location,
 		}
 	} else {
-		p.expectAndConsume(lex.SkinnyArrow, new("function type"))
+		p.expectAndConsume(lex.SkinnyArrow, "function type")
 	}
 
 	returnType := p.parseReturnType()
@@ -1005,12 +996,10 @@ loop:
 			LeadingSymbol: leadingPosition != nil,
 		}
 
-		if p.storeCstData {
-			p.cstNodes[cstKeyOf(node)] = CstTypeUnion{
-				LeadingPosition: leadingPosition,
-				SeparatorPositions: separatorPositions,
-			}
-		}
+		p.storeCst(node, CstTypeUnion{
+			LeadingPosition: leadingPosition,
+			SeparatorPositions: separatorPositions,
+		})
 
 		return node
 	}
@@ -1021,12 +1010,10 @@ loop:
 		LeadingSymbol: leadingPosition != nil,
 	}
 
-	if p.storeCstData {
-		p.cstNodes[cstKeyOf(node)] = CstTypeIntersection{
-			LeadingPosition: leadingPosition,
-			SeparatorPositions: separatorPositions,
-		}
-	}
+	p.storeCst(node, CstTypeIntersection{
+		LeadingPosition: leadingPosition,
+		SeparatorPositions: separatorPositions,
+	})
 
 	return node
 }
@@ -1115,8 +1102,7 @@ func (p *Parser) parseSimpleType(allowPack bool) (AstType, AstTypePack) {
 		p.nextLexeme()
 		return p.reportTypeError(start, nil, "Malformed string; did you forget to finish it?"), nil
 	case lex.Name:
-		ctx := "type name"
-		name := p.parseName(&ctx)
+		name := p.parseName("type name")
 
 		var (
 			prefix *string
@@ -1130,20 +1116,18 @@ func (p *Parser) parseSimpleType(allowPack bool) (AstType, AstTypePack) {
 
 			p.nextLexeme()
 
-			ctx2 := "field name"
 			nameCopy := name.Name.Value
 			prefix = &nameCopy
 			loc := name.Location
 			prefixLoc = &loc
-			name = p.parseIndexName(&ctx2, pos)
+			name = p.parseIndexName("field name", pos)
 		} else if p.token_type == lex.Dot3 {
 			p.report(p.snapshot(), "Unexpected '...' after type name; type pack is not allowed in this context")
 			p.nextLexeme()
 		} else if name.Name.Value == "typeof" {
 			typeofBegin := p.get_lexeme()
-			ctx3 := "typeof type"
 
-			p.expectAndConsume('(', &ctx3)
+			p.expectAndConsume('(', "typeof type")
 
 			expr := p.parseExpr(0)
 			endLoc := p.token_location
@@ -1160,12 +1144,10 @@ func (p *Parser) parseSimpleType(allowPack bool) (AstType, AstTypePack) {
 				Expr: expr,
 			}
 
-			if p.storeCstData {
-				p.cstNodes[cstKeyOf(node)] = CstTypeTypeof{
-					OpenPosition: typeofBegin.Location.Begin,
-					ClosePosition: endLoc.Begin,
-				}
-			}
+			p.storeCst(node, CstTypeTypeof{
+				OpenPosition: typeofBegin.Location.Begin,
+				ClosePosition: endLoc.Begin,
+			})
 
 			return node, nil
 		}
@@ -1204,14 +1186,12 @@ func (p *Parser) parseSimpleType(allowPack bool) (AstType, AstTypePack) {
 			Parameters: params,
 		}
 
-		if p.storeCstData {
-			p.cstNodes[cstKeyOf(node)] = CstTypeReference{
-				PrefixPointPosition: prefixPointPos,
-				OpenParametersPosition: openPosRef,
-				ParametersCommaPositions: commaPos,
-				CloseParametersPosition: closePosRef,
-			}
-		}
+		p.storeCst(node, CstTypeReference{
+			PrefixPointPosition: prefixPointPos,
+			OpenParametersPosition: openPosRef,
+			ParametersCommaPositions: commaPos,
+			CloseParametersPosition: closePosRef,
+		})
 
 		return node, nil
 	case '{':
@@ -1245,8 +1225,7 @@ func (p *Parser) parseSimpleType(allowPack bool) (AstType, AstTypePack) {
 // parseVariadicArgumentTypePack parses T... or Name...
 func (p *Parser) parseVariadicArgumentTypePack() AstTypePackVariadicOrGeneric {
 	if p.token_type == lex.Name && p.next_type == lex.Dot3 {
-		ctx := "generic name"
-		name := p.parseName(&ctx)
+		name := p.parseName("generic name")
 		ellipsisPos := p.token_location.Begin
 
 		p.nextLexeme() // consume ...
@@ -1261,11 +1240,9 @@ func (p *Parser) parseVariadicArgumentTypePack() AstTypePackVariadicOrGeneric {
 			GenericName: name.Name.Value,
 		}
 
-		if p.storeCstData {
-			p.cstNodes[cstKeyOf(node)] = CstTypePackGeneric{
-				EllipsisPosition: ellipsisPos,
-			}
-		}
+		p.storeCst(node, CstTypePackGeneric{
+			EllipsisPosition: ellipsisPos,
+		})
 
 		return node
 	}
@@ -1299,8 +1276,7 @@ func (p *Parser) parseTypePack() AstTypePackVariadicOrGeneric {
 			VariadicType: varTy,
 		}
 	} else if p.token_type == lex.Name && p.next_type == lex.Dot3 {
-		ctx := "generic name"
-		name := p.parseName(&ctx)
+		name := p.parseName("generic name")
 		ellipsisPos := p.token_location.Begin
 
 		p.nextLexeme() // consume ...
@@ -1315,11 +1291,9 @@ func (p *Parser) parseTypePack() AstTypePackVariadicOrGeneric {
 			GenericName: name.Name.Value,
 		}
 
-		if p.storeCstData {
-			p.cstNodes[cstKeyOf(node)] = CstTypePackGeneric{
-				EllipsisPosition: ellipsisPos,
-			}
-		}
+		p.storeCst(node, CstTypePackGeneric{
+			EllipsisPosition: ellipsisPos,
+		})
 
 		return node
 	}

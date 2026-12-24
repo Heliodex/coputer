@@ -256,64 +256,28 @@ func ExprLValues(expr AstExpr) bool {
 	return false
 }
 
-// attachBlockComments moves the comments contained in block out of the pending list and onto the block. Nested blocks are finalized before their parents, so every comment ends up attached to the deepest block that contains it.
-func (p *Parser) attachBlockComments(block *AstStatBlock) {
-	if len(p.pendingComments) == 0 {
-		return
-	}
-
-	loc := block.GetLocation()
+// takeComments takes the comments contained in loc out of the pending list. Nested nodes are finalized before their parents, so every comment ends up on the deepest block or table that contains it.
+func (p *Parser) takeComments(loc lex.Location) (taken []Comment) {
 	remaining := p.pendingComments[:0]
 
 	for _, comment := range p.pendingComments {
 		if loc.Contains(comment.Location) {
-			block.Comments = append(block.Comments, comment)
+			taken = append(taken, comment)
 		} else {
 			remaining = append(remaining, comment)
 		}
 	}
 
 	p.pendingComments = remaining
+
+	return
 }
 
-// attachTableComments moves the comments contained in table out of the pending list and onto the table. Nested tables are finalized before their parents, so every comment ends up attached to the deepest table that contains it.
-func (p *Parser) attachTableComments(table *AstExprTable) {
-	if len(p.pendingComments) == 0 {
-		return
+// storeCst stores the CST of a node, when it was asked for.
+func (p *Parser) storeCst(node AstNode, cst CstNode) {
+	if p.storeCstData {
+		p.cstNodes[cstKeyOf(node)] = cst
 	}
-
-	loc := table.GetLocation()
-	remaining := p.pendingComments[:0]
-
-	for _, comment := range p.pendingComments {
-		if loc.Contains(comment.Location) {
-			table.Comments = append(table.Comments, comment)
-		} else {
-			remaining = append(remaining, comment)
-		}
-	}
-
-	p.pendingComments = remaining
-}
-
-// attachTypeTableComments moves the comments contained in table out of the pending list and onto the table. Nested tables are finalized before their parents, so every comment ends up attached to the deepest table that contains it.
-func (p *Parser) attachTypeTableComments(table *AstTypeTable) {
-	if len(p.pendingComments) == 0 {
-		return
-	}
-
-	loc := table.GetLocation()
-	remaining := p.pendingComments[:0]
-
-	for _, comment := range p.pendingComments {
-		if loc.Contains(comment.Location) {
-			table.Comments = append(table.Comments, comment)
-		} else {
-			remaining = append(remaining, comment)
-		}
-	}
-
-	p.pendingComments = remaining
 }
 
 func (p *Parser) extractStringDetails() (style CstQuotes, depth int) {
@@ -787,11 +751,9 @@ func (p *Parser) parseNumber() AstExprConstantNumberOrError {
 			ParseResult: result,
 		}
 
-		if p.storeCstData {
-			p.cstNodes[cstKeyOf(node)] = CstExprConstantInteger{
-				Value: sourceData,
-			}
-		}
+		p.storeCst(node, CstExprConstantInteger{
+			Value: sourceData,
+		})
 
 		return node
 	}
@@ -807,11 +769,9 @@ func (p *Parser) parseNumber() AstExprConstantNumberOrError {
 		ParseResult: result,
 	}
 
-	if p.storeCstData {
-		p.cstNodes[cstKeyOf(node)] = CstExprConstantNumber{
-			Value: sourceData,
-		}
-	}
+	p.storeCst(node, CstExprConstantNumber{
+		Value: sourceData,
+	})
 
 	return node
 }
@@ -857,13 +817,11 @@ func (p *Parser) parseString() AstExprConstantStringOrError {
 			QuoteStyle: quoteStyle,
 		}
 
-		if p.storeCstData {
-			p.cstNodes[cstKeyOf(node)] = CstExprConstantString{
-				SourceString: originalString,
-				QuoteStyle: int(fullStyle),
-				BlockDepth: blockDepth,
-			}
-		}
+		p.storeCst(node, CstExprConstantString{
+			SourceString: originalString,
+			QuoteStyle: int(fullStyle),
+			BlockDepth: blockDepth,
+		})
 
 		return node
 	}
@@ -943,19 +901,19 @@ func (u UnaryOp) String() string {
 	return "<unknown>"
 }
 
-func (p *Parser) expectAndConsumeFail(type_ lex.LexemeType, context *string) {
+func (p *Parser) expectAndConsumeFail(type_ lex.LexemeType, context string) {
 	typeString := lex.Lexeme{
 		Type: type_,
 	}.String()
 
-	if lexString := p.get_lexeme().String(); context != nil {
-		p.report(p.snapshot(), fmt.Sprintf("Expected %s when parsing %s, got %s", typeString, *context, lexString))
+	if lexString := p.get_lexeme().String(); context != "" {
+		p.report(p.snapshot(), fmt.Sprintf("Expected %s when parsing %s, got %s", typeString, context, lexString))
 	} else {
 		p.report(p.snapshot(), fmt.Sprintf("Expected %s, got %s", typeString, lexString))
 	}
 }
 
-func (p *Parser) expectAndConsume(type_ lex.LexemeType, context *string) bool {
+func (p *Parser) expectAndConsume(type_ lex.LexemeType, context string) bool {
 	if p.token_type != type_ {
 		p.expectAndConsumeFail(type_, context)
 
@@ -1074,16 +1032,16 @@ func (p *Parser) reportFunctionArgsError(funcExpr AstExpr, selfCall bool) AstExp
 	}, []AstExpr{funcExpr}, fmt.Sprintf("Expected '(', '{' or <string> when parsing function call, got %s", p.get_lexeme().String()))
 }
 
-func (p *Parser) reportNameError(context *string) {
-	if currString := p.get_lexeme().String(); context != nil {
-		p.report(p.snapshot(), fmt.Sprintf("Expected identifier when parsing %s, got %s", *context, currString))
+func (p *Parser) reportNameError(context string) {
+	if currString := p.get_lexeme().String(); context != "" {
+		p.report(p.snapshot(), fmt.Sprintf("Expected identifier when parsing %s, got %s", context, currString))
 	} else {
 		p.report(p.snapshot(), fmt.Sprintf("Expected identifier, got %s", currString))
 	}
 }
 
 // parseNameOpt tries to parse a NAME token; returns nil if not a name
-func (p *Parser) parseNameOpt(context *string) *Binding {
+func (p *Parser) parseNameOpt(context string) *Binding {
 	if p.token_type != lex.Name {
 		p.reportNameError(context)
 		return nil
@@ -1125,7 +1083,7 @@ func (p *Parser) missingName() Binding {
 }
 
 // parseIndexName parses a field name, accepting keywords if on same line
-func (p *Parser) parseIndexName(context *string, prev lex.Position) Binding {
+func (p *Parser) parseIndexName(context string, prev lex.Position) Binding {
 	if nameOpt := p.parseNameOpt(context); nameOpt != nil {
 		return *nameOpt
 	}
@@ -1153,7 +1111,7 @@ func (p *Parser) parseIndexName(context *string, prev lex.Position) Binding {
 }
 
 // parseName always produces a Binding (using error token if no name available)
-func (p *Parser) parseName(context *string) Binding {
+func (p *Parser) parseName(context string) Binding {
 	if name := p.parseNameOpt(context); name != nil {
 		return *name
 	}
@@ -1163,7 +1121,7 @@ func (p *Parser) parseName(context *string) Binding {
 
 // parseNameExpr parses a NAME reference, resolving to local, global, or error
 func (p *Parser) parseNameExpr(context string) AstExprLocalOrGlobalOrError {
-	nameOpt := p.parseNameOpt(&context)
+	nameOpt := p.parseNameOpt(context)
 	if nameOpt == nil {
 		return AstExprError{
 			NodeLoc: &NodeLoc{p.snapshot()},
@@ -1207,7 +1165,7 @@ func (p *Parser) parseFunctionName(hasRef []bool, debugNameRef *[]*string) AstEx
 
 		p.nextLexeme()
 
-		name := p.parseName(new("field name"))
+		name := p.parseName("field name")
 
 		// while we could concatenate the name chain, for now let's just write the short name
 		(*debugNameRef)[0] = &name.Name.Value
@@ -1237,7 +1195,7 @@ func (p *Parser) parseFunctionName(hasRef []bool, debugNameRef *[]*string) AstEx
 
 		p.nextLexeme()
 
-		name := p.parseName(new("method name"))
+		name := p.parseName("method name")
 
 		// while we could concatenate the name chain, for now let's just write the short name
 		(*debugNameRef)[0] = &name.Name.Value

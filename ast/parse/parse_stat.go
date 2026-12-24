@@ -9,7 +9,7 @@ import (
 // The core of the code
 
 func (p *Parser) parseBinding(isConst bool) Binding {
-	nameOpt := p.parseNameOpt(new("variable name"))
+	nameOpt := p.parseNameOpt("variable name")
 
 	var bindingName Binding
 
@@ -241,7 +241,7 @@ func (p *Parser) parseBlockNoScope() *AstStatBlock {
 	}
 
 	// attach the comments contained in this block; nested blocks are finished first, so comments end up on the deepest block containing them
-	p.attachBlockComments(block)
+	block.Comments = p.takeComments(block.Location)
 
 	return block
 }
@@ -296,7 +296,7 @@ func (p *Parser) parseIfLocalCondition(start lex.Location) *AstStatIf {
 		equalsPosition = &loc
 	}
 
-	p.expectAndConsume('=', new("if local declaration"))
+	p.expectAndConsume('=', "if local declaration")
 
 	cond := p.parseExpr(0)
 	localsBegin := len(p.localStack)
@@ -317,7 +317,7 @@ func (p *Parser) parseIfTail(start lex.Location, cond AstExpr, condLocal *AstLoc
 
 	var thenLocation *lex.Location
 
-	if p.expectAndConsume(lex.ReservedThen, new("if statement")) {
+	if p.expectAndConsume(lex.ReservedThen, "if statement") {
 		thenLocation = &Then.Location
 	}
 
@@ -401,7 +401,7 @@ func (p *Parser) parseWhile() *AstStatWhile {
 	Do_begin := p.token_location.Begin
 	Do_end := p.token_location.End
 	Do_type := p.token_type
-	hasDo := p.expectAndConsume(lex.ReservedDo, new("while loop"))
+	hasDo := p.expectAndConsume(lex.ReservedDo, "while loop")
 	p.functionStack[len(p.functionStack)-1].LoopDepth++
 	body := p.parseBlock()
 	p.functionStack[len(p.functionStack)-1].LoopDepth--
@@ -456,11 +456,9 @@ func (p *Parser) parseRepeat() *AstStatRepeat {
 		HasUntil: hasUntil,
 	}
 
-	if p.storeCstData {
-		p.cstNodes[cstKeyOf(node)] = CstStatRepeat{
-			UntilPosition: untilPosition,
-		}
-	}
+	p.storeCst(node, CstStatRepeat{
+		UntilPosition: untilPosition,
+	})
 
 	return node
 }
@@ -482,11 +480,9 @@ func (p *Parser) parseDo() *AstStatBlock {
 		body.Location.End = endLocation.End
 	}
 
-	if p.storeCstData {
-		p.cstNodes[cstKeyOf(body)] = CstStatDo{
-			EndPosition: endLocation.Begin,
-		}
-	}
+	p.storeCst(body, CstStatDo{
+		EndPosition: endLocation.Begin,
+	})
 
 	return body
 }
@@ -508,7 +504,7 @@ func (p *Parser) parseFor() AstStatForOrForIn {
 		from := p.parseExpr(0)
 		endCommaPosition := p.token_location.Begin
 
-		p.expectAndConsume(',', new("index range"))
+		p.expectAndConsume(',', "index range")
 
 		to := p.parseExpr(0)
 
@@ -528,8 +524,7 @@ func (p *Parser) parseFor() AstStatForOrForIn {
 		Do_begin := p.token_location.Begin
 		Do_end := p.token_location.End
 		Do_type := p.token_type
-		context2 := "for loop"
-		hasDo := p.expectAndConsume(lex.ReservedDo, &context2)
+		hasDo := p.expectAndConsume(lex.ReservedDo, "for loop")
 		localsBegin := len(p.localStack)
 		p.functionStack[len(p.functionStack)-1].LoopDepth++
 		var_ := p.pushLocal(varname) // and here I was laughing at the fact I could call variables 'end'...
@@ -560,14 +555,12 @@ func (p *Parser) parseFor() AstStatForOrForIn {
 			},
 		}
 
-		if p.storeCstData {
-			p.cstNodes[cstKeyOf(node)] = CstStatFor{
-				AnnotationColonPosition: varname.ColonPosition,
-				EqualsPosition: equalsPosition,
-				EndCommaPosition: endCommaPosition,
-				StepCommaPosition: stepCommaPosition,
-			}
-		}
+		p.storeCst(node, CstStatFor{
+			AnnotationColonPosition: varname.ColonPosition,
+			EqualsPosition: equalsPosition,
+			EndCommaPosition: endCommaPosition,
+			StepCommaPosition: stepCommaPosition,
+		})
 
 		return node
 	}
@@ -583,8 +576,7 @@ func (p *Parser) parseFor() AstStatForOrForIn {
 	}
 
 	inLocation := p.snapshot()
-	context := "for loop"
-	hasIn := p.expectAndConsume(lex.ReservedIn, &context)
+	hasIn := p.expectAndConsume(lex.ReservedIn, "for loop")
 	values := []AstExpr{}
 
 	var valuesCommaPositions []lex.Position
@@ -594,7 +586,7 @@ func (p *Parser) parseFor() AstStatForOrForIn {
 	Do_begin := p.token_location.Begin
 	Do_end := p.token_location.End
 	Do_type := p.token_type
-	hasDo := p.expectAndConsume(lex.ReservedDo, &context)
+	hasDo := p.expectAndConsume(lex.ReservedDo, "for loop")
 	localsBegin := len(p.localStack)
 	p.functionStack[len(p.functionStack)-1].LoopDepth++
 
@@ -631,13 +623,11 @@ func (p *Parser) parseFor() AstStatForOrForIn {
 		},
 	}
 
-	if p.storeCstData {
-		p.cstNodes[cstKeyOf(node)] = CstStatForIn{
-			VarsAnnotationColonPositions: extractAnnotationColonPositions(*names),
-			VarsCommaPositions: *varsCommaPosition,
-			ValuesCommaPositions: valuesCommaPositions,
-		}
-	}
+	p.storeCst(node, CstStatForIn{
+		VarsAnnotationColonPositions: extractAnnotationColonPositions(*names),
+		VarsCommaPositions: *varsCommaPosition,
+		ValuesCommaPositions: valuesCommaPositions,
+	})
 
 	return node
 }
@@ -676,11 +666,9 @@ func (p *Parser) parseFunctionStat(attributes Attrs) *AstStatFunction {
 		Func: body,
 	}
 
-	if p.storeCstData {
-		p.cstNodes[cstKeyOf(node)] = CstStatFunction{
-			FunctionKeywordPosition: matchFunction.Location.Begin,
-		}
-	}
+	p.storeCst(node, CstStatFunction{
+		FunctionKeywordPosition: matchFunction.Location.Begin,
+	})
 
 	return node
 }
@@ -730,7 +718,7 @@ func (p *Parser) parseAttribute(attributes *Attrs) {
 		})
 	} else {
 		for {
-			name := p.parseName(new("attribute name"))
+			name := p.parseName("attribute name")
 			loc := name.Location
 
 			var args []AstExpr
@@ -924,8 +912,7 @@ func (p *Parser) parseLocal(start lex.Location, keywordPosition lex.Position, at
 			matchFunction.Location.Begin.Column = start.Begin.Column
 		}
 
-		ctx := "variable name"
-		name := p.parseName(&ctx)
+		name := p.parseName("variable name")
 		p.matchRecovery[lex.ReservedEnd]++
 		debugname := name.Name.Value
 		body, funLocal := p.parseFunctionBody(false, matchFunction, &debugname, &name, attributes, isConst)
@@ -949,12 +936,10 @@ func (p *Parser) parseLocal(start lex.Location, keywordPosition lex.Position, at
 			IsConst: isConst,
 		}
 
-		if p.storeCstData {
-			p.cstNodes[cstKeyOf(node)] = CstStatLocalFunction{
-				LocalKeywordPosition: localKeywordPosition,
-				FunctionKeywordPosition: functionKeywordPosition,
-			}
-		}
+		p.storeCst(node, CstStatLocalFunction{
+			LocalKeywordPosition: localKeywordPosition,
+			FunctionKeywordPosition: functionKeywordPosition,
+		})
 
 		return node
 	}
@@ -970,11 +955,7 @@ func (p *Parser) parseLocal(start lex.Location, keywordPosition lex.Position, at
 		varsCommaPositions []lex.Position
 	)
 
-	if p.storeCstData {
-		p.parseBindingList(&names, false, &varsCommaPositions, nil, nil, isConst)
-	} else {
-		p.parseBindingList(&names, false, nil, nil, nil, isConst)
-	}
+	p.parseBindingList(&names, false, &varsCommaPositions, nil, nil, isConst)
 
 	p.matchRecovery['=']--
 
@@ -990,11 +971,7 @@ func (p *Parser) parseLocal(start lex.Location, keywordPosition lex.Position, at
 
 		p.nextLexeme()
 
-		if p.storeCstData {
-			p.parseExprList(&values, &valuesCommaPositions)
-		} else {
-			p.parseExprList(&values, nil)
-		}
+		p.parseExprList(&values, &valuesCommaPositions)
 	}
 
 	// Push all locals after parsing values (correct scoping)
@@ -1023,13 +1000,11 @@ func (p *Parser) parseLocal(start lex.Location, keywordPosition lex.Position, at
 		IsConst: isConst,
 	}
 
-	if p.storeCstData {
-		p.cstNodes[cstKeyOf(node)] = CstStatLocal{
-			VarsAnnotationColonPositions: extractAnnotationColonPositions(names),
-			VarsCommaPositions: varsCommaPositions,
-			ValuesCommaPositions: valuesCommaPositions,
-		}
-	}
+	p.storeCst(node, CstStatLocal{
+		VarsAnnotationColonPositions: extractAnnotationColonPositions(names),
+		VarsCommaPositions: varsCommaPositions,
+		ValuesCommaPositions: valuesCommaPositions,
+	})
 
 	// It is a syntax error when a const declaration *definitely* does
 	// not have enough values, for example:
@@ -1059,11 +1034,7 @@ func (p *Parser) parseReturn() *AstStatReturn {
 	)
 
 	if !BlockFollow[p.token_type] && p.token_type != ';' {
-		if p.storeCstData {
-			p.parseExprList(&list, &commaPositions)
-		} else {
-			p.parseExprList(&list, nil)
-		}
+		p.parseExprList(&list, &commaPositions)
 	}
 
 	end := start.End
@@ -1082,11 +1053,9 @@ func (p *Parser) parseReturn() *AstStatReturn {
 		List: list,
 	}
 
-	if p.storeCstData {
-		p.cstNodes[cstKeyOf(node)] = CstStatReturn{
-			CommaPositions: commaPositions,
-		}
-	}
+	p.storeCst(node, CstStatReturn{
+		CommaPositions: commaPositions,
+	})
 
 	if len(p.functionStack) == 1 {
 		if len(p.declaredExportBindings) > 0 {
@@ -1105,8 +1074,7 @@ func (p *Parser) parseTypeAlias(start lex.Location, exported bool, typeKeywordPo
 		return p.parseTypeFunction(start, exported, typeKeywordPosition)
 	}
 
-	ctx := "type name"
-	nameOpt := p.parseNameOpt(&ctx)
+	nameOpt := p.parseNameOpt("type name")
 
 	var name Binding
 
@@ -1134,10 +1102,9 @@ func (p *Parser) parseTypeAlias(start lex.Location, exported bool, typeKeywordPo
 	}
 
 	generics, genericPacks := p.parseGenericTypeList(true, genericsOpenPosRef, &genericsCommaPos, genericsClosePosRef)
-	ctx2 := "type alias"
 	equalsPosition := p.token_location.Begin
 
-	p.expectAndConsume('=', &ctx2)
+	p.expectAndConsume('=', "type alias")
 
 	type_ := p.parseType()
 	typeLoc := type_.GetLocation()
@@ -1156,15 +1123,13 @@ func (p *Parser) parseTypeAlias(start lex.Location, exported bool, typeKeywordPo
 		Exported: exported,
 	}
 
-	if p.storeCstData {
-		p.cstNodes[cstKeyOf(node)] = CstStatTypeAlias{
-			TypeKeywordPosition: typeKeywordPosition,
-			GenericsOpenPosition: genericsOpenPosRef,
-			GenericsCommaPositions: genericsCommaPos,
-			GenericsClosePosition: genericsClosePosRef,
-			EqualsPosition: equalsPosition,
-		}
-	}
+	p.storeCst(node, CstStatTypeAlias{
+		TypeKeywordPosition: typeKeywordPosition,
+		GenericsOpenPosition: genericsOpenPosRef,
+		GenericsCommaPositions: genericsCommaPos,
+		GenericsClosePosition: genericsClosePosRef,
+		EqualsPosition: equalsPosition,
+	})
 
 	return node
 }
@@ -1176,8 +1141,7 @@ func (p *Parser) parseTypeFunction(start lex.Location, exported bool, typeKeywor
 	p.nextLexeme()
 
 	errorsAtStart := len(p.parseErrors)
-	ctx := "type function name"
-	fnNameOpt := p.parseNameOpt(&ctx)
+	fnNameOpt := p.parseNameOpt("type function name")
 
 	var fnName Binding
 
@@ -1214,12 +1178,10 @@ func (p *Parser) parseTypeFunction(start lex.Location, exported bool, typeKeywor
 		HasErrors: hasErrors,
 	}
 
-	if p.storeCstData {
-		p.cstNodes[cstKeyOf(node)] = CstStatTypeFunction{
-			TypeKeywordPosition: typeKeywordPosition,
-			FunctionKeywordPosition: matchFn.Location.Begin,
-		}
-	}
+	p.storeCst(node, CstStatTypeFunction{
+		TypeKeywordPosition: typeKeywordPosition,
+		FunctionKeywordPosition: matchFn.Location.Begin,
+	})
 
 	return node
 }
@@ -1271,18 +1233,14 @@ func (p *Parser) parseAssignment(initial AstExpr) *AstStatAssign {
 
 	equalsPosition := p.token_location.Begin
 
-	p.expectAndConsume('=', new("assignment"))
+	p.expectAndConsume('=', "assignment")
 
 	var (
 		values []AstExpr
 		valuesCommaPositions []lex.Position
 	)
 
-	if p.storeCstData {
-		p.parseExprList(&values, &valuesCommaPositions)
-	} else {
-		p.parseExprList(&values, nil)
-	}
+	p.parseExprList(&values, &valuesCommaPositions)
 
 	endLoc := initial.GetLocation()
 
@@ -1301,13 +1259,11 @@ func (p *Parser) parseAssignment(initial AstExpr) *AstStatAssign {
 		Values: values,
 	}
 
-	if p.storeCstData {
-		p.cstNodes[cstKeyOf(node)] = CstStatAssign{
-			VarsCommaPositions: varsCommaPositions,
-			EqualsPosition: equalsPosition,
-			ValuesCommaPositions: valuesCommaPositions,
-		}
-	}
+	p.storeCst(node, CstStatAssign{
+		VarsCommaPositions: varsCommaPositions,
+		EqualsPosition: equalsPosition,
+		ValuesCommaPositions: valuesCommaPositions,
+	})
 
 	return node
 }
@@ -1335,11 +1291,9 @@ func (p *Parser) parseCompoundAssignment(initial AstExpr, op BinaryOp) *AstStatC
 		Value: value,
 	}
 
-	if p.storeCstData {
-		p.cstNodes[cstKeyOf(node)] = CstStatCompoundAssign{
-			OpPosition: opPosition,
-		}
-	}
+	p.storeCst(node, CstStatCompoundAssign{
+		OpPosition: opPosition,
+	})
 
 	return node
 }
@@ -1391,7 +1345,7 @@ func (p *Parser) parseFunctionBody(hasself bool, matchFunction lex.Lexeme, debug
 	parenBegin := p.token_location.Begin
 	parenType := p.token_type
 
-	p.expectAndConsume('(', new("function"))
+	p.expectAndConsume('(', "function")
 
 	p.matchRecovery[')']++
 

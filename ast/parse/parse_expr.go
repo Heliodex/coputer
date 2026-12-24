@@ -39,11 +39,9 @@ func (p *Parser) parseExpr(limit int) (expr AstExpr) {
 			Expr: subexpr,
 		}
 
-		if p.storeCstData {
-			p.cstNodes[cstKeyOf(node)] = CstExprOp{
-				OpPosition: opPosition,
-			}
-		}
+		p.storeCst(node, CstExprOp{
+			OpPosition: opPosition,
+		})
 
 		expr = node
 	} else {
@@ -76,11 +74,9 @@ func (p *Parser) parseExpr(limit int) (expr AstExpr) {
 			Right: nextExpr,
 		}
 
-		if p.storeCstData {
-			p.cstNodes[cstKeyOf(node)] = CstExprOp{
-				OpPosition: opPosition,
-			}
-		}
+		p.storeCst(node, CstExprOp{
+			OpPosition: opPosition,
+		})
 
 		expr = node
 		op, hasOp = BinaryOpLookup[p.token_type]
@@ -184,11 +180,9 @@ func (p *Parser) parseExplicitTypeInstantiationExpr(start lex.Position, basedOnE
 		TypeArguments: typesOrPacks,
 	}
 
-	if p.storeCstData {
-		p.cstNodes[cstKeyOf(expr)] = CstExprExplicitTypeInstantiation{
-			Instantiation: cstInstantiation,
-		}
-	}
+	p.storeCst(expr, CstExprExplicitTypeInstantiation{
+		Instantiation: cstInstantiation,
+	})
 
 	return expr
 }
@@ -205,7 +199,7 @@ func (p *Parser) parsePrimaryExpr(asStatement bool) AstExpr {
 
 			p.nextLexeme()
 
-			index := p.parseIndexName(nil, opPosition)
+			index := p.parseIndexName("", opPosition)
 			expr = AstExprIndexName{
 				NodeLoc: &NodeLoc{
 					lex.Location{
@@ -242,12 +236,10 @@ func (p *Parser) parsePrimaryExpr(asStatement bool) AstExpr {
 				Index: index,
 			}
 
-			if p.storeCstData {
-				p.cstNodes[cstKeyOf(e)] = CstExprIndexExpr{
-					OpenBracketPosition: openBracket,
-					CloseBracketPosition: closeBracket.Begin,
-				}
-			}
+			p.storeCst(e, CstExprIndexExpr{
+				OpenBracketPosition: openBracket,
+				CloseBracketPosition: closeBracket.Begin,
+			})
 
 			expr = e
 		} else if p.token_type == ':' {
@@ -255,8 +247,7 @@ func (p *Parser) parsePrimaryExpr(asStatement bool) AstExpr {
 
 			p.nextLexeme()
 
-			ctx := "method name"
-			index := p.parseIndexName(&ctx, opPosition)
+			index := p.parseIndexName("method name", opPosition)
 			funcExpr := AstExprIndexName{
 				NodeLoc: &NodeLoc{
 					lex.Location{
@@ -351,11 +342,9 @@ func (p *Parser) parseAssertionExpr() AstExpr {
 			Annotation: annotation,
 		}
 
-		if p.storeCstData {
-			p.cstNodes[cstKeyOf(node)] = CstExprTypeAssertion{
-				OpPosition: opPos,
-			}
-		}
+		p.storeCst(node, CstExprTypeAssertion{
+			OpPosition: opPos,
+		})
 
 		return node
 	}
@@ -483,13 +472,11 @@ func (p *Parser) parseFunctionArgs(funcExpr AstExpr, selfCall bool) AstExpr {
 			},
 		}
 
-		if p.storeCstData {
-			p.cstNodes[cstKeyOf(result)] = CstExprCall{
-				OpenParens: &parenBegin,
-				CloseParens: &closeParen,
-				CommaPositions: commaPositions,
-			}
-		}
+		p.storeCst(result, CstExprCall{
+			OpenParens: &parenBegin,
+			CloseParens: &closeParen,
+			CommaPositions: commaPositions,
+		})
 
 		return result
 	case '{':
@@ -512,11 +499,9 @@ func (p *Parser) parseFunctionArgs(funcExpr AstExpr, selfCall bool) AstExpr {
 			},
 		}
 
-		if p.storeCstData {
-			p.cstNodes[cstKeyOf(result)] = CstExprCall{
-				CommaPositions: []lex.Position{},
-			}
-		}
+		p.storeCst(result, CstExprCall{
+			CommaPositions: []lex.Position{},
+		})
 
 		return result
 	case lex.RawString, lex.QuotedString:
@@ -535,11 +520,9 @@ func (p *Parser) parseFunctionArgs(funcExpr AstExpr, selfCall bool) AstExpr {
 			ArgLocation: argLocation,
 		}
 
-		if p.storeCstData {
-			p.cstNodes[cstKeyOf(result)] = CstExprCall{
-				CommaPositions: []lex.Position{},
-			}
-		}
+		p.storeCst(result, CstExprCall{
+			CommaPositions: []lex.Position{},
+		})
 
 		return result
 	}
@@ -586,7 +569,7 @@ func (p *Parser) parseTableConstructor() AstExprTable {
 	braceBegin := p.token_location.Begin
 	braceType := p.token_type
 
-	p.expectAndConsume('{', new("table literal"))
+	p.expectAndConsume('{', "table literal")
 
 	for p.token_type != '}' {
 		if p.token_type == '[' {
@@ -601,10 +584,9 @@ func (p *Parser) parseTableConstructor() AstExprTable {
 
 			p.expectMatchAndConsume(']', bracketType, bracketBegin, nil)
 
-			ctx := "table field"
 			equalsPos := p.token_location.Begin
 
-			p.expectAndConsume('=', &ctx)
+			p.expectAndConsume('=', "table field")
 
 			value := p.parseExpr(0)
 			items = append(items, AstExprTableItem{
@@ -626,12 +608,10 @@ func (p *Parser) parseTableConstructor() AstExprTable {
 				})
 			}
 		} else if p.token_type == lex.Name && p.next_type == '=' {
-			ctx := "table field"
-			name := p.parseName(&ctx)
-			ctx2 := "table field"
+			name := p.parseName("table field")
 			equalsPos := p.token_location.Begin
 
-			p.expectAndConsume('=', &ctx2)
+			p.expectAndConsume('=', "table field")
 
 			keyExpr := AstExpr(AstExprConstantString{
 				NodeLoc: &NodeLoc{name.Location},
@@ -715,13 +695,11 @@ func (p *Parser) parseTableConstructor() AstExprTable {
 		Items: items,
 	}
 
-	p.attachTableComments(&node)
+	node.Comments = p.takeComments(node.Location)
 
-	if p.storeCstData {
-		p.cstNodes[cstKeyOf(node)] = CstExprTable{
-			Items: cstItems,
-		}
-	}
+	p.storeCst(node, CstExprTable{
+		Items: cstItems,
+	})
 
 	return node
 }
@@ -742,7 +720,7 @@ func (p *Parser) parseIfElseExpr() AstExprIfElse {
 
 	condition := p.parseExpr(0)
 	thenPosition := p.token_location.Begin
-	hasThen := p.expectAndConsume(lex.ReservedThen, new("if then else expression"))
+	hasThen := p.expectAndConsume(lex.ReservedThen, "if then else expression")
 	trueExpr := p.parseExpr(0)
 	elsePosition := p.token_location.Begin
 	falseExpr, hasElse, isElseIf := p.parseIfElseExprTail()
@@ -767,13 +745,11 @@ func (p *Parser) parseIfElseExpr() AstExprIfElse {
 		FalseExpr: falseExpr,
 	}
 
-	if p.storeCstData {
-		p.cstNodes[cstKeyOf(node)] = CstExprIfElse{
-			ThenPosition: thenPosition,
-			ElsePosition: elsePosition,
-			IsElseIf: isElseIf,
-		}
-	}
+	p.storeCst(node, CstExprIfElse{
+		ThenPosition: thenPosition,
+		ElsePosition: elsePosition,
+		IsElseIf: isElseIf,
+	})
 
 	return node
 }
@@ -799,11 +775,11 @@ func (p *Parser) parseIfElseExprLocalCondition(start lex.Location) AstExprIfElse
 		equalsPosition = &loc
 	}
 
-	p.expectAndConsume('=', new("if local declaration"))
+	p.expectAndConsume('=', "if local declaration")
 
 	condition := p.parseExpr(0)
 	thenPosition := p.token_location.Begin
-	hasThen := p.expectAndConsume(lex.ReservedThen, new("if then else expression"))
+	hasThen := p.expectAndConsume(lex.ReservedThen, "if then else expression")
 
 	// Push the binding after the condition so the condition cannot reference it,
 	// and restore after the true expression so it isn't visible in else/elseif.
@@ -840,13 +816,11 @@ func (p *Parser) parseIfElseExprLocalCondition(start lex.Location) AstExprIfElse
 		ConditionEqualsLocation: equalsPosition,
 	}
 
-	if p.storeCstData {
-		p.cstNodes[cstKeyOf(node)] = CstExprIfElse{
-			ThenPosition: thenPosition,
-			ElsePosition: elsePosition,
-			IsElseIf: isElseIf,
-		}
-	}
+	p.storeCst(node, CstExprIfElse{
+		ThenPosition: thenPosition,
+		ElsePosition: elsePosition,
+		IsElseIf: isElseIf,
+	})
 
 	return node
 }
@@ -864,7 +838,7 @@ func (p *Parser) parseIfElseExprTail() (falseExpr AstExpr, hasElse, isElseIf boo
 		p.recursionCounter = oldRecursion
 		isElseIf = true
 	} else {
-		hasElse = p.expectAndConsume(lex.ReservedElse, new("if then else expression"))
+		hasElse = p.expectAndConsume(lex.ReservedElse, "if then else expression")
 		falseExpr = p.parseExpr(0)
 	}
 
@@ -955,12 +929,10 @@ func (p *Parser) parseInterpString() AstExprInterpStringOrError {
 				Expressions: expressions,
 			}
 
-			if p.storeCstData {
-				p.cstNodes[cstKeyOf(node)] = CstExprInterpString{
-					SourceStrings: sourceStrings,
-					StringPositions: stringPositions,
-				}
-			}
+			p.storeCst(node, CstExprInterpString{
+				SourceStrings: sourceStrings,
+				StringPositions: stringPositions,
+			})
 
 			switch brace := p.token_brace; {
 			case brace == nil:
@@ -986,12 +958,10 @@ func (p *Parser) parseInterpString() AstExprInterpStringOrError {
 		Expressions: expressions,
 	}
 
-	if p.storeCstData {
-		p.cstNodes[cstKeyOf(node)] = CstExprInterpString{
-			SourceStrings: sourceStrings,
-			StringPositions: stringPositions,
-		}
-	}
+	p.storeCst(node, CstExprInterpString{
+		SourceStrings: sourceStrings,
+		StringPositions: stringPositions,
+	})
 
 	return node
 }

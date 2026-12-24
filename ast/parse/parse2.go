@@ -43,7 +43,7 @@ func (p *Parser) parse() {
 	p.restoreLocals(localsBegin)
 
 	if p.token_type != lex.Eof {
-		p.expectAndConsumeFail(lex.Eof, nil)
+		p.expectAndConsumeFail(lex.Eof, "")
 	}
 
 	p.parseRoot = result
