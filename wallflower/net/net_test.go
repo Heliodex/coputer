@@ -284,6 +284,8 @@ func getSampleKeypair() (kp keys.Keypair) {
 
 // signet lel
 func TestWeb(t *testing.T) {
+	needExecution(t)
+
 	for _, test := range webTests {
 		b := getBundled(testProgramPath+"/"+test.Name, t)
 		net := NewTestNet()

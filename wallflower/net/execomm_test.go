@@ -8,7 +8,18 @@ import (
 	"github.com/Heliodex/coputer/wallflower/keys"
 )
 
+// needExecution skips a test if the execution server isn't running on this machine.
+func needExecution(t *testing.T) {
+	t.Helper()
+
+	if _, err := client.Execution.GetProfile(keys.PK{}); err != nil {
+		t.Skip("needs a running execution server:", err)
+	}
+}
+
 func TestExec(t *testing.T) {
+	needExecution(t)
+
 	for _, test := range webTests {
 		t.Log("-- Testing", test.Name)
 
