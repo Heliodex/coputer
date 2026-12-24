@@ -6,13 +6,13 @@ Root:
         Location: 0,0 - 4,3
         Name:
             Local
-            Location: 0,6 - 0,14
+            Location: 0,15 - 0,16
             Name: "x"
             FunctionDepth: 0
             LoopDepth: 0
         Func:
             ExprFunction
-            Location: 0,6 - 4,3
+            Location: 0,0 - 4,3
             Args:
                 Local
                 Location: 0,17 - 0,18
@@ -94,7 +94,7 @@ Root:
                     Location: 6,6 - 6,7
                     Local:
                         Local
-                        Location: 0,6 - 0,14
+                        Location: 0,15 - 0,16
                         Name: "x"
                         FunctionDepth: 0
                         LoopDepth: 0

@@ -6,13 +6,13 @@ Root:
         Location: 0,0 - 0,41
         Name:
             Local
-            Location: 0,6 - 0,14
+            Location: 0,15 - 0,16
             Name: "x"
             FunctionDepth: 0
             LoopDepth: 0
         Func:
             ExprFunction
-            Location: 0,6 - 0,41
+            Location: 0,0 - 0,41
             Generics:
                 GenericType
                 Location: 0,17 - 0,18

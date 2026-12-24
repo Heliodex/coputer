@@ -6,7 +6,7 @@ Root:
         Location: 0,0 - 1,22
         Name:
             Local
-            Location: 0,0 - 0,7
+            Location: 1,15 - 1,16
             Name: "x"
             FunctionDepth: 0
             LoopDepth: 0

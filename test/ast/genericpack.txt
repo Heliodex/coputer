@@ -31,7 +31,7 @@ Root:
                 Access: "ReadWrite"
         Exported: false
         StatTypeAlias
-        Location: 1,0 - 1,42
+        Location: 1,0 - 1,43
         Name: "y"
         NameLocation: 1,5 - 1,6
         Generics:
@@ -50,7 +50,7 @@ Root:
             Name: "W"
         Type:
             TypeFunction
-            Location: 1,27 - 1,42
+            Location: 1,27 - 1,43
             ArgTypes:
                 TypeList
                 TailType:
@@ -59,7 +59,7 @@ Root:
                     GenericName: "V"
             ReturnTypes:
                 TypePackExplicit
-                Location: 1,37 - 1,42
+                Location: 1,37 - 1,43
                 Types:
                     TypeList
                     TailType:

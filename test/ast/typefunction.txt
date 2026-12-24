@@ -97,12 +97,12 @@ Root:
                         NameLocation: 2,32 - 2,38
         Exported: false
         StatTypeAlias
-        Location: 3,0 - 3,36
+        Location: 3,0 - 3,37
         Name: "m"
         NameLocation: 3,5 - 3,6
         Type:
             TypeFunction
-            Location: 3,9 - 3,36
+            Location: 3,9 - 3,37
             ArgTypes:
                 TypeList
                 Types:
@@ -113,7 +113,7 @@ Root:
                     NameLocation: 3,10 - 3,16
             ReturnTypes:
                 TypePackExplicit
-                Location: 3,21 - 3,36
+                Location: 3,21 - 3,37
                 Types:
                     TypeList
                     Types:

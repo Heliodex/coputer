@@ -33,7 +33,7 @@ Root:
                 Name: "f"
                 Type:
                     TypeFunction
-                    Location: 0,38 - 0,52
+                    Location: 0,38 - 0,53
                     ArgTypes:
                         TypeList
                         Types:
@@ -48,7 +48,7 @@ Root:
                             GenericName: "U"
                     ReturnTypes:
                         TypePackExplicit
-                        Location: 0,51 - 0,52
+                        Location: 0,51 - 0,53
                         Types:
                             TypeList
                 Access: "ReadWrite"
@@ -83,7 +83,7 @@ Root:
                 Name: "f"
                 Type:
                     TypeFunction
-                    Location: 1,35 - 1,49
+                    Location: 1,35 - 1,50
                     ArgTypes:
                         TypeList
                         Types:
@@ -103,7 +103,7 @@ Root:
                                 NameLocation: 1,42 - 1,43
                     ReturnTypes:
                         TypePackExplicit
-                        Location: 1,48 - 1,49
+                        Location: 1,48 - 1,50
                         Types:
                             TypeList
                 Access: "ReadWrite"

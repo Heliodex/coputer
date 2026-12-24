@@ -662,7 +662,7 @@ func (p *Parser) reportStatError(location lex.Location, exprs []AstExpr, stats [
 func (p *Parser) parseContinue(start lex.Location) AstStatContinueOrError {
 	if p.functionStack[len(p.functionStack)-1].LoopDepth == 0 {
 		return p.reportStatError(start, nil, []AstStat{
-			&AstStatBreak{
+			&AstStatContinue{
 				NodeLoc: &NodeLoc{start},
 			},
 		}, "continue statement must be inside a loop")
@@ -743,7 +743,7 @@ func (p *Parser) parseBreak() AstStatBreakOrError {
 
 	if p.functionStack[len(p.functionStack)-1].LoopDepth == 0 {
 		return p.reportStatError(start, nil, []AstStat{
-			&AstStatContinue{
+			&AstStatBreak{
 				NodeLoc: &NodeLoc{start},
 			},
 		}, "break statement must be inside a loop")
@@ -1180,6 +1180,23 @@ func (p *Parser) parseNameOpt(context *string) *Binding {
 	return result
 }
 
+// missingName stands in for a name that isn't there, with an empty location where it was expected.
+func (p *Parser) missingName() Binding {
+	begin := p.token_location.Begin
+
+	return Binding{
+		Name: lex.AstName{
+			Value: nameError,
+		},
+		NodeLoc: &NodeLoc{
+			lex.Location{
+				Begin: begin,
+				End: begin,
+			},
+		},
+	}
+}
+
 // parseIndexName parses a field name, accepting keywords if on same line
 func (p *Parser) parseIndexName(context *string, prev lex.Position) Binding {
 	if nameOpt := p.parseNameOpt(context); nameOpt != nil {
@@ -1205,12 +1222,7 @@ func (p *Parser) parseIndexName(context *string, prev lex.Position) Binding {
 		return result
 	}
 
-	return Binding{
-		Name: lex.AstName{
-			Value: nameError,
-		},
-		NodeLoc: &NodeLoc{p.snapshot()},
-	}
+	return p.missingName()
 }
 
 // parseName always produces a Binding (using error token if no name available)
@@ -1219,12 +1231,7 @@ func (p *Parser) parseName(context *string) Binding {
 		return *name
 	}
 
-	return Binding{
-		Name: lex.AstName{
-			Value: nameError,
-		},
-		NodeLoc: &NodeLoc{p.snapshot()},
-	}
+	return p.missingName()
 }
 
 // parseNameExpr parses a NAME reference, resolving to local, global, or error
@@ -1234,7 +1241,7 @@ func (p *Parser) parseNameExpr(context string) AstExprLocalOrGlobalOrError {
 		return AstExprError{
 			NodeLoc: &NodeLoc{p.snapshot()},
 			Expressions: nil,
-			MessageIndex: len(p.parseErrors),
+			MessageIndex: len(p.parseErrors) - 1,
 		}
 	}
 

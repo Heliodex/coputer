@@ -3,12 +3,12 @@ Root:
     Location: 0,0 - 1,0
     Body:
         StatTypeAlias
-        Location: 0,0 - 0,35
+        Location: 0,0 - 0,36
         Name: "x"
         NameLocation: 0,5 - 0,6
         Type:
             TypeFunction
-            Location: 0,9 - 0,35
+            Location: 0,9 - 0,36
             Generics:
                 GenericType
                 Location: 0,10 - 0,11
@@ -28,7 +28,7 @@ Root:
                     GenericName: "U"
             ReturnTypes:
                 TypePackExplicit
-                Location: 0,34 - 0,35
+                Location: 0,34 - 0,36
                 Types:
                     TypeList
         Exported: false

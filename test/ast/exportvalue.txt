@@ -35,7 +35,7 @@ Root:
         Location: 2,0 - 2,23
         Name:
             Local
-            Location: 2,7 - 2,15
+            Location: 2,16 - 2,17
             Name: "f"
             IsConst: true
             IsExported: true
@@ -43,7 +43,7 @@ Root:
             LoopDepth: 0
         Func:
             ExprFunction
-            Location: 2,7 - 2,23
+            Location: 2,0 - 2,23
             Vararg: false
             VarargLocation: 0,0 - 0,0
             Body:

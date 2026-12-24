@@ -134,7 +134,7 @@ func (p *Parser) parseStat() AstStat {
 
 	if e, ok := expr.(AstExprCall); ok {
 		return &AstStatExpr{
-			NodeLoc: e.NodeLoc,
+			NodeLoc: &NodeLoc{e.Location},
 			Expr: e,
 		}
 	}
@@ -213,10 +213,9 @@ func (p *Parser) parseBlockNoScope() *AstStatBlock {
 
 			loc := stat.GetLocation()
 
-			// the fact that a table assignment isn't used here in the Luau implementation makes me suspicious that it's intended to be modified later on after returning
 			stat.SetLocation(lex.Location{
 				Begin: loc.Begin,
-				End: prevPos,
+				End: p.prev_location.End,
 			})
 		}
 
@@ -922,16 +921,16 @@ func (p *Parser) parseLocal(start lex.Location, keywordPosition lex.Position, at
 
 		p.nextLexeme()
 
-		// Adjust start position
-		if len(attributes) > 0 {
-			matchFunction.Location.Begin = start.Begin
+		// matchFunction is only used for errors and the function's location. To detect missed indentation between `local function` and `end`, it begins at the column where `local` starts.
+		if matchFunction.Location.Begin.Line == start.Begin.Line {
+			matchFunction.Location.Begin.Column = start.Begin.Column
 		}
 
 		ctx := "variable name"
 		name := p.parseName(&ctx)
 		p.matchRecovery[lex.ReservedEnd]++
 		debugname := name.Name.Value
-		body, funLocal := p.parseFunctionBody(false, matchFunction, &debugname, &debugname, attributes, isConst)
+		body, funLocal := p.parseFunctionBody(false, matchFunction, &debugname, &name, attributes, isConst)
 		p.matchRecovery[lex.ReservedEnd]--
 
 		var varLocal AstLocal
@@ -1348,7 +1347,7 @@ func (p *Parser) parseCompoundAssignment(initial AstExpr, op BinaryOp) *AstStatC
 }
 
 // parseFunctionBody parses funcbody ::= `(' [parlist] `)' [`:' ReturnType] block end
-func (p *Parser) parseFunctionBody(hasself bool, matchFunction lex.Lexeme, debugname, localName *string, attributes Attrs, isConst bool) (AstExprFunction, *AstLocal) {
+func (p *Parser) parseFunctionBody(hasself bool, matchFunction lex.Lexeme, debugname *string, localName *Binding, attributes Attrs, isConst bool) (AstExprFunction, *AstLocal) {
 	start := matchFunction.Location
 
 	if len(attributes) > 0 {
@@ -1466,10 +1465,8 @@ func (p *Parser) parseFunctionBody(hasself bool, matchFunction lex.Lexeme, debug
 
 	if localName != nil {
 		funLocal = p.pushLocal(Binding{
-			NodeLoc: &NodeLoc{start},
-			Name: lex.AstName{
-				Value: *localName,
-			},
+			NodeLoc: localName.NodeLoc,
+			Name: localName.Name,
 			IsConst: isConst,
 		})
 	}
@@ -1485,6 +1482,7 @@ func (p *Parser) parseFunctionBody(hasself bool, matchFunction lex.Lexeme, debug
 
 	p.restoreLocals(localsBegin)
 
+	end := p.token_location.End
 	hasEnd := p.expectMatchEndAndConsume(lex.ReservedEnd, matchFunction.Type, matchFunction.Location.Begin)
 	body.HasEnd = hasEnd
 
@@ -1513,7 +1511,7 @@ func (p *Parser) parseFunctionBody(hasself bool, matchFunction lex.Lexeme, debug
 		NodeLoc: &NodeLoc{
 			lex.Location{
 				Begin: start.Begin,
-				End: p.prev_location.End,
+				End: end,
 			},
 		},
 		Attributes: []AstAttr(attributes),

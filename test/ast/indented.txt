@@ -53,13 +53,13 @@ Root:
                                 Location: 9,6 - 9,49
                                 Name:
                                     Local
-                                    Location: 9,12 - 9,20
+                                    Location: 9,21 - 9,26
                                     Name: "thing"
                                     FunctionDepth: 0
                                     LoopDepth: 0
                                 Func:
                                     ExprFunction
-                                    Location: 9,12 - 9,49
+                                    Location: 9,6 - 9,49
                                     Vararg: false
                                     VarargLocation: 0,0 - 0,0
                                     Body:
@@ -102,7 +102,7 @@ Root:
                                         Location: 10,12 - 10,17
                                         Local:
                                             Local
-                                            Location: 9,12 - 9,20
+                                            Location: 9,21 - 9,26
                                             Name: "thing"
                                             FunctionDepth: 0
                                             LoopDepth: 0

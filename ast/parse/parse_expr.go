@@ -141,7 +141,7 @@ func (p *Parser) parsePrefixExpr() AstExpr {
 }
 
 // parseTypeInstantiationExpr parses `<<' type params `>>'
-func (p *Parser) parseTypeInstantiationExpr() ([]AstTypeOrPack, CstTypeInstantiation) {
+func (p *Parser) parseTypeInstantiationExpr() ([]AstTypeOrPack, CstTypeInstantiation, lex.Location) {
 	beginPos := p.token_location.Begin
 	beginType := p.token_type
 	leftArrow1 := p.token_location.Begin
@@ -155,7 +155,7 @@ func (p *Parser) parseTypeInstantiationExpr() ([]AstTypeOrPack, CstTypeInstantia
 	)
 
 	typesOrPacks := p.parseTypeParams(&leftArrow2, &commaPositions, &rightArrow1)
-	rightArrow2 := p.token_location.Begin
+	end := p.token_location
 
 	p.expectMatchAndConsume('>', beginType, beginPos, nil)
 
@@ -163,21 +163,21 @@ func (p *Parser) parseTypeInstantiationExpr() ([]AstTypeOrPack, CstTypeInstantia
 		LeftArrow1Position: leftArrow1,
 		LeftArrow2Position: leftArrow2,
 		RightArrow1Position: rightArrow1,
-		RightArrow2Position: rightArrow2,
+		RightArrow2Position: end.Begin,
 		CommaPositions: commaPositions,
 	}
 
-	return typesOrPacks, cstData
+	return typesOrPacks, cstData, end
 }
 
 // parseExplicitTypeInstantiationExpr parses expr `<<' TypeParams `>>'
 func (p *Parser) parseExplicitTypeInstantiationExpr(start lex.Position, basedOnExpr AstExpr) AstExprInstantiate {
-	typesOrPacks, cstInstantiation := p.parseTypeInstantiationExpr()
+	typesOrPacks, cstInstantiation, end := p.parseTypeInstantiationExpr()
 	expr := AstExprInstantiate{
 		NodeLoc: &NodeLoc{
 			lex.Location{
 				Begin: start,
-				End: p.prev_location.End,
+				End: end.End,
 			},
 		},
 		Expr: basedOnExpr,
@@ -227,7 +227,7 @@ func (p *Parser) parsePrimaryExpr(asStatement bool) AstExpr {
 			p.nextLexeme()
 
 			index := p.parseExpr(0)
-			closeBracket := p.token_location.Begin
+			closeBracket := p.token_location
 
 			p.expectMatchAndConsume(']', bracketType, bracketBegin, nil)
 
@@ -235,7 +235,7 @@ func (p *Parser) parsePrimaryExpr(asStatement bool) AstExpr {
 				NodeLoc: &NodeLoc{
 					lex.Location{
 						Begin: start,
-						End: p.prev_location.End,
+						End: closeBracket.End,
 					},
 				},
 				Expr: expr,
@@ -245,7 +245,7 @@ func (p *Parser) parsePrimaryExpr(asStatement bool) AstExpr {
 			if p.storeCstData {
 				p.cstNodes[cstKeyOf(e)] = CstExprIndexExpr{
 					OpenBracketPosition: openBracket,
-					CloseBracketPosition: closeBracket,
+					CloseBracketPosition: closeBracket.Begin,
 				}
 			}
 
@@ -278,7 +278,7 @@ func (p *Parser) parsePrimaryExpr(asStatement bool) AstExpr {
 				)
 
 				if p.token_type == '<' && p.next_type == '<' {
-					args, cst := p.parseTypeInstantiationExpr()
+					args, cst, _ := p.parseTypeInstantiationExpr()
 					typeArgs = args
 					cstInstantiation = &cst
 				}

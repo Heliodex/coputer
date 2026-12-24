@@ -70,7 +70,7 @@ Root:
                 TypeOrPack
                 Pack:
                     TypePackExplicit
-                    Location: 1,15 - 1,30
+                    Location: 1,15 - 1,16
                     Types:
                         TypeList
                         Types:

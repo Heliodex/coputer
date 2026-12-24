@@ -6,13 +6,13 @@ Root:
         Location: 0,0 - 5,3
         Name:
             Local
-            Location: 0,6 - 0,14
+            Location: 0,15 - 0,25
             Name: "horizontal"
             FunctionDepth: 0
             LoopDepth: 0
         Func:
             ExprFunction
-            Location: 0,6 - 5,3
+            Location: 0,0 - 5,3
             Vararg: false
             VarargLocation: 0,0 - 0,0
             Body:

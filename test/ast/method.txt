@@ -39,13 +39,13 @@ Root:
         Location: 3,0 - 3,27
         Name:
             Local
-            Location: 3,6 - 3,14
+            Location: 3,15 - 3,21
             Name: "normal"
             FunctionDepth: 0
             LoopDepth: 0
         Func:
             ExprFunction
-            Location: 3,6 - 3,27
+            Location: 3,0 - 3,27
             Vararg: false
             VarargLocation: 0,0 - 0,0
             Body:

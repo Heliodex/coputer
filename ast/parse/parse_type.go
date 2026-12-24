@@ -293,7 +293,8 @@ func (p *Parser) parseReturnType() AstTypePack {
 		}
 	}
 
-	closeParenPos := p.token_location.Begin
+	closeParen := p.token_location
+	closeParenPos := closeParen.Begin
 	searchTrue := true
 
 	p.expectMatchAndConsume(')', beginType, beginPos, &searchTrue)
@@ -304,12 +305,13 @@ func (p *Parser) parseReturnType() AstTypePack {
 		if len(result) == 1 {
 			var inner AstType
 
+			// unlike Luau, the group is kept when nothing follows it, so that the formatter can write its parentheses
 			if varargAnnotation == nil {
 				inner = AstTypeGroup{
 					NodeLoc: &NodeLoc{
 						lex.Location{
 							Begin: begin.Location.Begin,
-							End: closeParenPos,
+							End: closeParen.End,
 						},
 					},
 					Type: result[0],
@@ -319,8 +321,6 @@ func (p *Parser) parseReturnType() AstTypePack {
 			}
 
 			returnType := p.parseTypeSuffix(inner, begin.Location)
-			retLoc := returnType.GetLocation()
-			endPos := retLoc.End
 
 			var tailTypePtr *AstTypePack
 
@@ -332,7 +332,7 @@ func (p *Parser) parseReturnType() AstTypePack {
 				NodeLoc: &NodeLoc{
 					lex.Location{
 						Begin: begin.Location.Begin,
-						End: endPos,
+						End: closeParen.End,
 					},
 				},
 				Types: AstTypeList{
@@ -359,18 +359,13 @@ func (p *Parser) parseReturnType() AstTypePack {
 			tailPtr = &varargAnnotation
 		}
 
-		endPos := closeParenPos
 		openPos := begin.Location.Begin
-
-		if len(result) > 0 {
-			endPos = result[len(result)-1].GetLocation().End
-		}
 
 		node := AstTypePackExplicit{
 			NodeLoc: &NodeLoc{
 				lex.Location{
 					Begin: begin.Location.Begin,
-					End: endPos,
+					End: closeParen.End,
 				},
 			},
 			Types: AstTypeList{
@@ -682,7 +677,9 @@ func (p *Parser) parseTableType() AstTypeTable {
 	endLoc := p.snapshot()
 	searchTrue := true
 
-	p.expectMatchAndConsume('}', matchBrace.Type, matchBrace.Location.Begin, &searchTrue)
+	if !p.expectMatchAndConsume('}', matchBrace.Type, matchBrace.Location.Begin, &searchTrue) {
+		endLoc = p.getprev()
+	}
 
 	if p.semicolonsOnOneLine && start.Begin.Line == endLoc.End.Line {
 		semicolonTypeEntries(indexer, props)
@@ -753,7 +750,8 @@ func (p *Parser) parseFunctionType(allowPack bool) (AstType, AstTypePack) {
 		}
 	}
 
-	closeArgsPos := p.token_location.Begin
+	closeArgs := p.token_location
+	closeArgsPos := closeArgs.Begin
 	searchTrue := true
 
 	p.expectMatchAndConsume(')', paramStart.Type, paramStart.Location.Begin, &searchTrue)
@@ -769,12 +767,7 @@ func (p *Parser) parseFunctionType(allowPack bool) (AstType, AstTypePack) {
 		if allowPack {
 			cp := argCommaPos
 			node := AstTypePackExplicit{
-				NodeLoc: &NodeLoc{
-					lex.Location{
-						Begin: paramStart.Location.Begin,
-						End: closeArgsPos,
-					},
-				},
+				NodeLoc: &NodeLoc{paramStart.Location},
 				Types: AstTypeList{
 					Types: params,
 				},
@@ -795,7 +788,7 @@ func (p *Parser) parseFunctionType(allowPack bool) (AstType, AstTypePack) {
 			NodeLoc: &NodeLoc{
 				lex.Location{
 					Begin: paramStart.Location.Begin,
-					End: closeArgsPos,
+					End: closeArgs.End,
 				},
 			},
 			Type: params[0],
@@ -811,12 +804,7 @@ func (p *Parser) parseFunctionType(allowPack bool) (AstType, AstTypePack) {
 
 		cp := argCommaPos
 		node := AstTypePackExplicit{
-			NodeLoc: &NodeLoc{
-				lex.Location{
-					Begin: paramStart.Location.Begin,
-					End: closeArgsPos,
-				},
-			},
+			NodeLoc: &NodeLoc{paramStart.Location},
 			Types: AstTypeList{
 				Types: params,
 				TailType: tailPtr,
@@ -991,7 +979,7 @@ loop:
 	}
 
 	if isUnion && isIntersection {
-		p.reportTypeError(lex.Location{
+		return p.reportTypeError(lex.Location{
 			Begin: begin.Begin,
 			End: parts[len(parts)-1].GetLocation().End,
 		}, parts, "Mixing union and intersection types is not allowed; consider wrapping in parentheses.")
@@ -1001,7 +989,7 @@ loop:
 		return AstTypeError{
 			NodeLoc: &NodeLoc{begin},
 			IsMissing: true,
-			MessageIndex: len(p.parseErrors),
+			MessageIndex: len(p.parseErrors) - 1,
 		}
 	}
 
@@ -1250,7 +1238,7 @@ func (p *Parser) parseSimpleType(allowPack bool) (AstType, AstTypePack) {
 		},
 		Types: nil,
 		IsMissing: true,
-		MessageIndex: len(p.parseErrors),
+		MessageIndex: len(p.parseErrors) - 1,
 	}, nil
 }
 
