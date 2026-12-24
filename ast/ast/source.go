@@ -1,10 +1,18 @@
 package ast
 
 import (
+	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"math"
 	"strings"
 	"unicode"
+)
+
+type (
+	Number float64
+
+	String string
 )
 
 var escapes = map[byte][]byte{
@@ -200,4 +208,106 @@ func UnopToSource(name string) string {
 	}
 
 	panic("bad unop: " + name)
+}
+
+func (n Number) MarshalJSON() ([]byte, error) {
+	if float64(n) == math.Inf(1) {
+		return json.Marshal("Infinity")
+	}
+
+	return json.Marshal(float64(n))
+}
+
+func (n *Number) UnmarshalJSON(data []byte) (err error) {
+	// check if it's "Infinity"
+	if string(data) == `"Infinity"` {
+		*n = Number(math.Inf(1))
+
+		return
+	}
+
+	var f float64
+
+	if err = json.Unmarshal(data, &f); err != nil {
+		return
+	}
+
+	*n = Number(f)
+
+	return
+}
+
+func (s String) MarshalJSON() ([]byte, error) {
+	return json.Marshal(string(s))
+}
+
+// oh god
+// trying to get the JSON strings from luau-ast's insane format
+func (s *String) UnmarshalJSON(data []byte) (err error) {
+	// dataNoQuotes := strings.Trim(string(data), `"`)
+	dataNoQuotes := string(data[1 : len(data)-1])
+
+	var data2 []byte
+
+	lnq := len(dataNoQuotes)
+
+	for i := 0; i < lnq; i++ {
+		lenLeft := lnq - i
+		next10 := dataNoQuotes[i:][:min(10, lenLeft)]
+
+		if lenLeft < 10 || next10[:8] != `\uffffff` { // fix luau-ast invalid unicode escapes
+			data2 = append(data2, dataNoQuotes[i])
+			continue
+		}
+
+		char := next10[8:]
+
+		decoded, err := hex.DecodeString(char)
+		if err != nil {
+			return err
+		}
+
+		data2 = append(data2, decoded[0])
+		i += 9
+	}
+
+	// fmt.Println("UnmarshalJSON", string(data2))
+
+	// another pass to check and replace \u escapes
+	d2s := string(data2)
+	d2s = strings.ReplaceAll(d2s, `\"`, `"`)
+	d2s = strings.ReplaceAll(d2s, `\\`, `\`)
+
+	var data3 []byte
+
+	ld2 := len(d2s)
+
+	for i := 0; i < ld2; i++ {
+		lenLeft := ld2 - i
+		next6 := d2s[i:][:min(6, lenLeft)]
+
+		if lenLeft < 6 || next6[:2] != `\u` {
+			data3 = append(data3, d2s[i])
+			continue
+		}
+
+		char := next6[2:]
+
+		decoded, err := hex.DecodeString(char)
+		if err != nil {
+			return err
+		}
+
+		if decoded[0] == 0 {
+			decoded = decoded[1:]
+		}
+
+		// fmt.Println("decoded", decoded)
+		data3 = append(data3, decoded...)
+		i += 5
+	}
+
+	*s = String(string(data3))
+
+	return
 }

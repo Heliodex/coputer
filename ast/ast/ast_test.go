@@ -9,6 +9,13 @@ import (
 	"time"
 )
 
+const (
+	AstDir = "../test/ast"
+	BenchmarkDir = "../test/benchmark"
+	ConformanceDir = "../test/conformance"
+	Ext = ".luau"
+)
+
 type NumberTest struct {
 	In float64
 	Out string
