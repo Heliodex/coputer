@@ -706,77 +706,72 @@ func (p *Parser) parseAttribute(attributes *Attrs) {
 
 		p.nextLexeme()
 
-		var typ string
-
-		if type_ != nil {
-			typ = *type_
-		}
-
-		nameCopy := name
 		*attributes = append(*attributes, AstAttr{
 			NodeLoc: &NodeLoc{loc},
-			Type: typ,
-			Args: nil,
-			Name: &nameCopy,
+			Type: type_,
+			Name: &name,
 		})
-	} else {
-		open_begin := p.token_location.Begin
-		open_end := p.token_location.End
-		// AttributeOpen case
-		open_type := p.token_type
 
-		p.nextLexeme()
+		return
+	}
 
-		if p.token_type != ']' {
-			for {
-				ctx := "attribute name"
-				name_ := p.parseName(&ctx)
-				attrName := name_.Name.Value
-				nameLoc := name_.NodeLoc.Location
+	// attribute list ::= `@[' NAME [args] {`,' NAME [args]} `]'
+	open := p.get_lexeme()
 
-				var (
-					args []AstExpr
-					argsLocation lex.Location
-				)
+	p.nextLexeme()
 
-				if p.token_type == lex.RawString || p.token_type == lex.QuotedString || p.token_type == '{' || p.token_type == '(' {
-					var argsOpenLoc lex.Location
-
-					args, argsLocation, argsOpenLoc = p.parseCallList(nil)
-					_ = argsOpenLoc
-
-					for _, arg := range args {
-						if !ConstantLiteral(arg) && !isLiteralTable(arg) {
-							p.report(argsLocation, "Only literals can be passed as arguments for attributes")
-						}
-					}
-				}
-
-				p.validateAttribute(nameLoc, attrName, *attributes, args)
-
-				attrNameCopy := attrName
-				*attributes = append(*attributes, AstAttr{
-					NodeLoc: &NodeLoc{nameLoc},
-					Type: "Unknown",
-					Args: args,
-					Name: &attrNameCopy,
-				})
-
-				if p.token_type == ',' {
-					p.nextLexeme()
-				} else {
-					break
-				}
-			}
-		} else {
-			p.report(lex.Location{
-				Begin: open_begin,
-				End: open_end,
-			}, "Attribute list cannot be empty")
+	if p.token_type == ']' {
+		loc := lex.Location{
+			Begin: open.Location.Begin,
+			End: p.token_location.End,
 		}
 
-		p.expectMatchAndConsume(']', open_type, open_begin, nil)
+		p.report(loc, "Attribute list cannot be empty")
+
+		// autocomplete expects at least one unknown attribute
+		*attributes = append(*attributes, AstAttr{
+			NodeLoc: &NodeLoc{loc},
+			Type: "Unknown",
+			Name: new(nameError),
+		})
+	} else {
+		for {
+			name := p.parseName(new("attribute name"))
+			loc := name.Location
+
+			var args []AstExpr
+
+			switch p.token_type {
+			case lex.RawString, lex.QuotedString, '{', '(':
+				var argsLocation lex.Location
+
+				args, argsLocation = p.parseCallList()
+				loc.End = argsLocation.End
+
+				for _, arg := range args {
+					if !ConstantLiteral(arg) && !isLiteralTable(arg) {
+						p.report(argsLocation, "Only literals can be passed as arguments for attributes")
+					}
+				}
+			}
+
+			type_ := p.validateAttribute(name.Location, name.Name.Value, *attributes, args)
+			*attributes = append(*attributes, AstAttr{
+				NodeLoc: &NodeLoc{loc},
+				Type: type_,
+				Args: args,
+				Name: &name.Name.Value,
+			})
+
+			if p.token_type != ',' {
+				break
+			}
+
+			p.nextLexeme()
+		}
 	}
+
+	p.expectMatchAndConsume(']', open.Type, open.Location.Begin, nil)
 }
 
 // attributes ::= {attribute}
@@ -803,7 +798,7 @@ func (p *Parser) parseAttributeStat() AstStat {
 
 			p.nextLexeme() // consume 'export'
 
-			return p.parseExportValue(p.snapshot(), keywordPosition, attributes)
+			return p.parseExportValue(attributes[0].Location, keywordPosition, attributes)
 		}
 
 		if p.token_string != nil && *p.token_string == "const" {
@@ -1177,7 +1172,7 @@ func (p *Parser) parseTypeAlias(start lex.Location, exported bool, typeKeywordPo
 
 	p.expectAndConsume('=', &ctx2)
 
-	type_ := p.parseType(false)
+	type_ := p.parseType()
 	typeLoc := type_.GetLocation()
 	node := &AstStatTypeAlias{
 		NodeLoc: &NodeLoc{

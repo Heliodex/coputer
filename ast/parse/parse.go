@@ -953,45 +953,33 @@ func (p *Parser) tableSeparator() *int {
 	return nil
 }
 
-func (p *Parser) validateAttribute(loc lex.Location, attributeName string, attributes Attrs, args []AstExpr) *string {
-	// fmt.Println("Validating attribute", attributeName, "with args", args)
-	// checks if the attribute name is valid
-	entry, ok := kAttributeEntries[attributeName]
-
-	var (
-		type_ *string
-		argsValidator ArgsValidator
-	)
-
-	if ok {
-		type_ = &entry.Type
-		argsValidator = entry.ArgsValidator
-	} else {
-		if len(attributeName) == 0 {
+// validateAttribute checks an attribute and its arguments, giving the attribute's type.
+func (p *Parser) validateAttribute(loc lex.Location, name string, attributes Attrs, args []AstExpr) string {
+	entry, ok := kAttributeEntries[name]
+	if !ok {
+		if name == "" {
 			p.report(loc, "Attribute name is missing")
 		} else {
-			p.report(loc, fmt.Sprintf("Invalid attribute '@%s'", attributeName))
+			p.report(loc, fmt.Sprintf("Invalid attribute '@%s'", name))
+		}
+
+		return "Unknown"
+	}
+
+	// check that attribute is not duplicated
+	for _, attr := range attributes {
+		if attr.Type == entry.Type {
+			p.report(loc, fmt.Sprintf("Cannot duplicate attribute '@%s'", name))
 		}
 	}
 
-	if type_ != nil {
-		// check that attribute is not duplicated
-		for _, attr := range attributes {
-			if attr.Type == *type_ {
-				p.report(loc, fmt.Sprintf("Duplicate attribute '@%s'", attributeName))
-			}
-		}
-
-		if argsValidator != nil {
-			errors := argsValidator(loc, args)
-
-			for _, err := range errors {
-				p.report(err.Location, err.Message) // dk about the formatting, guess i'll add a TODO
-			}
+	if entry.ArgsValidator != nil {
+		for _, err := range entry.ArgsValidator(loc, args) {
+			p.report(err.Location, err.Message)
 		}
 	}
 
-	return type_
+	return entry.Type
 }
 
 func (q QuoteStyle) String() string {
@@ -1394,7 +1382,7 @@ func deprecatedArgsValidator(attrLoc lex.Location, args []AstExpr) (errors []Par
 
 	if !ok {
 		errors = append(errors, ParseError{
-			Location: attrLoc,
+			Location: aarg.GetLocation(),
 			Message: "Unknown argument type for @deprecated",
 		})
 
@@ -1402,15 +1390,15 @@ func deprecatedArgsValidator(attrLoc lex.Location, args []AstExpr) (errors []Par
 	}
 
 	for _, item := range arg.Items {
-		if item.Key != nil && item.Kind == Record {
+		if item.Kind == Record {
 			if itemKey, ok := (*item.Key).(AstExprConstantString); ok {
 				keyString := itemKey.Value
 
 				if _, ok := item.Value.(AstExprConstantString); ok {
 					if keyString != "use" && keyString != "reason" {
 						errors = append(errors, ParseError{
-							Location: item.Value.GetLocation(),
-							Message: fmt.Sprintf("Unknown key '%s' for @deprecated. Only string constants for 'use' and 'reason' are allowed", keyString),
+							Location: itemKey.GetLocation(),
+							Message: fmt.Sprintf("Unknown argument '%s' for @deprecated. Only string constants for 'use' and 'reason' are allowed", keyString),
 						})
 					}
 				} else {

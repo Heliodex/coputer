@@ -339,7 +339,7 @@ func (p *Parser) parseAssertionExpr() AstExpr {
 
 		p.nextLexeme()
 
-		annotation := p.parseType(false)
+		annotation := p.parseType()
 		annotLoc := annotation.GetLocation()
 		node := AstExprTypeAssertion{
 			NodeLoc: &NodeLoc{
@@ -557,47 +557,33 @@ func (p *Parser) parseFunctionArgs(funcExpr AstExpr, selfCall bool) AstExpr {
 	return p.reportFunctionArgsError(funcExpr, selfCall)
 }
 
-// parseCallList parses function call arguments (used by intepstring etc.)
-func (p *Parser) parseCallList(commaPositions *[]lex.Position) ([]AstExpr, lex.Location, lex.Location) {
+// parseCallList parses the arguments of an attribute, giving them and their location without the opening token.
+func (p *Parser) parseCallList() (args []AstExpr, argLocation lex.Location) {
+	argLocation = p.snapshot()
+
 	switch p.token_type {
 	case '(':
-		argStart := p.token_location.End
-		parenBegin := p.token_location.Begin
-		parenType := p.token_type
+		paren := p.get_lexeme()
+		argLocation.Begin = argLocation.End
 
 		p.nextLexeme()
 
-		var args []AstExpr
-
 		if p.token_type != ')' {
-			p.parseExprList(&args, commaPositions)
+			p.parseExprList(&args, nil)
 		}
 
-		end := p.snapshot()
+		argLocation.End = p.token_location.End
 
-		p.expectMatchAndConsume(')', parenType, parenBegin, nil)
-
-		return args, lex.Location{
-			Begin: argStart,
-			End: end.End,
-		}, lex.Location{
-			Begin: parenBegin,
-			End: p.prev_location.End,
-		}
+		p.expectMatchAndConsume(')', paren.Type, paren.Location.Begin, nil)
 	case '{':
-		argStart := p.token_location.End
-		expr := p.parseTableConstructor()
-
-		return []AstExpr{expr}, lex.Location{
-			Begin: argStart,
-			End: p.prev_location.End,
-		}, expr.GetLocation()
+		argLocation.Begin = argLocation.End
+		args = []AstExpr{p.parseTableConstructor()}
+		argLocation.End = p.prev_location.End
+	default:
+		args = []AstExpr{p.parseString()}
 	}
 
-	argLoc := p.snapshot()
-	expr := p.parseString()
-
-	return []AstExpr{expr}, argLoc, expr.GetLocation()
+	return
 }
 
 func (p *Parser) parseTableConstructor() AstExprTable {
