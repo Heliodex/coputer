@@ -376,13 +376,15 @@ func math_ceil(args Args) (r []Val, err error) {
 }
 
 func math_clamp(args Args) (r []Val, err error) {
-	x, min, max := args.GetNumber(), args.GetNumber(), args.GetNumber()
-	if x < min {
-		return args.Rets(Num(min)), nil
+	x, lo, hi := args.GetNumber(), args.GetNumber(), args.GetNumber()
+	if !(lo <= hi) { // also true for nan
+		return nil, args.invalidArg(3, "max must be greater than or equal to min")
 	}
 
-	if x > max {
-		return args.Rets(Num(max)), nil
+	if x < lo {
+		x = lo
+	} else if x > hi {
+		x = hi
 	}
 
 	return args.Rets(Num(x)), nil
@@ -403,7 +405,7 @@ func math_cosh(args Args) (r []Val, err error) {
 func math_deg(args Args) (r []Val, err error) {
 	x := args.GetNumber()
 
-	return args.Rets(Num(x * 180 / math.Pi)), nil
+	return args.Rets(Num(x / (math.Pi / 180))), nil
 }
 
 func math_exp(args Args) (r []Val, err error) {
@@ -432,9 +434,9 @@ func math_frexp(args Args) (r []Val, err error) {
 }
 
 func math_ldexp(args Args) (r []Val, err error) {
-	x, e := args.GetNumber(), args.GetNumber()
+	x, e := args.GetNumber(), args.getInt()
 
-	return args.Rets(Num(math.Ldexp(x, int(e)))), nil
+	return args.Rets(Num(math.Ldexp(x, e))), nil
 }
 
 func math_lerp(args Args) (r []Val, err error) {
@@ -446,16 +448,33 @@ func math_lerp(args Args) (r []Val, err error) {
 	return args.Rets(Num(a + (b-a)*t)), nil
 }
 
+// log is math.Log, which is wrong for subnormal numbers on some architectures.
+func log(x float64) float64 {
+	const smallestNormal = 0x1p-1022
+
+	if 0 < x && x < smallestNormal {
+		return math.Log(x*(1<<52)) - 52*math.Ln2
+	}
+
+	return math.Log(x)
+}
+
 func math_log(args Args) (r []Val, err error) {
 	x := args.GetNumber()
 
-	if len(args.List) > 1 {
-		base := args.GetNumber()
-
-		return args.Rets(Num(math.Log(x) / math.Log(base))), nil
+	base := args.GetNumber(math.E)
+	if base == math.E {
+		return args.Rets(Num(log(x))), nil
 	}
 
-	return args.Rets(Num(math.Log(x))), nil
+	l := log(x) / log(base)
+
+	// powers of 2 and 10 are exact
+	if n := math.Round(l); base == 2 && math.Pow(2, n) == x || base == 10 && math.Pow10(toInt(n)) == x {
+		l = n
+	}
+
+	return args.Rets(Num(l)), nil
 }
 
 // Deprecated
@@ -500,6 +519,10 @@ func math_modf(args Args) (r []Val, err error) {
 	x := args.GetNumber()
 	i, frac := math.Modf(x)
 
+	if math.IsInf(x, 0) {
+		frac = math.Copysign(0, x)
+	}
+
 	return args.Rets(Num(i), Num(frac)), nil
 }
 
@@ -512,7 +535,7 @@ func math_pow(args Args) (r []Val, err error) {
 func math_rad(args Args) (r []Val, err error) {
 	x := args.GetNumber()
 
-	return args.Rets(Num(x * math.Pi / 180)), nil
+	return args.Rets(Num(x * (math.Pi / 180))), nil
 }
 
 func math_round(args Args) (r []Val, err error) {
@@ -567,7 +590,7 @@ func math_tanh(args Args) (r []Val, err error) {
 func perlin(x, y, z float32) float64 {
 	xflr, yflr, zflr := f32Floor(x), f32Floor(y), f32Floor(z)
 	xf, yf, zf := x-xflr, y-yflr, z-zflr
-	xi, yi, zi := uint8(xflr), uint8(yflr), uint8(zflr)
+	xi, yi, zi := uint8(toInt(float64(xflr))), uint8(toInt(float64(yflr))), uint8(toInt(float64(zflr)))
 	u, v, w := fade(xf), fade(yf), fade(zf)
 	a := kPerlinHash[xi] + yi
 	aa, ab := kPerlinHash[a]+zi, kPerlinHash[a+1]+zi
