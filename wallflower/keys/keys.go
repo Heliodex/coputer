@@ -33,7 +33,7 @@ const (
 	SignOverhead = box.Overhead
 	chunkEnc = 1<<16 - 1
 	chunkSize = chunkEnc - box.Overhead
-	keySize = 29 + 1
+	keySize = PKSize + 1
 	keyEnc = keySize + box.AnonymousOverhead
 )
 
@@ -60,20 +60,21 @@ type (
 	}
 )
 
+// box returns the public key at its full size, with the leading zeroes that its proof of work guarantees.
+func (pk PK) box() *[32]byte {
+	b := new([32]byte)
+
+	copy(b[32-PKSize:], pk[:])
+
+	return b
+}
+
 func (pk PK) Verify(sig []byte) (msg []byte, ok bool) {
-	pkb := new([32]byte)
-
-	copy(pkb[3:], pk[:])
-
 	// decrypt with a sk everyone knows and their pk
-	return box.Open(nil, sig, ZeroNonce, pkb, ZeroSK)
+	return box.Open(nil, sig, ZeroNonce, pk.box(), ZeroSK)
 }
 
 func (pk PK) VerifyHash(sig HashSig, b []byte) (ok bool) {
-	pkb := new([32]byte)
-
-	copy(pkb[3:], pk[:])
-
 	msg, ok := pk.Verify(sig[:])
 	if !ok {
 		return
@@ -89,19 +90,11 @@ func (p Peer) Equals(p2 Peer) bool {
 }
 
 func (sk SK) Sign(msg []byte) (sig []byte) {
-	skb := new([32]byte)
-
-	copy(skb[:], sk[:])
-
 	// encrypt to a pk everyone knows with our sk
-	return box.Seal(nil, msg, ZeroNonce, ZeroPK, skb)
+	return box.Seal(nil, msg, ZeroNonce, ZeroPK, (*[32]byte)(&sk))
 }
 
 func (sk SK) SignHash(b []byte) (sig HashSig) {
-	skb := new([32]byte)
-
-	copy(skb[:], sk[:])
-
 	hash := sha3.Sum256(b)
 
 	return HashSig(sk.Sign(hash[:]))
@@ -130,15 +123,12 @@ func decryptKey(encryptedKey []byte, pk *[32]byte, sk [32]byte) (peerpk PK, addr
 		return
 	}
 
-	return PK(dec[:29]), int(dec[29]), true
+	return PK(dec[:PKSize]), int(dec[PKSize]), true
 }
 
 // todo: version cyphertexts
 func Decrypt(kp Keypair, emsg []byte) (from Peer, msg []byte, err error) {
-	pk := new([32]byte)
-
-	copy(pk[3:], kp.Pk[:])
-
+	pk := kp.Pk.box()
 	sk := [32]byte(kp.Sk)
 
 	// Sender pk [29] + Address count [1]
@@ -154,12 +144,13 @@ func Decrypt(kp Keypair, emsg []byte) (from Peer, msg []byte, err error) {
 	}
 
 	from.Pk = ppk
-	peerpk := new([32]byte)
-
-	copy(peerpk[3:], ppk[:])
-
-	addrsSize := 16 * (addrCount + 1)
+	peerpk := ppk.box()
+	addrsSize := AddressLen * (addrCount + 1)
 	addrsEnc := addrsSize + box.Overhead
+
+	if len(ct) < addrsEnc {
+		return Peer{}, nil, errors.New("message too short for its addresses")
+	}
 
 	// Addresses [16]...
 	encryptedAddrs, ct := ct[:addrsEnc], ct[addrsEnc:]
@@ -169,33 +160,15 @@ func Decrypt(kp Keypair, emsg []byte) (from Peer, msg []byte, err error) {
 		return Peer{}, nil, errors.New("addresses decryption failed")
 	}
 
-	if len(addrs) == 0 {
-		return Peer{}, nil, errors.New("no addresses found")
-	}
-
 	from.MainAddr, from.AltAddrs = addrs[0], addrs[1:]
 
 	// chunking time
-	chunksCount := len(ct) / chunkEnc
+	msg = make([]byte, 0, len(ct))
 
-	if len(ct)%chunkEnc != 0 {
-		chunksCount++
-	}
-
-	msg = make([]byte, 0, len(ct)-chunksCount*box.Overhead)
-
-	var chunk []byte
-
-	for len(ct) > 0 {
-		clen := min(chunkEnc, len(ct)) // we don't actually need to know the chunk size
-		chunk, ct = ct[:clen], ct[clen:]
-		dec, ok := box.Open(nil, chunk, ZeroNonce, peerpk, &sk)
-
-		if !ok {
+	for chunk := range slices.Chunk(ct, chunkEnc) {
+		if msg, ok = box.Open(msg, chunk, ZeroNonce, peerpk, &sk); !ok {
 			return Peer{}, nil, errors.New("chunk decryption failed")
 		}
-
-		msg = append(msg, dec...)
 	}
 
 	return
@@ -242,10 +215,7 @@ func encryptKey(p ThisPeer, pk *[32]byte) ([]byte, error) {
 // chunks are chunked because not having to hold the whole thing in memory at the same time (?)
 // we cold do larger chunks but messages larger than 64k will probably be rare (apart from file transfers? large responses? I'll get to tis when I do gateway implementation soon)
 func (p ThisPeer) Encrypt(msg []byte, to PK) (out []byte, err error) {
-	pk := new([32]byte)
-
-	copy(pk[3:], to[:])
-
+	pk := to.box()
 	sk := [32]byte(p.Kp.Sk)
 
 	// Address count [1] (alternates only)
@@ -254,16 +224,10 @@ func (p ThisPeer) Encrypt(msg []byte, to PK) (out []byte, err error) {
 		return nil, errors.New("too many addresses")
 	}
 
-	addrsSize := AddressLen * addrCount
+	addrsSize := AddressLen * (addrCount + 1)
 	addrsEnc := addrsSize + box.Overhead
-	l := len(msg)
-	chunkCount := l / chunkSize
-
-	if l%chunkSize != 0 {
-		chunkCount++
-	}
-
-	chunksEnc := l + chunkCount*box.Overhead
+	chunkCount := (len(msg) + chunkSize - 1) / chunkSize
+	chunksEnc := len(msg) + chunkCount*box.Overhead
 	out = make([]byte, 0, keyEnc+addrsEnc+chunksEnc)
 
 	// encryption
@@ -276,12 +240,8 @@ func (p ThisPeer) Encrypt(msg []byte, to PK) (out []byte, err error) {
 	out = append(out, encryptAddresses(p, pk, sk)...)
 
 	// chunking time
-	for i := range chunkCount {
-		c := msg[i*chunkSize : min((i+1)*chunkSize, l)]
-		enc := box.Seal(nil, c, ZeroNonce, pk, &sk)
-
-		// add it to the message
-		out = append(out, enc...)
+	for chunk := range slices.Chunk(msg, chunkSize) {
+		out = box.Seal(out, chunk, ZeroNonce, pk, &sk) // add it to the message
 	}
 
 	return out, nil
