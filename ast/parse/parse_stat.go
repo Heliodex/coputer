@@ -198,7 +198,6 @@ func (p *Parser) parseBlockNoScope() *AstStatBlock {
 
 	prevPos := p.prev_location.End
 
-	// fmt.Println("Current token type at start of block:", token_type)
 	for !BlockFollow[p.token_type] {
 		oldRecursion := p.recursionCounter
 
@@ -230,7 +229,6 @@ func (p *Parser) parseBlockNoScope() *AstStatBlock {
 		break // cuz I don't wanna label the loop
 	}
 
-	// fmt.Println("Parsed block with body:", body)
 	block := &AstStatBlock{
 		NodeLoc: &NodeLoc{
 			lex.Location{

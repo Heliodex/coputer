@@ -103,7 +103,6 @@ const (
 )
 
 var (
-	Alpha = map[int]bool{}
 	BinaryOpLookup = map[lex.LexemeType]BinaryOp{
 		43: BinaryOp_Add,
 		45: BinaryOp_Sub,
@@ -157,12 +156,9 @@ var (
 		lex.MulAssign: BinaryOp_Mul,
 		lex.DivAssign: BinaryOp_Div,
 	}
-	Digits = map[int]bool{}
 
 	// Lookups for Lexer
 
-	HexDigits = map[int]bool{}
-	HexVal = map[int]int{}
 	UnaryOpLookup = map[lex.LexemeType]UnaryOp{lex.ReservedNot: UnaryOp_Not, 45: UnaryOp_Minus, 35: UnaryOp_Len}
 	kAttributeEntries = map[string]AttributeEntry{
 		"checked": {
@@ -223,13 +219,6 @@ func (b BinaryOp) String() string {
 
 	return "<unknown>"
 }
-
-// var ConstantLiteral = map[string]bool{
-// 	"ExprConstantNil":    true,
-// 	"ExprConstantBool":   true,
-// 	"ExprConstantNumber": true,
-// 	"ExprConstantString": true,
-// }
 
 func ConstantLiteral(expr AstExpr) bool {
 	switch expr.(type) {
@@ -349,60 +338,6 @@ func (p *Parser) extractStringDetails() (style CstQuotes, depth int) {
 	return
 }
 
-// var Spaces = map[int]bool{
-// 	9:  true, // \t
-// 	10: true, // \n
-// 	11: true, // \v
-// 	12: true, // \f
-// 	13: true, // \r
-// 	32: true, // space
-// }
-
-// var Escapes = map[int]int{
-// 	97:  7,
-// 	98:  8,
-// 	102: 12,
-// 	110: 10,
-// 	114: 13,
-// 	116: 9,
-// 	118: 11,
-// }
-
-func init() {
-	for i := 48; i <= 57; i++ {
-		HexDigits[i] = true
-		Digits[i] = true
-	}
-
-	for i := 65; i <= 90; i++ {
-		if i <= 70 {
-			HexDigits[i] = true
-		}
-
-		Alpha[i] = true
-	}
-
-	for i := 97; i <= 122; i++ {
-		if i <= 102 {
-			HexDigits[i] = true
-		}
-
-		Alpha[i] = true
-	}
-
-	for i := 48; i <= 57; i++ {
-		HexVal[i] = i - 48
-	}
-
-	for i := 65; i <= 70; i++ {
-		HexVal[i] = i - 55
-	}
-
-	for i := 97; i <= 102; i++ {
-		HexVal[i] = i - 87
-	}
-}
-
 // All mutable parser state lives on *Parser (see parser.go); the remaining
 // package-level vars below are immutable lookup tables and limits.
 
@@ -417,7 +352,6 @@ func (p *Parser) fillNext() {
 	for {
 		next := p.lexer.Next0()
 
-		// fmt.Println("lexed next type", lex.Lexeme{Type: next.Type}.String())
 		p.next_type = next.Type
 		p.next_location = next.Location
 		p.next_codepoint = next.Codepoint
@@ -484,12 +418,8 @@ func (p *Parser) nextLexeme() {
 
 	// Move NEXT to CURRENT
 	p.token_type = p.next_type
-	// fmt.Println("set token_type to", lex.Lexeme{Type: token_type}.String())
 	p.token_location = p.next_location
-	// if next_string != nil {
 	p.token_string = p.next_string
-	// }
-	// fmt.Println("set token_string to", *token_string)
 	p.token_aux = p.next_aux
 	p.token_codepoint = p.next_codepoint
 	p.token_brace = p.next_brace
@@ -500,7 +430,6 @@ func (p *Parser) nextLexeme() {
 
 // parseCharArray parses string token and returns unescaped bytes, or nil on error
 func (p *Parser) parseCharArray() *string {
-	// fmt.Println("Parsing char array token type", lex.Lexeme{Type: t}.String())
 	var data string
 
 	t := p.token_type
@@ -509,13 +438,11 @@ func (p *Parser) parseCharArray() *string {
 		data = *p.token_string
 	}
 
-	// fmt.Println("Parsing char array data", data)
 	var result string
 
 	if t == lex.QuotedString || t == lex.InterpStringSimple {
 		ok, fixed := p.lexer.FixupQuotedString([]byte(data))
 		if !ok {
-			// fmt.Println("Failed to fixup quoted string")
 			p.nextLexeme()
 			return nil
 		}

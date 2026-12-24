@@ -21,8 +21,6 @@ type (
 		IsConst bool
 	}
 
-	BindingList []Binding
-
 	FunctionState struct {
 		Vararg bool
 		LoopDepth int

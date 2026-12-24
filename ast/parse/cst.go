@@ -99,12 +99,6 @@ type (
 		StatsStart, EndPosition lex.Position
 	}
 
-	// type CstStatDo_DEPRECATED struct {
-	// 	EndPosition lex.Position
-	// }
-
-	// func (CstStatDo_DEPRECATED) isCstNode() {}
-
 	CstStatFor struct {
 		AnnotationColonPosition *lex.Position
 		EqualsPosition, EndCommaPosition lex.Position
