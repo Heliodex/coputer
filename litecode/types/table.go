@@ -301,13 +301,11 @@ func keyKind(v Val) int {
 		return 1
 	case IsNum(v):
 		return 2
-	case IsInt(v):
-		return 3
 	case IsString(v):
-		return 4
+		return 3
 	}
 
-	return 5
+	return 4
 }
 
 func compareOrderedKeys(a, b orderedKey) int {

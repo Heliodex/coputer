@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"strings"
 )
 
@@ -25,16 +24,6 @@ func (n AstExprConstantBool) Minify() string {
 	}
 
 	return "false"
-}
-
-func (n AstExprConstantInteger) Minify() string {
-	if n.Value >= 0x1000 {
-		if hex, ok := cleanHex(uint64(n.Value)); ok {
-			return hex + "i"
-		}
-	}
-
-	return fmt.Sprintf("%di", n.Value)
 }
 
 func (n AstExprConstantNil) Minify() string {

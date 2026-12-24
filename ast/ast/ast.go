@@ -134,7 +134,6 @@ var decoders = map[string]func([]byte) (Node, error){
 	"AstExprBinary": decodeAs[AstExprBinary],
 	"AstExprCall": decodeAs[AstExprCall],
 	"AstExprConstantBool": decodeAs[AstExprConstantBool],
-	"AstExprConstantInteger": decodeAs[AstExprConstantInteger],
 	"AstExprConstantNil": decodeAs[AstExprConstantNil],
 	"AstExprConstantNumber": decodeAs[AstExprConstantNumber],
 	"AstExprConstantString": decodeAs[AstExprConstantString],

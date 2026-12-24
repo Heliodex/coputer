@@ -45,13 +45,6 @@ func AsFunction(v Val) (Function, bool) {
 	return f, ok
 }
 
-// AsInt returns v as an integer, and whether it was one.
-func AsInt(v Val) (int64, bool) {
-	i, ok := v.Ref.(int64)
-
-	return i, ok
-}
-
 // AsNum returns v as a number, and whether it was one.
 func AsNum(v Val) (float64, bool) {
 	if v.Ref == numKind {
@@ -121,13 +114,6 @@ func FnVal(f Function) Val {
 	}
 }
 
-// IntVal returns an integer value. Luau integers come from `i`-suffixed literals.
-func IntVal(i int64) Val {
-	return Val{
-		Ref: i,
-	}
-}
-
 // IsBool reports whether v is a boolean.
 func IsBool(v Val) bool {
 	return v.Ref == trueKind || v.Ref == falseKind
@@ -150,13 +136,6 @@ func IsCoroutine(v Val) bool {
 // IsFunction reports whether v is a function.
 func IsFunction(v Val) bool {
 	_, ok := v.Ref.(Function)
-
-	return ok
-}
-
-// IsInt reports whether v is an integer.
-func IsInt(v Val) bool {
-	_, ok := v.Ref.(int64)
 
 	return ok
 }
@@ -212,11 +191,6 @@ func MustCoroutine(v Val) *Coroutine {
 // MustFunction returns v as a function, panicking if it is not one. Use it only where the type is already guaranteed.
 func MustFunction(v Val) Function {
 	return v.Ref.(Function)
-}
-
-// MustInt returns v as an integer, panicking if it is not one. Use it only where the type is already guaranteed.
-func MustInt(v Val) int64 {
-	return v.Ref.(int64)
 }
 
 // MustNum returns v as a number, panicking if it is not one. Use it only where the type is already guaranteed.

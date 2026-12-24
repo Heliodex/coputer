@@ -277,19 +277,6 @@ func (s *stream) rString() (str string) {
 	return
 }
 
-func (s *stream) rVarInt64() (r uint64) {
-	for i := range binary.MaxVarintLen64 {
-		v := uint64(s.rByte())
-		r |= v & 0b0111_1111 << (i * 7)
-
-		if v&0b1000_0000 == 0 {
-			return
-		}
-	}
-
-	return
-}
-
 // this is the only thing float32s are ever used for anyway
 func (s *stream) rVector() (r Vector) {
 	for i := range 4 {
@@ -518,13 +505,6 @@ func (s *stream) readProto(stringList []string) (p *internal.Proto, err error) {
 			}
 
 			K[i] = TableVal(t)
-		case 9: // Integer
-			isNegative := s.rBool()
-			if magnitude := s.rVarInt64(); isNegative {
-				K[i] = IntVal(int64(^magnitude + 1))
-			} else {
-				K[i] = IntVal(int64(magnitude))
-			}
 		case 10: // Class shape
 			// cnid := s.rVarInt()
 			s.skipVarInt()

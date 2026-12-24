@@ -54,8 +54,9 @@ func TestErrorsMatchLuau(t *testing.T) {
 		{"x = `a{b", []string{"0,7 - 0,8 Malformed interpolated string; did you forget to add a '}'?"}},
 		// numbers
 		{"x = 0x1ffffffffffffffffg", []string{"0,4 - 0,24 Malformed number"}},
-		{"x = 0x1ffffffffffffffffgi", []string{"0,4 - 0,25 Malformed integer"}},
-		{"x = 9223372036854775808i", []string{"0,4 - 0,24 Integer overflow"}},
+		// there is no integer type, so no suffix for one
+		{"x = 1i", []string{"0,4 - 0,6 Malformed number"}},
+		{"x = 0xFFi", []string{"0,4 - 0,9 Malformed number"}},
 		// types
 		{"type A = b | c & d", []string{"0,9 - 0,18 Mixing union and intersection types is not allowed; consider wrapping in parentheses."}},
 		{"local x: = 1", []string{"0,8 - 0,10 Expected type, got '='"}},

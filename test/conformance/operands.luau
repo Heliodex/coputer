@@ -45,9 +45,6 @@ for i = 1, 2, nan do
 	print("bad", i)
 end
 
--- 64-bit integers
-print(9223372036854775807i, 72057594037927936i, 72057594037927935i)
-
 -- 256 constants, with arithmetic on one of the first
 local n = 5
 local product = n * 1234.5

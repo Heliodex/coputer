@@ -200,13 +200,6 @@ type (
 		Value bool
 	}
 
-	AstExprConstantInteger struct {
-		*NodeLoc
-
-		Value int64
-		ParseResult NumberParseResult
-	}
-
 	AstExprConstantNil struct {
 		*NodeLoc
 	}
@@ -779,7 +772,6 @@ var (
 	_ AstExprConstantStringOrError = AstExprConstantString{}
 	_ AstExprConstantStringOrError = AstExprError{}
 	_ AstExprConstantNumberOrError = AstExprConstantNumber{}
-	_ AstExprConstantNumberOrError = AstExprConstantInteger{}
 	_ AstExprConstantNumberOrError = AstExprError{}
 	_ AstTypePack = AstTypePackExplicit{}
 	_ AstTypePack = AstTypePackGeneric{}
@@ -808,9 +800,6 @@ func (AstExprCall) isAstExpr() {}
 func (AstExprCall) isAstNode() {}
 func (AstExprConstantBool) isAstExpr() {}
 func (AstExprConstantBool) isAstNode() {}
-func (AstExprConstantInteger) isAstExpr() {}
-func (AstExprConstantInteger) isAstExprConstantNumberOrError() {}
-func (AstExprConstantInteger) isAstNode() {}
 func (AstExprConstantNil) isAstExpr() {}
 func (AstExprConstantNil) isAstNode() {}
 func (AstExprConstantNumber) isAstExpr() {}
@@ -1186,16 +1175,6 @@ func (n AstExprConstantNumber) String() string {
 	b.WriteString("ExprConstantNumber\n")
 	b.WriteString(n.NodeLoc.String())
 	fmt.Fprintf(&b, "Value: %f\n", n.Value)
-
-	return b.String()
-}
-
-func (n AstExprConstantInteger) String() string {
-	var b strings.Builder
-
-	b.WriteString("ExprConstantInteger\n")
-	b.WriteString(n.NodeLoc.String())
-	fmt.Fprintf(&b, "Value: %d\n", n.Value)
 
 	return b.String()
 }

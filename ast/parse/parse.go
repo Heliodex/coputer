@@ -99,7 +99,6 @@ const (
 	NumberParseResult_Imprecise
 	NumberParseResult_BinOverflow
 	NumberParseResult_HexOverflow
-	NumberParseResult_IntOverflow
 )
 
 var (
@@ -222,7 +221,7 @@ func (b BinaryOp) String() string {
 
 func ConstantLiteral(expr AstExpr) bool {
 	switch expr.(type) {
-	case AstExprConstantBool, AstExprConstantInteger, AstExprConstantNil, AstExprConstantNumber, AstExprConstantString:
+	case AstExprConstantBool, AstExprConstantNil, AstExprConstantNumber, AstExprConstantString:
 		return true
 	}
 
@@ -645,8 +644,8 @@ func (p *Parser) parseBreak() AstStatBreakOrError {
 	}
 }
 
-// parseInteger parses the digits of an integer literal, saturating a value that is too large.
-func parseInteger(digits string, base int) (value uint64, result NumberParseResult) {
+// parseRadix parses the digits of a hexadecimal or binary literal, saturating a value that is too large.
+func parseRadix(digits string, base int) (value uint64, result NumberParseResult) {
 	value, err := strconv.ParseUint(digits, base, 64)
 	if err == nil {
 		return value, NumberParseResult_Ok
@@ -678,25 +677,13 @@ func cutBasePrefix(data string) (digits string, base int) {
 	return data, 10
 }
 
-// parseIntegerLiteral parses an integer literal without its `i' suffix.
-func parseIntegerLiteral(data string) (int64, NumberParseResult) {
-	digits, base := cutBasePrefix(data)
-	value, result := parseInteger(digits, base)
-
-	if base == 10 && result != NumberParseResult_Malformed && value > math.MaxInt64 {
-		return 0, NumberParseResult_IntOverflow
-	}
-
-	return int64(value), result
-}
-
 // parseDouble parses a number literal.
 func parseDouble(data string) (float64, NumberParseResult) {
 	// doubles represent every integer up to this one
 	const maxPrecise = 1 << 53
 
 	if digits, base := cutBasePrefix(data); base != 10 {
-		integer, result := parseInteger(digits, base)
+		integer, result := parseRadix(digits, base)
 		value := float64(integer)
 
 		if result == NumberParseResult_Ok && integer >= maxPrecise && (integer > math.MaxUint64-1<<10 || uint64(value) != integer) {
@@ -732,31 +719,6 @@ func (p *Parser) parseNumber() AstExprConstantNumberOrError {
 	p.nextLexeme()
 
 	data := strings.ReplaceAll(sourceData, "_", "")
-
-	// Integer literal with an `i` suffix, e.g. `1i` or `0xFFi`
-	if integerData, ok := strings.CutSuffix(data, "i"); ok {
-		value, result := parseIntegerLiteral(integerData)
-
-		if result == NumberParseResult_Malformed {
-			return p.reportExprError(start, nil, "Malformed integer")
-		}
-
-		if result != NumberParseResult_Ok {
-			return p.reportExprError(start, nil, "Integer overflow")
-		}
-
-		node := AstExprConstantInteger{
-			NodeLoc: &NodeLoc{start},
-			Value: value,
-			ParseResult: result,
-		}
-
-		p.storeCst(node, CstExprConstantInteger{
-			Value: sourceData,
-		})
-
-		return node
-	}
 
 	value, result := parseDouble(data)
 	if result == NumberParseResult_Malformed {

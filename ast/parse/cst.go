@@ -3,10 +3,6 @@ package main
 import "github.com/Heliodex/coputer/ast/lex"
 
 type (
-	CstExprConstantInteger struct {
-		Value string
-	}
-
 	CstExprConstantNumber struct {
 		Value string
 	}
@@ -238,7 +234,6 @@ var (
 	_ CstNode = CstExprInterpString{}
 	_ CstNode = CstExprConstantString{}
 	_ CstNode = CstExprConstantNumber{}
-	_ CstNode = CstExprConstantInteger{}
 	_ CstNode = CstExprOp{}
 	_ CstNode = CstTypeTypeof{}
 	_ CstNode = CstTypeReference{}
@@ -258,7 +253,6 @@ var (
 )
 
 func (CstExprCall) isCstNode() {}
-func (CstExprConstantInteger) isCstNode() {}
 func (CstExprConstantNumber) isCstNode() {}
 func (CstExprConstantString) isCstNode() {}
 func (CstExprExplicitTypeInstantiation) isCstNode() {}

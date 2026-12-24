@@ -5,4 +5,3 @@ for _, i in { -1, -4, -2, 0, 0.5, 1, 2, 3, 5, 1e300, 0 / 0 } do
 end
 
 print((pairs {}) == (pairs {}), (ipairs {}) == (ipairs {}))
-print(type(5i))

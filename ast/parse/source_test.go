@@ -618,11 +618,6 @@ func TestSourceNumberLiterals(t *testing.T) {
 			lit: "1e400",
 			want: "math.huge",
 		},
-		{
-			name: "hex integer suffix is kept",
-			lit: "0xFFi",
-			want: "255i",
-		},
 
 		// clean values are re-rendered as hexadecimal regardless of the input format
 		{
@@ -674,11 +669,6 @@ func TestSourceNumberLiterals(t *testing.T) {
 			name: "value beyond 2^63 stays decimal",
 			lit: "0xffffffffffffffff",
 			want: "18446744073709552000",
-		},
-		{
-			name: "clean integer suffix",
-			lit: "4096i",
-			want: "0x1000i",
 		},
 		{
 			name: "imprecise decimal rounds to a clean value",

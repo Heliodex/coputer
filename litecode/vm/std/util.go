@@ -2,7 +2,6 @@ package std
 
 import (
 	"fmt"
-	"strconv"
 
 	. "github.com/Heliodex/coputer/litecode/types"
 )
@@ -11,10 +10,6 @@ import (
 func ToString(a Val) string {
 	if f, ok := AsNum(a); ok {
 		return num2str(f)
-	}
-
-	if i, ok := AsInt(a); ok {
-		return strconv.FormatInt(i, 10)
 	}
 
 	if s, ok := AsString(a); ok {
@@ -91,10 +86,6 @@ func TypeOf(v Val) string {
 
 	if IsBuffer(v) {
 		return "buffer"
-	}
-
-	if IsInt(v) {
-		return "integer"
 	}
 
 	if IsVector(v) {

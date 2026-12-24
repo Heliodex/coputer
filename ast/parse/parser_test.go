@@ -12,7 +12,7 @@ func TestConcurrentParse(t *testing.T) {
 		`local x = 1 + 2`,
 		`if local y = 3 then print(y) end`,
 		`export const z = 4`,
-		`local n = 0xFFi`,
+		`local n = 0xFF`,
 		`local s = ` + "`hello {1 + 1}`",
 	}
 

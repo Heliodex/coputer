@@ -158,16 +158,6 @@ func cleanHex(u uint64) (string, bool) {
 	return "", false
 }
 
-func (n AstExprConstantInteger) Source() string {
-	if n.Value >= 0x1000 {
-		if hex, ok := cleanHex(uint64(n.Value)); ok {
-			return hex + "i"
-		}
-	}
-
-	return fmt.Sprintf("%di", n.Value)
-}
-
 // cleanNumberHex returns the hexadecimal spelling of value when it has a tidy shape and is large enough that hexadecimal reads better than decimal.
 func cleanNumberHex(value float64) (string, bool) {
 	// small values and tiny powers of 16 are clearer in decimal, and the bound keeps the conversion to uint64 exact
@@ -1053,7 +1043,7 @@ func sourceHugsCallArg(args []AstExpr) bool {
 // sourcePureExpr reports whether evaluating an expression has no observable effects. Only locals and constants qualify: global reads can invoke environment metamethods and indexing can invoke table metamethods.
 func sourcePureExpr(expr AstExpr) bool {
 	switch sourceUnwrapGroup(expr).(type) {
-	case AstExprConstantBool, AstExprConstantInteger, AstExprConstantNil, AstExprConstantNumber, AstExprConstantString, AstExprLocal:
+	case AstExprConstantBool, AstExprConstantNil, AstExprConstantNumber, AstExprConstantString, AstExprLocal:
 		return true
 	}
 
@@ -1099,10 +1089,6 @@ func sourceSameExpr(a, b AstExpr) bool {
 	switch av := a.(type) {
 	case AstExprConstantBool:
 		bv, ok := b.(AstExprConstantBool)
-
-		return ok && av.Value == bv.Value
-	case AstExprConstantInteger:
-		bv, ok := b.(AstExprConstantInteger)
 
 		return ok && av.Value == bv.Value
 	case AstExprConstantNil:

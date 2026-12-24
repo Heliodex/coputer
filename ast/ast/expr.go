@@ -29,12 +29,6 @@ type (
 		Value bool `json:"value"`
 	}
 
-	AstExprConstantInteger struct {
-		NodeLoc
-
-		Value int64 `json:"value"`
-	}
-
 	AstExprConstantNil struct {
 		NodeLoc
 	}
@@ -199,14 +193,6 @@ func (n AstExprConstantBool) String() string {
 
 func (n AstExprConstantBool) Source(int) string {
 	return fmt.Sprint(n.Value)
-}
-
-func (n AstExprConstantInteger) String() string {
-	return n.describe(describeField("Value", n.Value))
-}
-
-func (n AstExprConstantInteger) Source(int) string {
-	return fmt.Sprintf("%di", n.Value)
 }
 
 func (n AstExprConstantNil) String() string {
