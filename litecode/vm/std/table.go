@@ -3,8 +3,7 @@ package std
 import (
 	"errors"
 	"fmt"
-	"maps"
-	"slices"
+	"math"
 	"strings"
 
 	. "github.com/Heliodex/coputer/litecode/types"
@@ -34,52 +33,6 @@ var (
 	})
 )
 
-func bumpelements(t *Table, start int) {
-	// fmt.Println("BEFORE", start)
-	// fmt.Println(t)
-	// fmt.Println()
-	var keys int
-
-	for i := start; ; i++ {
-		// fmt.Println("starting with", i)
-		if IsNil(t.GetInt(i)) {
-			keys = i - 1
-			break
-		}
-	}
-
-	// fmt.Println("keys", keys)
-	for k := keys; k >= start; k-- {
-		// fmt.Println("moving key", k+1, "=", t.Get(k))
-		t.SetInt(k+1, t.GetInt(k))
-	}
-	// fmt.Println("AFTER")
-	// fmt.Println(t)
-	// fmt.Println()
-}
-
-// The cloned table is not readonly
-func clone(t *Table) *Table {
-	return &Table{
-		List: slices.Clone(t.List),
-		Hash: maps.Clone(t.Hash),
-	}
-}
-
-func maxArray(list []Val) (maxn float64) {
-	for i, v := range list {
-		if IsNil(v) {
-			continue
-		}
-
-		if fi := float64(i + 1); fi > maxn {
-			maxn = fi
-		}
-	}
-
-	return
-}
-
 func maxHash(hash map[Val]Val) (maxn float64) {
 	for k, v := range hash {
 		if IsNil(v) {
@@ -95,12 +48,12 @@ func maxHash(hash map[Val]Val) (maxn float64) {
 }
 
 func sort_less(t *Table, i, j int, c comp) (res bool, err error) {
-	a, n := t.List, len(t.List)
+	a := t.List
 	// LUAU_ASSERT(unsigned(i) < unsigned(n) && unsigned(j) < unsigned(n)) // contract maintained in sort_less after predicate call
 	res, err = c(a[i], a[j])
 
 	// predicate call may resize the table, which is invalid
-	if len(a) != n {
+	if len(t.List) != len(a) {
 		return false, errors.New("table modified during sorting")
 	}
 
@@ -123,12 +76,6 @@ func sort_siftheap(t *Table, l, u int, c comp, root int) (err error) {
 	for root*2+2 < count {
 		left, right := root*2+1, root*2+2
 		next := root
-
-		if r, err := sort_less(t, l+next, l+left, c); err != nil {
-			return err
-		} else if r {
-			next = left
-		}
 
 		if r, err := sort_less(t, l+next, l+left, c); err != nil {
 			return err
@@ -163,18 +110,25 @@ func sort_siftheap(t *Table, l, u int, c comp, root int) (err error) {
 	return
 }
 
-func sort_heap(t *Table, l, u int, c comp) {
+func sort_heap(t *Table, l, u int, c comp) (err error) {
 	// LUAU_ASSERT(l <= u)
 	count := u - l + 1
 
 	for i := count/2 - 1; i >= 0; i-- {
-		sort_siftheap(t, l, u, c, i)
+		if err = sort_siftheap(t, l, u, c, i); err != nil {
+			return
+		}
 	}
 
 	for i := count - 1; i > 0; i-- {
 		sort_swap(t, l, l+i)
-		sort_siftheap(t, l, l+i-1, c, 0)
+
+		if err = sort_siftheap(t, l, l+i-1, c, 0); err != nil {
+			return
+		}
 	}
+
+	return
 }
 
 func sort_rec(t *Table, l, u, limit int, c comp) (err error) {
@@ -182,8 +136,7 @@ func sort_rec(t *Table, l, u, limit int, c comp) (err error) {
 	for l < u {
 		// if the limit has been reached, quick sort is going over the permitted nlogn complexity, so we fall back to heap sort
 		if limit == 0 {
-			sort_heap(t, l, u, c)
-			return
+			return sort_heap(t, l, u, c)
 		}
 
 		if r, err := sort_less(t, u, l, c); err != nil {
@@ -303,34 +256,30 @@ func table_clear(args Args) (r []Val, err error) {
 func table_clone(args Args) (r []Val, err error) {
 	t := args.GetTable()
 
-	return args.Rets(TableVal(clone(t))), nil
+	return args.Rets(TableVal(t.Clone())), nil
 }
 
 func table_concat(args Args) (r []Val, err error) {
 	t := args.GetTable()
 	sep := args.GetString("")
-	i := args.GetNumber(1)
-	j := args.GetNumber(float64(t.Len()))
-
-	if i > j {
-		return args.Rets(Str("")), nil
-	}
+	i, j := args.getInt(1), args.getInt(float64(t.Len()))
 
 	var b strings.Builder
 
 	for ; i <= j; i++ {
-		v := t.GetFloat(i)
-		sv, ok := AsString(v)
+		v := t.GetInt(i)
 
+		sv, ok := AsString(v)
 		if !ok {
-			// return nil, errors.New("attempt to concatenate non-string value")
-			return nil, fmt.Errorf("invalid value (%s) at index %d in table for 'concat'", TypeOf(v), int(i))
+			return nil, fmt.Errorf("invalid value (%s) at index %d in table for 'concat'", TypeOf(v), i)
 		}
 
-		b.WriteString(sv)
-
 		if i < j {
-			b.WriteString(sep)
+			sv += sep
+		}
+
+		if err = writeString(&b, sv); err != nil {
+			return
 		}
 	}
 
@@ -338,17 +287,16 @@ func table_concat(args Args) (r []Val, err error) {
 }
 
 func table_create(args Args) (r []Val, err error) {
-	s := int(args.GetNumber())
+	s := args.getInt()
 	if s < 0 {
-		return nil, errors.New("invalid argument #1 to 'create' (size out of range)")
+		return nil, args.invalidArg(1, "size out of range")
 	}
 
-	var val Val
-
-	if len(args.List) > 1 {
-		val = args.GetAny()
+	if s > maxTableSize {
+		return nil, errTableOverflow
 	}
 
+	val := args.GetAny(NilVal)
 	if IsNil(val) {
 		// no value fill or fill with nil (tests/niltable.luau)
 		a := make([]Val, 0, s)
@@ -372,27 +320,29 @@ func table_create(args Args) (r []Val, err error) {
 func table_find(args Args) (r []Val, err error) {
 	haystack := args.GetTable()
 	needle := args.GetAny()
-	init := args.GetNumber(1)
+	init := args.getInt(1)
 
 	if init < 1 {
-		return nil, errors.New("invalid argument #3 to 'find' (index out of range)")
+		return nil, args.invalidArg(3, "index out of range")
 	}
 
-	if haystack.List == nil { // it doesn't even search the hash? Lame
-		return args.Rets(NilVal), nil
-	}
-
-	for i := int(init) - 1; i < len(haystack.List); i++ {
-		if needle == haystack.List[i] {
-			return args.Rets(Num(float64(i + 1))), nil
+	// stops at the first nil
+	for i := init; ; i++ {
+		switch v := haystack.GetInt(i); {
+		case IsNil(v):
+			return args.Rets(NilVal), nil
+		case v == needle:
+			return args.Rets(Num(float64(i))), nil
 		}
 	}
-
-	return args.Rets(NilVal), nil
 }
 
 func table_freeze(args Args) (r []Val, err error) {
 	t := args.GetTable()
+	if t.Readonly {
+		return nil, args.invalidArg(1, "table is already frozen")
+	}
+
 	t.Readonly = true
 
 	return args.Rets(TableVal(t)), nil
@@ -410,13 +360,13 @@ func table_insert(args Args) (r []Val, err error) {
 	case 2:
 		pos = n + 1
 	case 3:
-		p := args.GetNumber() // 2nd argument is the position
+		pos = args.getInt() // 2nd argument is the position
 
-		// fmt.Println("bumping elements up", pos)
 		// move elements up if necessary
+		if 1 <= pos && pos <= n {
+			t.SetInt(n+1, t.List[n-1])
 
-		if pos = int(p); n > 0 && 1 <= pos && pos <= n {
-			bumpelements(t, pos)
+			copy(t.List[pos:n], t.List[pos-1:])
 		}
 	default:
 		return nil, errors.New("wrong number of arguments to 'insert'")
@@ -438,67 +388,79 @@ func table_isfrozen(args Args) (r []Val, err error) {
 func table_maxn(args Args) (r []Val, err error) {
 	t := args.GetTable()
 
-	// array kvs
-	var maxa float64
-
-	if t.List != nil {
-		maxa = maxArray(t.List)
-	}
-
-	// hash kvs
-	var maxh float64
-
-	if t.Hash != nil {
-		maxh = maxHash(t.Hash)
-	}
-
-	return args.Rets(Num(max(maxa, maxh))), nil
+	return args.Rets(Num(max(float64(t.Len()), maxHash(t.Hash)))), nil
 }
 
 func table_move(args Args) (r []Val, err error) {
 	src := args.GetTable()
-	a, b, t := int(args.GetNumber()), int(args.GetNumber()), int(args.GetNumber())
+	a, b, t := args.getInt(), args.getInt(), args.getInt()
 	dst := args.GetTable(src)
+
+	n := b - a + 1
+	if n <= 0 {
+		return args.Rets(TableVal(dst)), nil
+	}
+
+	if n > math.MaxInt32 {
+		return nil, args.invalidArg(3, "too many elements to move")
+	}
+
+	if t > math.MaxInt32-n+1 {
+		return nil, args.invalidArg(4, "destination wrap around")
+	}
+
+	if n > maxTableSize {
+		return nil, errTableOverflow
+	}
 
 	if dst.Readonly {
 		return nil, errReadonly
 	}
 
-	for i := range b - a + 1 {
-		dst.SetInt(t+i, src.GetInt(i+a))
+	if src == dst && a < t && t <= b {
+		// moving up over the source, so go backwards to not overwrite values before they are moved
+		for i := n - 1; i >= 0; i-- {
+			dst.SetInt(t+i, src.GetInt(a+i))
+		}
+	} else {
+		for i := range n {
+			dst.SetInt(t+i, src.GetInt(a+i))
+		}
 	}
 
 	return args.Rets(TableVal(dst)), nil
 }
 
 func table_pack(args Args) (r []Val, err error) {
-	return args.Rets(TableVal(&Table{
+	t := &Table{
 		Hash: map[Val]Val{Str("n"): Num(float64(len(args.List)))},
-		List: slices.Clone(args.List),
-	})), nil
+	}
+
+	t.SetList(1, args.List)
+
+	return args.Rets(TableVal(t)), nil
 }
 
 func table_remove(args Args) (r []Val, err error) {
 	t := args.GetTable()
+	l := t.Len()
+
+	pos := args.getInt(float64(l))
+	if pos < 1 || pos > l {
+		return
+	}
+
 	if t.Readonly {
 		return nil, errReadonly
 	}
 
-	l := t.Len()
-	pos := args.GetNumber(float64(l))
-	p := t.GetFloat(pos)
+	v := t.List[pos-1]
 
-	if ipos := int(pos); ipos == l {
-		t.SetInt(ipos, NilVal)
-	} else if 0 < ipos && ipos < l {
-		for i := ipos; i < l; i++ {
-			t.SetInt(i, t.GetInt(i+1))
-		}
+	copy(t.List[pos-1:], t.List[pos:])
 
-		t.SetInt(l, NilVal)
-	}
+	t.SetInt(l, NilVal)
 
-	return args.Rets(p), nil
+	return args.Rets(v), nil
 }
 
 func table_sort(args Args) (r []Val, err error) {
@@ -507,29 +469,21 @@ func table_sort(args Args) (r []Val, err error) {
 		return nil, errReadonly
 	}
 
-	var c comp
+	c := Lt
 
-	if len(args.List) == 1 {
-		c = Lt
-	} else {
-		f := args.GetFunction()
+	if f := args.GetFunction(Function{}); f.Run != nil {
 		c = func(a, b Val) (r bool, err error) {
 			res, err := (*f.Run)(args.Co, a, b)
-			if err != nil || len(res) == 0 || IsNil(res[0]) {
-				return
-			}
 
-			r, ok := AsBool(res[0])
-			if !ok {
-				return false, invalidOrderFunc
-			}
-
-			return
+			return err == nil && len(res) > 0 && !falsy(res[0]), err
 		}
 	}
 
-	if n := t.Len(); n > 0 {
-		return nil, sort_rec(t, 0, n-1, n, c)
+	err = sort_rec(t, 0, t.Len()-1, t.Len(), c)
+
+	// nils may have been moved to the end, where the list part cannot have them
+	if n := t.Len(); n > 0 && IsNil(t.List[n-1]) {
+		t.SetInt(n, NilVal)
 	}
 
 	return
@@ -537,19 +491,17 @@ func table_sort(args Args) (r []Val, err error) {
 
 func table_unpack(args Args) (r []Val, err error) {
 	list := args.GetTable()
-	i := args.GetNumber(1)
-	e := args.GetNumber(float64(list.Len()))
+	ui, uj := args.getInt(1), args.getInt(float64(list.Len()))
 
-	if i > e {
+	if ui > uj {
 		return // empty range
 	}
 
-	ui, uj := int(i), int(e)
-	if uj-ui >= 8000 { // it's over 8000!!!!!!!!! (or =)
+	if uj-ui >= maxResults { // it's over 8000!!!!!!!!! (or =)
 		return nil, errors.New("too many results to unpack") // a limit we don't have to impose, but no real reason to not. who says it's truly "too many" anyway?
 	}
 
-	if uj <= len(list.List) {
+	if ui >= 1 && uj <= len(list.List) {
 		return list.List[ui-1 : uj], nil
 	}
 
