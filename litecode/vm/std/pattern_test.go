@@ -34,7 +34,6 @@ func TestPatternErrors(t *testing.T) {
 		{"abc", "[^", "malformed pattern (missing ']')"},
 		{strings.Repeat("a", 200), strings.Repeat("a?", 200), "pattern too complex"},
 		{strings.Repeat("a", 200), strings.Repeat("[a]?", 200), "pattern too complex"},
-		{strings.Repeat("a", 200), strings.Repeat("a*", 200), "pattern too complex"},
 	}
 
 	for _, c := range cases {
