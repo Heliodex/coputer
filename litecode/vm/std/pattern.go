@@ -671,15 +671,16 @@ func matchPos(s, p string, si, pi int, caps *captures) (si2 int, err error) {
 	return
 }
 
-func match(s, p string, caps *captures) (start, end int, err error) {
+// match finds the first match of the pattern starting at init or after.
+func match(s, p string, init int, caps *captures) (start, end int, err error) {
 	// dlog("MATCH", s, p, len(s), len(p))
-	m, pis := 0, 1
+	m, pis := init, 1
 
 	if len(p) > 0 && p[0] != '^' {
 		m, pis = len(s), 0
 	}
 
-	for ; start <= m; start++ {
+	for start = init; start <= m; start++ {
 		// reprep state
 		caps.level = 0
 
@@ -695,30 +696,27 @@ func match(s, p string, caps *captures) (start, end int, err error) {
 }
 
 func stringFindAux(s, p string, i int, plain, find bool) (r []Val, err error) {
-	ls := len(s)
-	init := max(1, string_posrelat(i, ls))
+	init := max(1, string_posrelat(i, len(s))) - 1
 
-	if init > ls+1 { // start after string's end?
+	if init > len(s) { // start after string's end?
 		return []Val{NilVal}, nil // cannot find anything
 	}
 
 	// explicit request or no special characters?
-	is := s[init-1:]
-
 	if find && (plain || !strings.ContainsAny(p, specials)) {
 		// do a plain search, good-style
-		pos := strings.Index(is, p)
+		pos := strings.Index(s[init:], p)
 		if pos == -1 {
 			return []Val{NilVal}, nil // one nil
 		}
 
-		return []Val{Num(float64(pos + init)), Num(float64(pos + init + len(p) - 1))}, nil
+		return []Val{Num(float64(init + pos + 1)), Num(float64(init + pos + len(p)))}, nil
 	}
 
 	// pattern matching
 	caps := &captures{}
 
-	start, end, err := match(is, p, caps)
+	start, end, err := match(s, p, init, caps)
 	if err != nil {
 		return
 	}
@@ -728,10 +726,10 @@ func stringFindAux(s, p string, i int, plain, find bool) (r []Val, err error) {
 	}
 
 	// fmt.Println("DONE!", caps)
-	if r, err = pushCaptures(caps, is, start, end, find); err != nil || !find {
+	if r, err = pushCaptures(caps, s, start, end, find); err != nil || !find {
 		return
 	}
 
 	// fmt.Println("pushed", rs)
-	return append([]Val{Num(float64(start + init)), Num(float64(end + init - 1))}, r...), nil
+	return append([]Val{Num(float64(start + 1)), Num(float64(end))}, r...), nil
 }
