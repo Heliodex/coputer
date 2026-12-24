@@ -598,19 +598,17 @@ func minifyUnionIntersection(types []AstType, op string) string {
 
 func (n AstExprBinary) Minify() string {
 	op := BinaryOp(n.Op)
-	priorities := BinaryPriority[op]
-	leftMin := priorities[0]
-	rightMin := priorities[1]
+	leftMin, rightMin := sourceBinaryMins(op)
+	left := minifyExpr(n.Left, leftMin, false)
 
-	if priorities[1] < priorities[0] {
-		leftMin++
-	} else {
-		rightMin++
+	// the type of a cast before < would take it as the start of its type arguments
+	if inner := sourceUnwrapGroup(n.Left); op == BinaryOp_CompareLt && sourceExprPrecedence(inner) >= leftMin && sourceEndsInCast(inner) {
+		left = minifyParens(left)
 	}
 
 	var b minifyBuilder
 
-	b.write(minifyExpr(n.Left, leftMin, false))
+	b.write(left)
 	b.write(sourceBinaryOp(op))
 	b.write(minifyExpr(n.Right, rightMin, false))
 

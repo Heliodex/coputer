@@ -2106,6 +2106,30 @@ func sourceIsComparison(op BinaryOp) bool {
 	return false
 }
 
+// sourceEndsInCast reports whether expr is written with a bare cast at its end, as the last operand of its right side.
+func sourceEndsInCast(expr AstExpr) bool {
+	inner := sourceUnwrapGroup(expr)
+	if sourceIsTypeAssertion(inner) {
+		return true
+	}
+
+	var bin AstExprBinary
+
+	switch e := inner.(type) {
+	case *AstExprBinary:
+		bin = *e
+	case AstExprBinary:
+		bin = e
+	default:
+		return false
+	}
+
+	// a right operand in parentheses closes off its cast
+	_, rightMin := sourceBinaryMins(BinaryOp(bin.Op))
+
+	return sourceExprPrecedence(sourceUnwrapGroup(bin.Right)) >= rightMin && sourceEndsInCast(bin.Right)
+}
+
 // sourceBinaryOperand renders an operand of a binary expression on one line. Only a chain at the top of an expression is split, so an operand is never.
 func sourceBinaryOperand(expr AstExpr, minPrec int, left bool, op BinaryOp) string {
 	inner := sourceUnwrapGroup(expr)
@@ -2137,7 +2161,8 @@ func sourceBinaryOperand(expr AstExpr, minPrec int, left bool, op BinaryOp) stri
 
 	s := sourceBinaryInline(bin)
 
-	if sourceExprPrecedence(inner) < minPrec {
+	// a cast at the end of the left operand of < runs into it, like a cast that is the whole operand
+	if sourceExprPrecedence(inner) < minPrec || left && op == BinaryOp_CompareLt && sourceEndsInCast(inner) {
 		return sourceParens(inner, s)
 	}
 

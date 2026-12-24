@@ -71,3 +71,33 @@ func TestLongBracketTerminators(t *testing.T) {
 		},
 	})
 }
+
+// TestCastBeforeLessThan checks that a cast at the end of the left operand of < is closed off by parentheses, since its type would otherwise take the < as the start of its type arguments.
+func TestCastBeforeLessThan(t *testing.T) {
+	checkFidelity(t, []fidelityCase{
+		{
+			name: "a cast",
+			src: "f((a :: number) < b)",
+			want: "f((a :: number) < b)",
+			minified: "f((a::number)<b)",
+		},
+		{
+			name: "a cast ending an operand",
+			src: "f(a + (b :: number) < c)",
+			want: "f((a + b :: number) < c)",
+			minified: "f((a+b::number)<c)",
+		},
+		{
+			name: "a cast in a parenthesised right operand",
+			src: "f(a * (b + (c :: number)) < d)",
+			want: "f(a * (b + c :: number) < d)",
+			minified: "f(a*(b+c::number)<d)",
+		},
+		{
+			name: "a cast before another comparison",
+			src: "f((a :: number) <= b)",
+			want: "f(a :: number <= b)",
+			minified: "f(a::number<=b)",
+		},
+	})
+}
