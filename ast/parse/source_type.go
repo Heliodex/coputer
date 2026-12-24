@@ -229,12 +229,21 @@ func sourceTypeTableInline(indexer *AstTableIndexer, props []AstTableProp) strin
 	return strings.Join(parts, " ")
 }
 
+// isArray reports whether a type table can be written in the array form, e.g. { number }. An indexer that can only be read or written keeps its keyword, so it is written in full.
+func (n AstTypeTable) isArray() bool {
+	if len(n.Props) > 0 || n.Indexer == nil || n.Indexer.Access == "Read" || n.Indexer.Access == "Write" {
+		return false
+	}
+
+	ref, ok := n.Indexer.IndexType.(AstTypeReference)
+
+	return ok && ref.Prefix == nil && ref.Name == "number" && len(ref.Parameters) == 0
+}
+
 func (n AstTypeTable) Source() string {
 	// array-style tables, e.g. { number }
-	if len(n.Props) == 0 && n.Indexer != nil && len(n.Comments) == 0 {
-		if ref, ok := n.Indexer.IndexType.(AstTypeReference); ok && ref.Prefix == nil && ref.Name == "number" && len(ref.Parameters) == 0 {
-			return "{ " + n.Indexer.ResultType.Source() + " }"
-		}
+	if n.isArray() && len(n.Comments) == 0 {
+		return "{ " + n.Indexer.ResultType.Source() + " }"
 	}
 
 	// a table with an entry over several lines is split, whatever its separators

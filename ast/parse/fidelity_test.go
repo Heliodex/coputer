@@ -125,3 +125,27 @@ func TestTypeTableStringKeys(t *testing.T) {
 		},
 	})
 }
+
+// TestArrayTypeAccess checks that an array type with a read or write indexer keeps its keyword.
+func TestArrayTypeAccess(t *testing.T) {
+	checkFidelity(t, []fidelityCase{
+		{
+			name: "read and write",
+			src: "type A = { [number]: string }",
+			want: "type A = { string }",
+			minified: "type A={string}",
+		},
+		{
+			name: "read only",
+			src: "type A = { read [number]: string }",
+			want: "type A = { read [number]: string }",
+			minified: "type A={read[number]:string}",
+		},
+		{
+			name: "write only shorthand",
+			src: "type A = { write string }",
+			want: "type A = { write [number]: string }",
+			minified: "type A={write[number]:string}",
+		},
+	})
+}

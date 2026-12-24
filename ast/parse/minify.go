@@ -1437,16 +1437,8 @@ func (n AstTypeReference) Minify() string {
 }
 
 func (n AstTypeTable) Minify() string {
-	if len(n.Props) == 0 && n.Indexer != nil {
-		if ref, ok := n.Indexer.IndexType.(AstTypeReference); ok && ref.Prefix == nil && ref.Name == "number" && len(ref.Parameters) == 0 {
-			var b minifyBuilder
-
-			b.writeByte('{')
-			b.write(n.Indexer.ResultType.Minify())
-			b.writeByte('}')
-
-			return b.String()
-		}
+	if n.isArray() {
+		return "{" + n.Indexer.ResultType.Minify() + "}"
 	}
 
 	parts := make([]string, 0, len(n.Props)+1)
