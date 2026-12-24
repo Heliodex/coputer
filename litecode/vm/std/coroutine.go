@@ -8,6 +8,9 @@ import (
 	. "github.com/Heliodex/coputer/litecode/types"
 )
 
+// resumeDepth is how many function calls starting a coroutine counts as, which bounds how deep coroutines can start each other.
+const resumeDepth = 100
+
 var errClosed = errors.New("coroutine closed")
 
 var Libcoroutine = NewLib([]Function{
@@ -62,6 +65,10 @@ func coroutine_isyieldable(args Args) (r []Val, err error) {
 func resume(caller, co *Coroutine, args []Val) (r []Val, ok bool, err error) {
 	if co.Status != internal.CoNotStarted && co.Status != internal.CoSuspended {
 		return nil, false, fmt.Errorf("cannot resume %s coroutine", statusName(co))
+	}
+
+	if co.Status == internal.CoNotStarted {
+		co.Depth = caller.Depth + resumeDepth
 	}
 
 	caller.Status = internal.CoNormal
