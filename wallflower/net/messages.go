@@ -66,84 +66,86 @@ const (
 	tRunResult
 )
 
-func addType(t MessageType, m []byte) []byte {
-	return append([]byte{t}, m...)
+func appendName(b []byte, name string) ([]byte, error) {
+	if len(name) == 0 || len(name) > 255 {
+		return nil, errors.New("invalid name length")
+	}
+
+	return append(append(b, byte(len(name))), name...), nil
+}
+
+func readName(b []byte) (name string, rest []byte, err error) {
+	if len(b) == 0 {
+		return "", nil, errors.New("missing name")
+	}
+
+	l, rest := int(b[0]), b[1:]
+	if l == 0 || l > len(rest) {
+		return "", nil, errors.New("invalid name length")
+	}
+
+	return string(rest[:l]), rest[l:], nil
+}
+
+// runHeader returns the start of a message about running a program, which readRunHeader reads.
+func runHeader(t MessageType, ptype ProgramType, pk keys.PK, name string) ([]byte, error) {
+	return appendName(append([]byte{t, byte(ptype)}, pk[:]...), name)
+}
+
+func readRunHeader(body []byte) (ptype ProgramType, pk keys.PK, name string, rest []byte, err error) {
+	if len(body) < 1+keys.PKSize {
+		return 0, keys.PK{}, "", nil, errors.New("message too short")
+	}
+
+	ptype, rest = ProgramType(body[0]), body[1:]
+	pk, rest = keys.PK(rest[:keys.PKSize]), rest[keys.PKSize:]
+	name, rest, err = readName(rest)
+
+	return
 }
 
 func (m mHi) Serialise() ([]byte, error) {
 	return []byte{tHi}, nil
 }
 
-func (m mRun) Serialise() (s []byte, err error) {
-	in := m.Input.Encode()
-	b := make([]byte, 1, 1+keys.PKSize+1+len(m.Name)+len(in))
-	b[0] = byte(m.Type)
-	b = append(b, m.Pk[:]...)
-	b = append(b, byte(len(m.Name)))
-	b = append(b, m.Name...)
-	b = append(b, in...)
-
-	return addType(tRun, b), nil
-}
-
-func (m mRunResult) Serialise() (s []byte, err error) {
-	var res []byte
-
-	if m.Result != nil {
-		res = (*m.Result).Encode()
+func (m mRun) Serialise() ([]byte, error) {
+	b, err := runHeader(tRun, m.Type, m.Pk, m.Name)
+	if err != nil {
+		return nil, err
 	}
 
-	b := make([]byte, 1, 1+keys.PKSize+1+len(m.Name)+len(res))
-	b[0] = byte(m.Type)
-	b = append(b, m.Pk[:]...)
-	b = append(b, byte(len(m.Name)))
-	b = append(b, m.Name...)
-	b = append(b, m.InputHash[:]...)
-	b = append(b, res...)
+	return append(b, m.Input.Encode()...), nil
+}
 
-	return addType(tRunResult, b), nil
+func (m mRunResult) Serialise() ([]byte, error) {
+	b, err := runHeader(tRunResult, m.Type, m.Pk, m.Name)
+	if err != nil {
+		return nil, err
+	}
+
+	b = append(b, m.InputHash[:]...)
+
+	if m.Result != nil {
+		b = append(b, (*m.Result).Encode()...)
+	}
+
+	return b, nil
 }
 
 func (m mStore) Serialise() ([]byte, error) {
-	nl := len(m.Name)
-	if nl > 255 {
-		return nil, errors.New("name too long")
+	b, err := appendName([]byte{tStore}, m.Name)
+	if err != nil {
+		return nil, err
 	}
 
-	b := make([]byte, 1, 1+nl+keys.PKSize+len(m.Sig)+len(m.Bundled))
-	b[0] = byte(nl)
-	b = append(b, m.Name...)
 	b = append(b, m.Pk[:]...)
 	b = append(b, m.Sig[:]...)
-	b = append(b, m.Bundled...)
 
-	return addType(tStore, b), nil
+	return append(b, m.Bundled...), nil
 }
 
 func (m mStoreResult) Serialise() ([]byte, error) {
-	return addType(tStoreResult, m.Hash[:]), nil
-}
-
-func unmarshalRunHeader(body []byte) (ptype ProgramType, pk keys.PK, name string, rest []byte, err error) {
-	const headerLength = 1 + keys.PKSize + 1
-
-	if len(body) < headerLength {
-		return 0, pk, "", nil, errors.New("invalid name length")
-	}
-
-	ptype = ProgramType(body[0])
-	copy(pk[:], body[1:1+keys.PKSize])
-
-	nameLength := int(body[1+keys.PKSize])
-	rest = body[headerLength:]
-	if nameLength == 0 || nameLength > len(rest) {
-		return 0, pk, "", nil, errors.New("invalid name length")
-	}
-
-	name = string(rest[:nameLength])
-	rest = rest[nameLength:]
-
-	return
+	return append([]byte{tStoreResult}, m.Hash[:]...), nil
 }
 
 func unmarshalInput(ptype ProgramType, rest []byte) (ProgramArgs, error) {
@@ -179,25 +181,27 @@ func (m AnyMsg) Deserialise() (SentMsg, error) {
 	case tHi:
 		return mHi{}, nil
 	case tStore:
-		nl, rest := m.Body[0], m.Body[1:]
-		if int(nl) > len(m.Body) || nl == 0 {
-			return nil, errors.New("invalid name length")
+		name, rest, err := readName(m.Body)
+		if err != nil {
+			return nil, err
 		}
 
-		name, rest := rest[:nl], rest[nl:]
+		if len(rest) < keys.PKSize+keys.HashSigLen {
+			return nil, errors.New("message too short")
+		}
+
 		pk, rest := keys.PK(rest[:keys.PKSize]), rest[keys.PKSize:]
-		sig, rest := keys.HashSig(rest[:keys.HashSigLen]), rest[keys.HashSigLen:]
-		bundled := rest
+		sig, bundled := keys.HashSig(rest[:keys.HashSigLen]), rest[keys.HashSigLen:]
 
-		return mStore{string(name), pk, sig, bundled}, nil
+		return mStore{name, pk, sig, bundled}, nil
 	case tStoreResult:
-		var hash [32]byte
+		if len(m.Body) != 32 {
+			return nil, errors.New("invalid hash length")
+		}
 
-		copy(hash[:], m.Body)
-
-		return mStoreResult{hash}, nil
+		return mStoreResult{[32]byte(m.Body)}, nil
 	case tRun:
-		ptype, pk, name, rest, err := unmarshalRunHeader(m.Body)
+		ptype, pk, name, rest, err := readRunHeader(m.Body)
 		if err != nil {
 			return nil, err
 		}
@@ -209,7 +213,7 @@ func (m AnyMsg) Deserialise() (SentMsg, error) {
 
 		return mRun{ptype, pk, name, in}, nil
 	case tRunResult:
-		ptype, pk, name, rest, err := unmarshalRunHeader(m.Body)
+		ptype, pk, name, rest, err := readRunHeader(m.Body)
 		if err != nil {
 			return nil, err
 		}
@@ -218,11 +222,7 @@ func (m AnyMsg) Deserialise() (SentMsg, error) {
 			return nil, errors.New("invalid input hash length")
 		}
 
-		var inputhash [32]byte
-
-		copy(inputhash[:], rest[:32])
-
-		rest = rest[32:]
+		inputhash, rest := [32]byte(rest[:32]), rest[32:]
 
 		if len(rest) == 0 {
 			return mRunResult{ptype, pk, name, inputhash, nil}, nil

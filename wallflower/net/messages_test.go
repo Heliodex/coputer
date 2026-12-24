@@ -1,6 +1,8 @@
 package net
 
 import (
+	"reflect"
+	"strings"
 	"testing"
 
 	. "github.com/Heliodex/coputer/litecode/types"
@@ -82,5 +84,54 @@ func TestDeserialiseRunMessagesRejectsTruncatedHeaders(t *testing.T) {
 
 	if _, err := (AnyMsg{Type: tRunResult, Body: runMessageBody(pk, "index")}).Deserialise(); err == nil {
 		t.Error("expected missing input hash error")
+	}
+}
+
+// Every message survives being sent, and no part of one can cause a panic.
+func TestMessageRoundTrip(t *testing.T) {
+	pk := keys.PK{1, 2, 3}
+	res := ProgramRets(WebRets{StatusCode: 200, Body: []byte("hi")})
+	msgs := []SentMsg{
+		mHi{},
+		mRun{WebProgramType, pk, "index", WebArgs{Method: "GET"}},
+		mRunResult{WebProgramType, pk, "index", [32]byte{4}, &res},
+		mRunResult{WebProgramType, pk, "index", [32]byte{4}, nil},
+		mStore{"index", pk, keys.HashSig{5}, []byte("bundle")},
+		mStore{strings.Repeat("a", 255), pk, keys.HashSig{5}, []byte("bundle")},
+		mStoreResult{[32]byte{6}},
+	}
+
+	for _, msg := range msgs {
+		b, err := msg.Serialise()
+		if err != nil {
+			t.Fatalf("serialise %T: %v", msg, err)
+		}
+
+		got, err := (AnyMsg{Type: b[0], Body: b[1:]}).Deserialise()
+		if err != nil {
+			t.Fatalf("deserialise %T: %v", msg, err)
+		}
+
+		if !reflect.DeepEqual(got, msg) {
+			t.Errorf("expected %#v, got %#v", msg, got)
+		}
+
+		for l := 1; l < len(b); l++ {
+			(AnyMsg{Type: b[0], Body: b[1:l]}).Deserialise()
+		}
+	}
+}
+
+func TestSerialiseRejectsNames(t *testing.T) {
+	for _, name := range []string{"", strings.Repeat("a", 256)} {
+		for _, msg := range []SentMsg{
+			mRun{Name: name, Input: WebArgs{}},
+			mRunResult{Name: name},
+			mStore{Name: name},
+		} {
+			if _, err := msg.Serialise(); err == nil {
+				t.Errorf("expected an error for %T with a name of %d bytes", msg, len(name))
+			}
+		}
 	}
 }
