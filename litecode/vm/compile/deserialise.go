@@ -334,7 +334,7 @@ var (
 		}, // FORNLOOP
 		{
 			Mode: 4,
-			KMode: 8,
+			KMode: 0,
 			HasAux: true,
 		}, // FORGLOOP
 		{
@@ -507,7 +507,7 @@ func checkkmode(i *internal.Inst, k []Val) error {
 			i.K = k[aux]
 		}
 	case 2: // C
-		if i.C >= uint8(len(k)) {
+		if int(i.C) >= len(k) {
 			return fmt.Errorf("invalid constant index for C: %d", i.C)
 		}
 
@@ -567,8 +567,6 @@ func checkkmode(i *internal.Inst, k []Val) error {
 		i.KN = aux>>31 == 1
 	case 7: // B
 		i.K = k[i.B]
-	case 8: // AUX number low 16 bits ig
-		i.K = Num(float64(uint8(aux & 0xf))) // forgloop aux, not a Luau value
 	default:
 		return fmt.Errorf("unknown KMode %d", i.KMode)
 	}
@@ -633,7 +631,7 @@ func (s *stream) rString() (str string) {
 }
 
 func (s *stream) rVarInt64() (r uint64) {
-	for i := range 8 {
+	for i := range binary.MaxVarintLen64 {
 		v := uint64(s.rByte())
 		r |= v & 0b0111_1111 << (i * 7)
 

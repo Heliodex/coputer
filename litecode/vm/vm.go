@@ -41,6 +41,7 @@ const luau_multret = -1
 var (
 	errReadonly = errors.New("attempt to modify a readonly table")
 	errNilIndex = errors.New("table index is nil")
+	errNaNIndex = errors.New("table index is NaN")
 	errCancelled = errors.New("program execution cancelled")
 
 	// The only global environment, never mutated (yes, it only stores string keys)
@@ -91,7 +92,7 @@ func fidiv(a, b float64) float64 {
 }
 
 func fmod(a, b float64) float64 {
-	return a - b*math.Floor(a/b)
+	return a - float64(b*math.Floor(a/b)) // the conversion prevents a fused multiply-add, which would give different results on different architectures
 }
 
 func fmul(a, b float64) float64 {
@@ -130,43 +131,6 @@ func invalidIndex(ta string, v Val) error {
 	return fmt.Errorf("attempt to index %v with %v", ta, tb)
 }
 
-func getImport(A, count uint8, ki *[3]string, towrap toWrap, stack *[]Val) (err error) {
-	imp := exts[ki[0]]
-	if IsNil(imp) {
-		imp = towrap.env[ki[0]]
-	}
-
-	if count < 2 {
-		(*stack)[A] = imp
-
-		return
-	}
-
-	t1, ok := AsTable(imp)
-	if !ok {
-		return invalidIndex("nil", Str(ki[1]))
-	}
-
-	imp = t1.GetHash(Str(ki[1]))
-
-	// fmt.Println("GETIMPORT2", i.A, (*stack)[i.A])
-	if count < 3 {
-		(*stack)[A] = imp
-
-		return
-	}
-
-	t2, ok := AsTable(imp)
-	if !ok {
-		return invalidIndex(std.TypeOf(imp), Str(ki[2]))
-	}
-
-	(*stack)[A] = t2.GetHash(Str(ki[2]))
-
-	// fmt.Println("GETIMPORT3", i.A, (*stack)[i.A])
-	return
-}
-
 func gettable(k, v Val) (Val, error) {
 	if t, ok := AsTable(v); ok {
 		return t.Get(k), nil
@@ -186,6 +150,18 @@ func gettable(k, v Val) (Val, error) {
 	}
 
 	return NilVal, invalidIndex(std.TypeOf(v), k)
+}
+
+func getImport(count uint8, ki *[3]string, env Env) (imp Val, err error) {
+	if imp = exts[ki[0]]; IsNil(imp) {
+		imp = env[ki[0]]
+	}
+
+	for i := uint8(1); i < count && err == nil; i++ {
+		imp, err = gettable(Str(ki[i]), imp)
+	}
+
+	return
 }
 
 func invalidIter(t string) error {
@@ -221,8 +197,8 @@ func moveStack(stack *[]Val, src []Val, b, t int32) {
 }
 
 // for gloop lel
-func forgloop(pc, top *int32, i internal.Inst, stack *[]Val, co *Coroutine, genIters map[internal.Inst]Val) (err error) {
-	res := int32(MustNum(i.K)) // aux number low 16 bits
+func forgloop(pc *int32, i *internal.Inst, stack *[]Val, co *Coroutine) (err error) {
+	res := int32(uint8(i.Aux)) // number of loop variables
 	v := (*stack)[i.A]
 
 	if s, ok := AsFunction(v); ok {
@@ -240,17 +216,13 @@ func forgloop(pc, top *int32, i internal.Inst, stack *[]Val, co *Coroutine, genI
 			return nil
 		}
 	} else if s, ok := AsTable(v); ok {
-		// Resume from the last key; the zero Val means start from the first pair.
-		nk, nv, _, hasNext := s.Next(genIters[i])
+		// Resume from the last key; FORGPREP sets it to nil to start from the first pair.
+		nk, nv, _, hasNext := s.Next((*stack)[i.A+2])
 		if !hasNext {
-			delete(genIters, i) // don't touch my geniters
-
 			*pc += 2
 
 			return
 		}
-
-		genIters[i] = nk
 
 		// The slice literal's backing array stays on the stack (moveStack does not retain it), so this does not allocate or escape
 		moveStack(stack, []Val{nk, nv}, res, i.A+3)
@@ -258,94 +230,65 @@ func forgloop(pc, top *int32, i internal.Inst, stack *[]Val, co *Coroutine, genI
 		return invalidIter(std.TypeOf(v))
 	}
 
-	*top = i.A + 7
 	(*stack)[i.A+2] = (*stack)[i.A+3]
 	*pc += i.D + 1
 
 	return
 }
 
-func namecallHandler(co *Coroutine, kv string, stack *[]Val, c1, c2 int32) (ok bool, retList []Val, err error) {
-	switch kv {
-	case "format":
-		str := MustString((*stack)[c1])
-		args := (*stack)[1:][c1:c2]
+func namecall(pc, top *int32, i *internal.Inst, code []internal.Inst, stack *[]Val, co *Coroutine) (err error) {
+	kv := MustString(i.K)
+	v := (*stack)[i.B]
+	(*stack)[i.A+1] = v
 
-		f, err := std.Fmtstring(str, std.Args{
-			Co: co,
-			List: args,
-			Name: "format",
-		})
-		if err != nil {
-			return false, nil, err
+	if t, ok := AsTable(v); ok {
+		call := t.GetHash(i.K)
+		if IsNil(call) {
+			return missingMethod(std.TypeOf(v), i.K)
 		}
 
-		return true, co.Rets(Str(f)), nil
+		(*stack)[i.A] = call
+
+		return
 	}
 
-	return
-}
+	str, ok := AsString(v)
+	if !ok {
+		return invalidIndex(std.TypeOf(v), i.K)
+	}
 
-func namecall(pc, top *int32, i *internal.Inst, code []internal.Inst, lineInfo []uint32, stack *[]Val, co *Coroutine, op *uint8) (err error) {
-	kv := MustString(i.K)
-	// fmt.Println("kv", kv)
-	(*stack)[i.A+1] = (*stack)[i.B]
+	// format is the only string method, as string interpolation compiles to it
+	if kv != "format" {
+		return missingMethod(std.TypeOf(v), i.K)
+	}
 
-	// -- Special handling for native namecall behaviour
+	// The call instruction always follows, so handle it here too
 	callInst := code[*pc+1]
+	end := callInst.A + int32(callInst.B)
 
-	// -- Copied from the CALL handler
-	callA, callB, callC := callInst.A, int32(callInst.B), callInst.C
-
-	var params int32
-
-	if callB == 0 {
-		params = *top - callA
-	} else {
-		params = callB
+	if callInst.B == 0 {
+		end = *top
 	}
 
-	ok, retList, err := namecallHandler(co, kv, stack, callA+1, callA+params-1)
+	f, err := std.Fmtstring(str, std.Args{
+		Co: co,
+		List: (*stack)[callInst.A+2 : end],
+		Name: "format",
+	})
 	if err != nil {
 		return
 	}
 
-	if !ok {
-		// fmt.Println("namecall", kv, "not found")
-		v := (*stack)[i.B]
+	retCount := int32(callInst.C) - 1
 
-		if t, ok := AsTable(v); ok {
-			call := t.GetHash(Str(kv))
-			if IsNil(call) {
-				return missingMethod(std.TypeOf(v), Str(kv))
-			}
-
-			(*stack)[i.A] = call
-		} else if IsString(v) {
-			return missingMethod(std.TypeOf(v), Str(kv))
-		} else {
-			return invalidIndex(std.TypeOf(v), Str(kv))
-		}
-
-		return
+	if retCount == luau_multret {
+		retCount = 1
+		*top = callInst.A + retCount
 	}
 
-	*i = callInst
-	*op = i.Opcode
-
-	var retCount int32
-
-	if callC == 0 { // todo: never runs
-		retCount = int32(len(retList))
-		*top = callA + retCount
-	} else {
-		retCount = int32(callC - 1)
-	}
-
-	moveStack(stack, retList, retCount, callA)
+	moveStack(stack, co.Rets(Str(f)), retCount, callInst.A)
 
 	*pc += 2 // -- adjust for aux, Skip next CALL instruction
-	co.Dbg.Line = lineInfo[*pc]
 
 	return
 }
@@ -518,8 +461,6 @@ func execute(towrap toWrap, stack, vargsList []Val, co *Coroutine) (r []Val, err
 		// int32 > uint32 lel
 		pc, top int32
 		openUpvals []*upval
-		// genIters holds the generic-for cursor, keyed by the loop instruction. It is allocated only when a for loop iterates a table directly, which most calls never do.
-		genIters map[internal.Inst]Val
 	)
 
 	// a a a a
@@ -555,7 +496,7 @@ func execute(towrap toWrap, stack, vargsList []Val, co *Coroutine) (r []Val, err
 			pc++
 		case 3: // LOADB
 			stack[i.A] = Bool(i.B == 1)
-			pc += int32(i.C + 1)
+			pc += int32(i.C) + 1
 		case 4: // LOADN
 			stack[i.A] = Num(float64(i.D)) // never put an int on the stack
 			pc++
@@ -626,7 +567,7 @@ func execute(towrap toWrap, stack, vargsList []Val, co *Coroutine) (r []Val, err
 
 			pc++
 		case 12: // GETIMPORT
-			if err = getImport(uint8(i.A), i.KC, i.KI, towrap, &stack); err != nil {
+			if stack[i.A], err = getImport(i.KC, i.KI, towrap.env); err != nil {
 				return
 			}
 
@@ -651,6 +592,10 @@ func execute(towrap toWrap, stack, vargsList []Val, co *Coroutine) (r []Val, err
 
 			if IsNil(idx) {
 				return nil, errNilIndex
+			}
+
+			if f, ok := AsNum(idx); ok && math.IsNaN(f) {
+				return nil, errNaNIndex
 			}
 
 			// fmt.Println("SETTABLE", idx, stack[i.A])
@@ -684,7 +629,7 @@ func execute(towrap toWrap, stack, vargsList []Val, co *Coroutine) (r []Val, err
 
 			pc += 2 // -- adjust for aux
 		case 17: // GETTABLEN
-			idx := i.C + 1
+			idx := int(i.C) + 1
 			t, ok := AsTable(stack[i.B])
 
 			if !ok {
@@ -692,10 +637,10 @@ func execute(towrap toWrap, stack, vargsList []Val, co *Coroutine) (r []Val, err
 				return nil, invalidIndex(std.TypeOf(stack[i.B]), Num(float64(idx)))
 			}
 
-			stack[i.A] = t.GetInt(int(idx))
+			stack[i.A] = t.GetInt(idx)
 			pc++
 		case 18: // SETTABLEN
-			idx := i.C + 1
+			idx := int(i.C) + 1
 			t, ok := AsTable(stack[i.B])
 
 			if !ok {
@@ -708,7 +653,7 @@ func execute(towrap toWrap, stack, vargsList []Val, co *Coroutine) (r []Val, err
 			}
 
 			// fmt.Println("SETTABLEN", i.C+1, stack[i.A])
-			t.SetInt(int(idx), stack[i.A])
+			t.SetInt(idx, stack[i.A])
 
 			pc++
 		case 19: // NEWCLOSURE
@@ -724,10 +669,8 @@ func execute(towrap toWrap, stack, vargsList []Val, co *Coroutine) (r []Val, err
 
 			co.Dbg.Line = lineInfo[pc]
 			pc++
-			// namecall rewrites the instruction it is given, so hand it a copy rather than the (immutable) code slice itself.
-			ii := *i
 
-			if err = namecall(&pc, &top, &ii, code, lineInfo, &stack, co, &op); err != nil {
+			if err = namecall(&pc, &top, i, code, &stack, co); err != nil {
 				return
 			}
 		case 21: // CALL
@@ -1174,10 +1117,11 @@ func execute(towrap toWrap, stack, vargsList []Val, co *Coroutine) (r []Val, err
 				return nil, invalidFor("step", std.TypeOf(stack[i.A+1]))
 			}
 
-			if s := step > 0; s && init > limit || !s && init < limit {
-				pc += i.D + 1
-			} else {
+			// a NaN never satisfies either comparison, so it skips the loop
+			if s := step > 0; s && init <= limit || !s && init >= limit {
 				pc++
+			} else {
+				pc += i.D + 1
 			}
 		case 57: // FORNLOOP
 			if !*towrap.alive {
@@ -1203,7 +1147,7 @@ func execute(towrap toWrap, stack, vargsList []Val, co *Coroutine) (r []Val, err
 
 			co.Dbg.Line = lineInfo[pc]
 
-			if err = forgloop(&pc, &top, *i, &stack, co, genIters); err != nil {
+			if err = forgloop(&pc, i, &stack, co); err != nil {
 				return
 			}
 		case 59, 61: // FORGPREP_INEXT, FORGPREP_NEXT
@@ -1255,13 +1199,10 @@ func execute(towrap toWrap, stack, vargsList []Val, co *Coroutine) (r []Val, err
 			// Skipped
 			pc += 2 // adjust for aux
 		case 76: // FORGPREP
-			if genIters == nil {
-				genIters = map[internal.Inst]Val{}
+			// a table's traversal starts from its first pair, whatever was given as the initial key
+			if IsTable(stack[i.A]) {
+				stack[i.A+2] = NilVal
 			}
-
-			loopInst := code[pc+i.D+1]
-
-			delete(genIters, loopInst) // REST IN PIECES A 2HR BUG, IF A LOOP IS BROKEN OUT OF THEN THE GENITER IS STILL LEFT BEHIND
 
 			pc += i.D + 1
 		case 77: // JUMPXEQKNIL
@@ -1305,21 +1246,16 @@ func execute(towrap toWrap, stack, vargsList []Val, co *Coroutine) (r []Val, err
 
 func wrapclosure(towrap toWrap, existingCo *Coroutine) Function {
 	proto := towrap.proto
-	maxs, np := proto.MaxStackSize, proto.NumParams // maxs 2 lel
+	maxs, np := int(proto.MaxStackSize), int(proto.NumParams) // maxs 2 lel
 
 	return fn("", existingCo, func(co *Coroutine, args ...Val) (r []Val, err error) {
-		la := uint8(len(args)) // we can't have more than 255 args anyway right?
-
-		var list []Val
-
-		if np < la {
-			list = args[np:]
-		}
+		params := min(np, len(args))
+		list := args[params:]
 
 		// fmt.Println("MAX STACK SIZE", maxs)
-		stack := make([]Val, max(maxs, la-np)) // at least not have to resize *as* much when getting vargs
+		stack := make([]Val, max(maxs, len(list))) // at least not have to resize *as* much when getting vargs
 
-		copy(stack, args[:min(np, la)])
+		copy(stack, args[:params])
 
 		// prevent line mismatches (error/loc.luau)
 		initDbg := co.Dbg
