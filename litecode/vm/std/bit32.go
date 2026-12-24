@@ -34,7 +34,7 @@ func andaux(args Args) uint32 {
 	x := allones
 
 	for range args.List {
-		x &= uint32(args.GetNumber())
+		x &= args.getUint32()
 	}
 
 	return x
@@ -42,23 +42,15 @@ func andaux(args Args) uint32 {
 
 func b_shift(r uint32, i int) uint32 {
 	if i < 0 { // shift right?
-		// i = -i
-		// if i >= nbits {
-		// 	return 0
-		// }
 		return r >> -i
 	}
 
-	// shift left
-	// if i >= nbits {
-	// 	return 0
-	// }
 	return r << i
 }
 
 func bit32_arshift(args Args) (r []Val, err error) {
-	x := uint32(args.GetNumber())
-	i := int(args.GetNumber())
+	x := args.getUint32()
+	i := args.getInt()
 
 	if i < 0 || x&(1<<(nbits-1)) == 0 {
 		return args.Rets(Num(float64(b_shift(x, -i)))), nil
@@ -77,7 +69,7 @@ func bit32_band(args Args) (r []Val, err error) {
 }
 
 func bit32_bnot(args Args) (r []Val, err error) {
-	x := ^uint32(args.GetNumber())
+	x := ^args.getUint32()
 
 	return args.Rets(Num(float64(x))), nil
 }
@@ -86,7 +78,7 @@ func bit32_bor(args Args) (r []Val, err error) {
 	var x uint32
 
 	for range args.List {
-		x |= uint32(args.GetNumber())
+		x |= args.getUint32()
 	}
 
 	return args.Rets(Num(float64(x))), nil
@@ -100,54 +92,54 @@ func bit32_bxor(args Args) (r []Val, err error) {
 	var x uint32
 
 	for range args.List {
-		x ^= uint32(args.GetNumber())
+		x ^= args.getUint32()
 	}
 
 	return args.Rets(Num(float64(x))), nil
 }
 
 func bit32_byteswap(args Args) (r []Val, err error) {
-	n := uint32(args.GetNumber())
+	n := args.getUint32()
 
 	return args.Rets(Num(float64(bits.ReverseBytes32(n)))), nil
 }
 
 func bit32_countlz(args Args) (r []Val, err error) {
-	v := uint32(args.GetNumber())
+	v := args.getUint32()
 
 	return args.Rets(Num(float64(bits.LeadingZeros32(v)))), nil
 }
 
 func bit32_countrz(args Args) (r []Val, err error) {
-	v := uint32(args.GetNumber())
+	v := args.getUint32()
 
 	return args.Rets(Num(float64(bits.TrailingZeros32(v)))), nil
 }
 
 func bit32_lrotate(args Args) (r []Val, err error) {
-	x := uint32(args.GetNumber())
-	i := int(args.GetNumber())
+	x := args.getUint32()
+	i := args.getInt()
 
 	return args.Rets(Num(float64(bits.RotateLeft32(x, i)))), nil
 }
 
 func bit32_lshift(args Args) (r []Val, err error) {
-	x := uint32(args.GetNumber())
-	disp := int(args.GetNumber())
+	x := args.getUint32()
+	disp := args.getInt()
 
 	return args.Rets(Num(float64(b_shift(x, disp)))), nil
 }
 
 func bit32_rrotate(args Args) (r []Val, err error) {
-	x := uint32(args.GetNumber())
-	i := int(args.GetNumber())
+	x := args.getUint32()
+	i := args.getInt()
 
 	return args.Rets(Num(float64(bits.RotateLeft32(x, -i)))), nil
 }
 
 func bit32_rshift(args Args) (r []Val, err error) {
-	x := uint32(args.GetNumber())
-	disp := int(args.GetNumber())
+	x := args.getUint32()
+	disp := args.getInt()
 
 	return args.Rets(Num(float64(b_shift(x, -disp)))), nil
 }
@@ -158,16 +150,16 @@ func bitmask(n int) uint32 {
 }
 
 // get field and width arguments for field-manipulation functions, checking whether they are valid.
-func fieldargs(args Args) (f, w int, err error) {
-	f = int(args.GetNumber())
-	w = int(args.GetNumber(1))
+func fieldargs(args *Args) (f, w int, err error) {
+	f = args.getInt()
+	w = args.getInt(1)
 
 	if f < 0 {
-		return 0, 0, errors.New("field cannot be negative")
+		return 0, 0, args.invalidArg(args.pos-1, "field cannot be negative")
 	}
 
 	if w < 1 {
-		return 0, 0, errors.New("width must be positive")
+		return 0, 0, args.invalidArg(args.pos, "width must be positive")
 	}
 
 	if f+w > nbits {
@@ -178,27 +170,27 @@ func fieldargs(args Args) (f, w int, err error) {
 }
 
 func bit32_extract(args Args) (r []Val, err error) {
-	x := uint32(args.GetNumber())
+	x := args.getUint32()
 
-	f, w, err := fieldargs(args)
+	f, w, err := fieldargs(&args)
 	if err != nil {
-		return args.Rets(Str(err.Error()), Bool(false)), nil
+		return
 	}
 
-	return args.Rets(Num(float64(x>>f&bitmask(w))), Bool(true)), nil
+	return args.Rets(Num(float64(x >> f & bitmask(w)))), nil
 }
 
 func bit32_replace(args Args) (r []Val, err error) {
-	x := uint32(args.GetNumber())
-	v := uint32(args.GetNumber())
+	x := args.getUint32()
+	v := args.getUint32()
 
-	f, w, err := fieldargs(args)
+	f, w, err := fieldargs(&args)
 	if err != nil {
-		return args.Rets(Str(err.Error()), Bool(false)), nil
+		return
 	}
 
 	m := bitmask(w)
 	v &= m // erase bits outside given width
 
-	return args.Rets(Num(float64(x & ^(m<<f) | v<<f)), Bool(true)), nil
+	return args.Rets(Num(float64(x & ^(m<<f) | v<<f))), nil
 }
