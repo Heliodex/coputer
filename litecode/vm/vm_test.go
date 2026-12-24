@@ -165,13 +165,13 @@ func TestConformance(t *testing.T) {
 				oLines := strings.Split(o, "\n")
 				ogLines := strings.Split(og, "\n")
 
-				for i, line := range ogLines {
+				for i, line := range ogLines[:min(len(ogLines), len(oLines))] {
 					if line != oLines[i] {
 						t.Errorf("mismatched line: \n%s\n%v\n%s\n%v\n", line, []byte(line), oLines[i], []byte(oLines[i]))
 					}
 				}
 
-				os.Exit(1)
+				t.FailNow()
 			}
 		}
 
