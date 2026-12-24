@@ -113,3 +113,15 @@ func TestInterpolatedTable(t *testing.T) {
 		},
 	})
 }
+
+// TestTypeTableStringKeys checks that a type table key that isn't a valid identifier stays a string key.
+func TestTypeTableStringKeys(t *testing.T) {
+	checkFidelity(t, []fidelityCase{
+		{
+			name: "string keys",
+			src: `type T = { ["a b"]: number, ["end"]: string, ["c"]: any, read ["1"]: nil }`,
+			want: `type T = { ["a b"]: number, ["end"]: string, c: any, read ["1"]: nil }`,
+			minified: `type T={["a b"]:number,["end"]:string,c:any,read["1"]:nil}`,
+		},
+	})
+}

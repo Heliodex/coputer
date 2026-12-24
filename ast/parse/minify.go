@@ -1326,7 +1326,7 @@ func (n AstTableProp) Minify() string {
 		b.write("write")
 	}
 
-	b.write(n.Name.Value)
+	b.write(sourceTypeKey(n.Name.Value))
 	b.writeByte(':')
 	b.write(n.Type.Minify())
 

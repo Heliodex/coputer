@@ -3,6 +3,8 @@ package main
 import (
 	"sort"
 	"strings"
+
+	"github.com/Heliodex/coputer/ast/lex"
 )
 
 // -------------------------------------------------------------------------------- -- TYPES --------------------------------------------------------------------------------
@@ -33,6 +35,15 @@ func (n AstTableIndexer) Source() string {
 	return b.String()
 }
 
+// sourceTypeKey renders the name of a type table entry, which is written as a string key when it isn't a valid identifier.
+func sourceTypeKey(name string) string {
+	if sourceIsIdentifier(name) && !lex.IsReserved(name) {
+		return name
+	}
+
+	return "[" + sourceString(name, QuoteStyle_QuotedSimple) + "]"
+}
+
 func (n AstTableProp) Source() string {
 	var b strings.Builder
 
@@ -43,7 +54,7 @@ func (n AstTableProp) Source() string {
 		b.WriteString("write ")
 	}
 
-	b.WriteString(n.Name.Value)
+	b.WriteString(sourceTypeKey(n.Name.Value))
 	writeTypeAnnotation(&b, n.Type)
 
 	return b.String()
