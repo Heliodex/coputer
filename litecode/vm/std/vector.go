@@ -1,6 +1,7 @@
 package std
 
 import (
+	"fmt"
 	"math"
 
 	. "github.com/Heliodex/coputer/litecode/types"
@@ -27,10 +28,17 @@ var Libvector = NewLib([]Function{
 	"zero": VecVal(Vector{0, 0, 0, 0}),
 })
 
+func cross(a, b Vector) Vector {
+	return Vector{a[1]*b[2] - a[2]*b[1], a[2]*b[0] - a[0]*b[2], a[0]*b[1] - a[1]*b[0]}
+}
+
+func mag(v Vector) float32 {
+	return f32Sqrt(v[0]*v[0] + v[1]*v[1] + v[2]*v[2] + v[3]*v[3])
+}
+
 func angle(a, b, axis Vector) float64 {
-	// cross(a, b)
-	c := Vector{a[1]*b[2] - a[2]*b[1], a[2]*b[0] - a[0]*b[2], a[0]*b[1] - a[1]*b[0]}
-	sinA := f32Sqrt(c[0]*c[0] + c[1]*c[1] + c[2]*c[2])
+	c := cross(a, b)
+	sinA := mag(c)
 	// dot(a, b)
 	cosA := a[0]*b[0] + a[1]*b[1] + a[2]*b[2]
 	angle := math.Atan2(float64(sinA), float64(cosA))
@@ -55,16 +63,8 @@ func clamp(v, minv, maxv float32) float32 {
 	return v
 }
 
-func cross(a, b Vector) Vector {
-	return Vector{a[1]*b[2] - a[2]*b[1], a[2]*b[0] - a[0]*b[2], a[0]*b[1] - a[1]*b[0]}
-}
-
 func dot(a, b Vector) float32 {
 	return a[0]*b[0] + a[1]*b[1] + a[2]*b[2] + a[3]*b[3]
-}
-
-func mag(v Vector) float32 {
-	return f32Sqrt(v[0]*v[0] + v[1]*v[1] + v[2]*v[2] + v[3]*v[3])
 }
 
 func sign(v float32) float32 {
@@ -102,15 +102,10 @@ func vector_clamp(args Args) (r []Val, err error) {
 	v := args.GetVector()
 	vmin, vmax := args.GetVector(), args.GetVector()
 
-	if vmin[0] > vmax[0] {
-		// return nil, errors.New("max.x must be greater than or equal to min.x")
-		vmin[0], vmax[0] = vmax[0], vmin[0]
-	} else if vmin[1] > vmax[1] {
-		// return nil, errors.New("max.y must be greater than or equal to min.y")
-		vmin[1], vmax[1] = vmax[1], vmin[1]
-	} else if vmin[2] > vmax[2] {
-		// return nil, errors.New("max.z must be greater than or equal to min.z")
-		vmin[2], vmax[2] = vmax[2], vmin[2]
+	for i, axis := range "xyz" {
+		if !(vmin[i] <= vmax[i]) { // also true for nan
+			return nil, args.invalidArg(3, fmt.Sprintf("max.%c must be greater than or equal to min.%c", axis, axis))
+		}
 	}
 
 	return args.Rets(VecVal(Vector{
@@ -124,7 +119,7 @@ func vector_clamp(args Args) (r []Val, err error) {
 func vector_create(args Args) (r []Val, err error) {
 	x := float32(args.GetNumber())
 	y := float32(args.GetNumber())
-	z := float32(args.GetNumber())
+	z := float32(args.GetNumber(0))
 
 	var w float32
 
@@ -160,14 +155,15 @@ func vector_magnitude(args Args) (r []Val, err error) {
 }
 
 func vector_max(args Args) (r []Val, err error) {
-	first := args.GetVector()
-	result := Vector{first[0], first[1], first[2], first[3]}
+	result := args.GetVector()
 
 	for range len(args.List) - 1 {
 		b := args.GetVector()
 
 		for i, v := range b {
-			result[i] = max(result[i], v)
+			if v > result[i] {
+				result[i] = v
+			}
 		}
 	}
 
@@ -175,14 +171,15 @@ func vector_max(args Args) (r []Val, err error) {
 }
 
 func vector_min(args Args) (r []Val, err error) {
-	first := args.GetVector()
-	result := Vector{first[0], first[1], first[2], first[3]}
+	result := args.GetVector()
 
 	for range len(args.List) - 1 {
 		b := args.GetVector()
 
 		for i, v := range b {
-			result[i] = min(result[i], v)
+			if v < result[i] {
+				result[i] = v
+			}
 		}
 	}
 
