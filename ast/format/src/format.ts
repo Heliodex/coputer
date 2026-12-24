@@ -2,7 +2,8 @@ import { spawn } from "node:child_process"
 
 export function format(tool: string, content: string): Promise<string> {
 	return new Promise((resolve, reject) => {
-		const proc = spawn(tool, ["input"])
+		// Without arguments, the formatter reads from stdin and writes to stdout
+		const proc = spawn(tool)
 		const out: Buffer[] = []
 		const err: Buffer[] = []
 

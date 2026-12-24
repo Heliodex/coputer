@@ -20,12 +20,6 @@
 		"pack": "bunx vsce package"
 	},
 	"contributes": {
-		"commands": [
-			{
-				"command": "coputer.helloWorld",
-				"title": "Hello World"
-			}
-		],
 		"languages": [
 			{
 				"id": "luau",
@@ -86,7 +80,7 @@
 			"properties": {
 				"coputer.tools.path": {
 					"type": "string",
-					"description": "Path to the Coputer tools executable."
+					"description": "Path to the Luau formatter, built by running `go build -o coputer-format ./parse` in the ast directory."
 				}
 			}
 		}
