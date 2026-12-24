@@ -43,21 +43,6 @@ var (
 	errTooComplex = errors.New("pattern too complex")
 )
 
-// enter counts a nested match, which bounds the recursion. Every successful call is paired with a leave.
-func (caps *captures) enter() error {
-	if caps.depth == max_depth {
-		return errTooComplex
-	}
-
-	caps.depth++
-
-	return nil
-}
-
-func (caps *captures) leave() {
-	caps.depth--
-}
-
 func captureToClose(caps *captures) (int, error) {
 	for level := caps.level - 1; level >= 0; level-- {
 		// fmt.Println(" cap level", level, caps.captures, caps.captures[level])
@@ -318,11 +303,11 @@ func singlematch(s, p string, si, pi, epi int) bool {
 }
 
 func maxExpand(s, p string, si, pi, epi int, caps *captures) (res int, err error) {
-	if err = caps.enter(); err != nil {
-		return
-	}
+	caps.depth++
 
-	defer caps.leave()
+	defer func() {
+		caps.depth--
+	}()
 
 	var i int // counts maximum expand for item
 
@@ -353,11 +338,11 @@ func maxExpand(s, p string, si, pi, epi int, caps *captures) (res int, err error
 }
 
 func minExpand(s, p string, si, pi, epi int, caps *captures) (res int, err error) {
-	if err = caps.enter(); err != nil {
-		return
-	}
+	caps.depth++
 
-	defer caps.leave()
+	defer func() {
+		caps.depth--
+	}()
 
 	c, lit := literalItem(p, pi)
 
@@ -493,7 +478,12 @@ func defaultCase(s, p string, si, pi int, caps *captures) (cont bool, si2, pi2 i
 	return optSuffix(s, p, si, pi, epi, caps)
 }
 
+// matchItems matches the pattern from pi against the string from si, returning the end of the match or -1 if there is none.
 func matchItems(s, p string, si, pi int, caps *captures) (si2 int, err error) {
+	if caps.depth > max_depth { // bounds the recursion
+		return 0, errTooComplex
+	}
+
 	// dlog("MATCHPOS", s, p, si, pis)
 
 	// depth++
@@ -659,14 +649,12 @@ func matchItems(s, p string, si, pi int, caps *captures) (si2 int, err error) {
 	return si, nil
 }
 
-// matchPos matches the pattern from pi against the string from si, returning the end of the match or -1 if there is none.
+// matchPos is matchItems nested one level deeper. It is small enough to be inlined.
 func matchPos(s, p string, si, pi int, caps *captures) (si2 int, err error) {
-	if err = caps.enter(); err != nil {
-		return
-	}
+	caps.depth++
 
 	si2, err = matchItems(s, p, si, pi, caps)
-	caps.leave()
+	caps.depth--
 
 	return
 }
