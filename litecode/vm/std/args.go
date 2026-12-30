@@ -37,7 +37,7 @@ func args_web(args Args) (r []Val, err error) {
 
 	bb := Buffer(pargs.Body)
 	webargs := &Table{
-		Hash: {
+		Hash: map[Val]Val{
 			Str("url"): TableVal({
 				Hash: {
 					Str("rawpath"): Str(pargs.Url.Rawpath),

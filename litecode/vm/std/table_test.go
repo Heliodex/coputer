@@ -87,8 +87,8 @@ func BenchmarkTableCreate(b *testing.B) {
 	const n = 1 << 20
 
 	args := Args{
-		Co: {},
-		List: {Num(n), Num(0)},
+		Co: &Coroutine{},
+		List: []Val{Num(n), Num(0)},
 	}
 
 	for b.Loop() {

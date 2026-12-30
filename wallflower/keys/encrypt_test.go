@@ -22,7 +22,7 @@ func testPeer(t *testing.T, sks string, alts int) ThisPeer {
 
 	p := ThisPeer{
 		Pk: kp.Pk,
-		MainAddr: {1},
+		MainAddr: Address{1},
 		Kp: kp,
 	}
 

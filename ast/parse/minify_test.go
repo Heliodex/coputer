@@ -5,6 +5,8 @@ import (
 	"os"
 	"strings"
 	"testing"
+
+	"github.com/Heliodex/coputer/ast/lex"
 )
 
 // MinifiedOutSuffix is appended to a formatting test's name to get the file containing its expected minified output.
@@ -112,31 +114,31 @@ func TestMinifyDeclareNodes(t *testing.T) {
 		const expected string = "declare function foo<T>(a:number,...:string):(string,number)"
 
 		node := AstStatDeclareFunction{
-			NodeLoc: {},
+			NodeLoc: &NodeLoc{},
 			Name: "foo",
-			Generics: {
+			Generics: []AstGenericType{
 				{
-					NodeLoc: {},
+					NodeLoc: &NodeLoc{},
 					Name: "T",
 				},
 			},
-			Params: {
-				Types: {ref("number")},
+			Params: AstTypeList{
+				Types: []AstType{ref("number")},
 				TailType: pack(AstTypePackVariadic{
-					NodeLoc: {},
+					NodeLoc: &NodeLoc{},
 					VariadicType: ref("string"),
 				}),
 			},
-			ParamNames: {
+			ParamNames: []AstArgumentName{
 				{
 					Name: "a",
 				},
 			},
 			Vararg: true,
 			RetTypes: AstTypePackExplicit{
-				NodeLoc: {},
-				Types: {
-					Types: {ref("string"), ref("number")},
+				NodeLoc: &NodeLoc{},
+				Types: AstTypeList{
+					Types: []AstType{ref("string"), ref("number")},
 				},
 			},
 		}
@@ -150,41 +152,41 @@ func TestMinifyDeclareNodes(t *testing.T) {
 
 		super := "Bar"
 		node := AstStatDeclareExternType{
-			NodeLoc: {},
+			NodeLoc: &NodeLoc{},
 			Name: "Foo",
 			SuperName: &super,
-			Props: {
+			Props: []AstDeclaredExternTypeProperty{
 				{
-					Name: {
+					Name: lex.AstName{
 						Value: "prop",
 					},
 					Ty: ref("number"),
 				},
 				{
-					Name: {
+					Name: lex.AstName{
 						Value: "method",
 					},
 					IsMethod: true,
 					Ty: AstTypeFunction{
-						NodeLoc: {},
-						ArgTypes: {
-							Types: {ref("number")},
+						NodeLoc: &NodeLoc{},
+						ArgTypes: AstTypeList{
+							Types: []AstType{ref("number")},
 						},
-						ArgNames: {
+						ArgNames: []*AstArgumentName{
 							{
 								Name: "foo",
 							},
 						},
 						ReturnTypes: AstTypePackExplicit{
-							NodeLoc: {},
-							Types: {
-								Types: {ref("string")},
+							NodeLoc: &NodeLoc{},
+							Types: AstTypeList{
+								Types: []AstType{ref("string")},
 							},
 						},
 					},
 				},
 			},
-			Indexer: {
+			Indexer: &AstTableIndexer{
 				IndexType: ref("string"),
 				ResultType: ref("number"),
 				Access: "ReadWrite",
@@ -199,7 +201,7 @@ func TestMinifyDeclareNodes(t *testing.T) {
 		const expected string = "declare x:number"
 
 		node := AstStatDeclareGlobal{
-			NodeLoc: {},
+			NodeLoc: &NodeLoc{},
 			Name: "x",
 			Type: ref("number"),
 		}
@@ -213,10 +215,10 @@ func TestMinifyDeclareNodes(t *testing.T) {
 
 		name := "deprecated"
 		node := AstAttr{
-			NodeLoc: {},
-			Args: {
+			NodeLoc: &NodeLoc{},
+			Args: []AstExpr{
 				AstExprConstantString{
-					NodeLoc: {},
+					NodeLoc: &NodeLoc{},
 					Value: "use",
 				},
 			},
