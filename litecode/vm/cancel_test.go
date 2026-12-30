@@ -54,10 +54,10 @@ func TestConcurrent(t *testing.T) {
 func TestPanic(t *testing.T) {
 	co := Coroutine{
 		YieldChan: make(chan internal.Yield, 1),
+		Function: fn(func(*Coroutine, ...Val) ([]Val, error) {
+			panic("oh no")
+		}),
 	}
-	co.Function = fn(func(*Coroutine, ...Val) ([]Val, error) {
-		panic("oh no")
-	})
 
 	if _, err := co.Resume(); err == nil || err.Error() != "internal error: oh no" {
 		t.Errorf("expected internal error, got %v", err)

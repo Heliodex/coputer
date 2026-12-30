@@ -13,14 +13,14 @@ var (
 // BenchmarkListKeyFloat measures the check every number-keyed table access runs to decide whether the key is a list index.
 func BenchmarkListKeyFloat(b *testing.B) {
 	for i := 0; b.Loop(); {
-		i = i%1024 + 1
+		i = i%1_024 + 1
 		_, keySink = listKeyFloat(float64(i))
 	}
 }
 
 func BenchmarkListKeyNum(b *testing.B) {
 	for i := 0; b.Loop(); {
-		i = i%1024 + 1
+		i = i%1_024 + 1
 		_, keySink = listKey(Num(float64(i)))
 	}
 }
@@ -52,7 +52,7 @@ func BenchmarkTableIterHash(b *testing.B) {
 // BenchmarkTableIterList measures a full walk of the list part, which pairs/next and generic-for rely on.
 func BenchmarkTableIterList(b *testing.B) {
 	t := &Table{
-		List: make([]Val, 1024),
+		List: make([]Val, 1_024),
 	}
 
 	for i := range t.List {

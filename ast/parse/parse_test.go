@@ -15,7 +15,7 @@ func getAST(t *testing.T, filename string) Result {
 		t.Fatal("error reading test file:", err)
 	}
 
-	ok, res := Parse(string(content), Options{})
+	ok, res := Parse(string(content), {})
 	if !ok {
 		t.Fatal("error parsing file:", res.Errors)
 	}
@@ -44,24 +44,22 @@ func TestAST(t *testing.T) {
 		t.Log(" -- Testing", name, "--")
 
 		filename := fmt.Sprintf("../%s/%s", AstDir, name)
-
 		// out, err := LuauAst(filename + Ext)
 		// if err != nil {
-		// 	t.Fatal("error running luau-ast:", err)
+		// t.Fatal("error running luau-ast:", err)
 		// }
 
 		// // Decode the AST
 		// ast, err := DecodeAST(out)
 		// if err != nil {
-		// 	t.Fatal("error decoding AST:", err)
+		// t.Fatal("error decoding AST:", err)
 		// }
 		// o := ast.String()
 		out := getAST(t, filename)
 		o := out.String()
-
 		// write to file
 		// if err = os.WriteFile(filename+".txt", []byte(o), 0o644); err != nil {
-		// 	t.Fatal("error writing output file:", err)
+		// t.Fatal("error writing output file:", err)
 		// }
 		ogb, err := os.ReadFile(filename + ".txt")
 		if err != nil {

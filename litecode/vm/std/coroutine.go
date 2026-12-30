@@ -13,7 +13,7 @@ const resumeDepth = 100
 
 var (
 	errClosed = errors.New("coroutine closed")
-	Libcoroutine = NewLib([]Function{
+	Libcoroutine = NewLib({
 		MakeFn("close", coroutine_close),
 		MakeFn("create", coroutine_create),
 		MakeFn("isyieldable", coroutine_isyieldable),
@@ -42,10 +42,9 @@ func coroutine_yield(args Args) (r []Val, err error) {
 	}
 
 	// fmt.Println("C.Y yielding")
-	co.YieldChan <- internal.Yield{
+	co.YieldChan <- {
 		Rets: args.List,
 	}
-
 	// fmt.Println("C.Y yielded", "waiting for resume")
 	r = <-co.ResumeChan
 
@@ -59,7 +58,7 @@ func coroutine_yield(args Args) (r []Val, err error) {
 
 func newCoroutine(body Function, currentCo *Coroutine) *Coroutine {
 	// first time i actually ran into the channel axiom issues
-	return &Coroutine{
+	return {
 		Function: body,
 		Filepath: currentCo.Filepath,
 		Dbgpath: currentCo.Dbgpath,
@@ -75,7 +74,6 @@ func coroutine_create(args Args) (r []Val, err error) {
 }
 
 // ngl this might be the easiest library yet (or at least because most of its functionality is coroutines in the main file instead of here)
-
 func statusName(co *Coroutine) string {
 	switch co.Status {
 	case internal.CoNotStarted, internal.CoSuspended:

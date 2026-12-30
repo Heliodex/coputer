@@ -13,7 +13,7 @@ var nextSink []Val
 func BenchmarkMul128(b *testing.B) {
 	const (
 		x = 100
-		y = 0x11111111_11111111
+		y = 0x1111_1111_1111_1111
 	)
 
 	for b.Loop() {
@@ -24,7 +24,7 @@ func BenchmarkMul128(b *testing.B) {
 func BenchmarkMul128hi(b *testing.B) {
 	const (
 		x = 100
-		y = 0x11111111_11111111
+		y = 0x1111_1111_1111_1111
 	)
 
 	for b.Loop() {
@@ -35,8 +35,8 @@ func BenchmarkMul128hi(b *testing.B) {
 func BenchmarkMul192hi(b *testing.B) {
 	const (
 		xhi = 100
-		xlo = 0x11111111_11111111
-		y = 0x22222222_22222222
+		xlo = 0x1111_1111_1111_1111
+		y = 0x2222_2222_2222_2222
 	)
 
 	for b.Loop() {
@@ -55,9 +55,9 @@ func BenchmarkNextFirst(b *testing.B) {
 	}
 
 	args := Args{
-		Co: &Coroutine{},
+		Co: {},
 		Name: "next",
-		List: []Val{TableVal(t), NilVal},
+		List: {TableVal(t), NilVal},
 	}
 
 	for b.Loop() {
@@ -83,9 +83,9 @@ func BenchmarkNextHash(b *testing.B) {
 	}
 
 	args := Args{
-		Co: &Coroutine{},
+		Co: {},
 		Name: "next",
-		List: []Val{TableVal(t), Str("128")},
+		List: {TableVal(t), Str("128")},
 	}
 
 	for b.Loop() {
@@ -111,9 +111,9 @@ func BenchmarkNextLast(b *testing.B) {
 	}
 
 	args := Args{
-		Co: &Coroutine{},
+		Co: {},
 		Name: "next",
-		List: []Val{TableVal(t), Num(256)},
+		List: {TableVal(t), Num(256)},
 	}
 
 	for b.Loop() {
@@ -129,7 +129,7 @@ func BenchmarkNextLast(b *testing.B) {
 }
 
 func BenchmarkNum2Str1(b *testing.B) {
-	for n := float64(1234567890123456789); b.Loop(); {
+	for n := float64(1_234_567_890_123_456_789); b.Loop(); {
 		num2str(n)
 	}
 }
@@ -148,17 +148,17 @@ func BenchmarkNum2Str3(b *testing.B) {
 
 func BenchmarkSchubfach1(b *testing.B) {
 	for b.Loop() {
-		schubfach(1230, 2163113714887186)
+		schubfach(1_230, 2_163_113_714_887_186)
 	}
 }
 
 func TestMul128(t *testing.T) {
 	const (
 		x = 100
-		y = 0x11111111_11111111
+		y = 0x1111_1111_1111_1111
 	)
 
-	if rx, ry := mul128(x, y); rx != 6 || ry != 0xaaaaaaaa_aaaaaaa4 {
+	if rx, ry := mul128(x, y); rx != 6 || ry != 0xaaaa_aaaa_aaaa_aaa4 {
 		t.Fatalf("mul128 failed, got %x, %x", rx, ry)
 	}
 }
@@ -166,11 +166,11 @@ func TestMul128(t *testing.T) {
 func TestMul192(t *testing.T) {
 	const (
 		xhi = 100
-		xlo = 0x11111111_11111111
-		y = 0x22222222_22222222
+		xlo = 0x1111_1111_1111_1111
+		y = 0x2222_2222_2222_2222
 	)
 
-	if rx, ry := mul192hi(xhi, xlo, y); rx != 0xd || ry != 0x579be024_68acf128 {
+	if rx, ry := mul192hi(xhi, xlo, y); rx != 0xd || ry != 0x579b_e024_68ac_f128 {
 		t.Fatalf("mul128 failed, got %x, %x", rx, ry)
 	}
 }

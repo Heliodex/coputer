@@ -4,7 +4,6 @@ var (
 	// NilVal is the Luau nil value.
 	NilVal Val
 	falseKind = new(byte)
-
 	// This file is the single accessor layer for Val. All code that reads or writes a value's underlying Go representation goes through here, so the concrete representation of Val can change without touching call sites.
 
 	// Markers for value kinds that have no payload to box. The same pointer is shared by every value of that kind, so a pointer compare identifies it and struct equality still compares by value.
@@ -83,33 +82,33 @@ func AsVector(v Val) (Vector, bool) {
 // Bool returns a boolean value.
 func Bool(b bool) Val {
 	if b {
-		return Val{
+		return {
 			Ref: trueKind,
 		}
 	}
 
-	return Val{
+	return {
 		Ref: falseKind,
 	}
 }
 
 // BufVal returns a buffer value.
 func BufVal(b *Buffer) Val {
-	return Val{
+	return {
 		Ref: b,
 	}
 }
 
 // CoVal returns a coroutine value.
 func CoVal(c *Coroutine) Val {
-	return Val{
+	return {
 		Ref: c,
 	}
 }
 
 // FnVal returns a function value.
 func FnVal(f Function) Val {
-	return Val{
+	return {
 		Ref: f,
 	}
 }
@@ -215,7 +214,7 @@ func MustVector(v Val) Vector {
 
 // Num returns a number value.
 func Num(f float64) Val {
-	return Val{
+	return {
 		Num: f,
 		Ref: numKind,
 	}
@@ -223,28 +222,28 @@ func Num(f float64) Val {
 
 // ObjVal returns an opaque object as a value. It is only for values passed between VM internals, never for Luau code.
 func ObjVal(x any) Val {
-	return Val{
+	return {
 		Ref: x,
 	}
 }
 
 // Str returns a string value.
 func Str(s string) Val {
-	return Val{
+	return {
 		Ref: s,
 	}
 }
 
 // TableVal returns a table value.
 func TableVal(t *Table) Val {
-	return Val{
+	return {
 		Ref: t,
 	}
 }
 
 // VecVal returns a vector value.
 func VecVal(v Vector) Val {
-	return Val{
+	return {
 		Ref: v,
 	}
 }

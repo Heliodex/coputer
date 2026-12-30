@@ -4,14 +4,15 @@ import (
 	"errors"
 	"unicode/utf8"
 
-	. "github.com/Heliodex/coputer/litecode/types"
 	"golang.org/x/text/unicode/norm"
+
+	. "github.com/Heliodex/coputer/litecode/types"
 )
 
 var (
 	errInvalidUTF8 = errors.New("invalid UTF-8 code")
 	codesIter = MakeFn("codes", iter_aux)
-	Libutf8 = NewLib([]Function{
+	Libutf8 = NewLib({
 		MakeFn("char", utf8_char),
 		MakeFn("codes", utf8_codes),
 		MakeFn("codepoint", utf8_codepoint),
@@ -20,7 +21,7 @@ var (
 		// MakeFn("graphemes", utf8_graphemes), // we can't actually test this, mainly due to the fact it... doesn't exist in the reference implementation..?
 		MakeFn("nfcnormalize", utf8_nfcnormalize), // these are also untestable but they're so trivial here
 		MakeFn("nfdnormalize", utf8_nfdnormalize),
-	}, map[string]Val{"charpattern": Str("[\x00-\x7F\xC2-\xF4][\x80-\xBF]*")})
+	}, map[string]Val{"charpattern": Str("[\x00-\x7f\xc2-\xf4][\x80-\xbf]*")})
 )
 
 // decode reads the character at i, returning the index after it.
@@ -70,9 +71,9 @@ func utf8_char(args Args) (r []Val, err error) {
 		switch {
 		case c < 0 || c > utf8.MaxRune:
 			return nil, args.invalidArg(i+1, "value out of range")
-		case 0xD800 <= c && c <= 0xDFFF:
+		case 0xd800 <= c && c <= 0xdfff:
 			// surrogates can be encoded, even though they are not valid and Go replaces them
-			bs = append(bs, 0xE0|byte(c>>12), 0x80|byte(c>>6&0x3F), 0x80|byte(c&0x3F))
+			bs = append(bs, 0xe0|byte(c>>12), 0x80|byte(c>>6&0x3f), 0x80|byte(c&0x3f))
 		default:
 			bs = utf8.AppendRune(bs, rune(c))
 		}
@@ -88,9 +89,8 @@ func utf8_codes(args Args) (r []Val, err error) {
 }
 
 // func utf8_graphemes(args Args) (r Rets, err error) {
-// 	panic("not implemented")
+// panic("not implemented")
 // }
-
 func utf8_nfcnormalize(args Args) (r []Val, err error) {
 	s := args.GetString()
 

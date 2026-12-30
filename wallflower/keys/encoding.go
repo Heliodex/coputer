@@ -1,7 +1,6 @@
 package keys
 
 // base(d) on eknkc/basex
-
 import (
 	"errors"
 	"fmt"
@@ -70,7 +69,7 @@ func decodeKey(k []byte, key string, sectionLength int) error {
 // Takes a string representation of a public key and returns the byte representation of it
 func DecodePKNoPrefix(key string) (pk PK, err error) {
 	if err = decodeKey(pk[:], key, pkSectionLength); err != nil {
-		return PK{}, err
+		return {}, err
 	}
 
 	return
@@ -79,7 +78,7 @@ func DecodePKNoPrefix(key string) (pk PK, err error) {
 func DecodePK(key string) (PK, error) {
 	k, ok := strings.CutPrefix(key, PubStart)
 	if !ok {
-		return PK{}, errInvalidKeyType
+		return {}, errInvalidKeyType
 	}
 
 	return DecodePKNoPrefix(k)
@@ -88,7 +87,7 @@ func DecodePK(key string) (PK, error) {
 // Takes a string representation of a secret key and returns the byte representation of it
 func DecodeSKNoPrefix(key string) (sk SK, err error) {
 	if err = decodeKey(sk[:], key, skSectionLength); err != nil {
-		return SK{}, err
+		return {}, err
 	}
 
 	return
@@ -97,7 +96,7 @@ func DecodeSKNoPrefix(key string) (sk SK, err error) {
 func DecodeSK(key string) (SK, error) {
 	k, ok := strings.CutPrefix(key, SecStart)
 	if !ok {
-		return SK{}, errInvalidKeyType
+		return {}, errInvalidKeyType
 	}
 
 	return DecodeSKNoPrefix(k)
@@ -132,16 +131,16 @@ func encodeKey(k []byte, sectionLength int) string {
 	return strings.Join(sections, "-")
 }
 
-func (pk PK) EncodeNoPrefix() string {
-	return encodeKey(pk[:], pkSectionLength)
+func (p PK) EncodeNoPrefix() string {
+	return encodeKey(p[:], pkSectionLength)
 }
 
 // Takes a public key and returns a string representation of it using a custom alphabet
-func (pk PK) Encode() string {
-	return PubStart + pk.EncodeNoPrefix()
+func (p PK) Encode() string {
+	return PubStart + p.EncodeNoPrefix()
 }
 
 // Takes a secret key and returns a string representation of it using a custom alphabet
-func (sk SK) Encode() string {
-	return SecStart + encodeKey(sk[:], skSectionLength)
+func (s SK) Encode() string {
+	return SecStart + encodeKey(s[:], skSectionLength)
 }

@@ -55,13 +55,13 @@ func TestFormatting(t *testing.T) {
 		t.Log(" -- Testing", name, "--")
 
 		filename := fmt.Sprintf("../%s/%s", FormattingDir, name)
-		content, err := os.ReadFile(filename + Ext)
 
+		content, err := os.ReadFile(filename + Ext)
 		if err != nil {
 			t.Fatal("error reading test file:", err)
 		}
 
-		ok, res := Parse(string(content), Options{})
+		ok, res := Parse(string(content), {})
 		if !ok {
 			t.Errorf("%s: error parsing file: %v", name, res.Errors)
 			continue
@@ -69,8 +69,8 @@ func TestFormatting(t *testing.T) {
 
 		// formatted files are expected to end with a newline
 		got := formatAST(res).Root.Source() + "\n"
-		expectedBytes, err := os.ReadFile(filename + FormattingOutSuffix + Ext)
 
+		expectedBytes, err := os.ReadFile(filename + FormattingOutSuffix + Ext)
 		if err != nil {
 			t.Fatal("error reading expected output:", err)
 		}
@@ -80,7 +80,7 @@ func TestFormatting(t *testing.T) {
 		}
 
 		// the expected output should itself be valid Luau
-		if ok, res := Parse(got, Options{}); !ok {
+		if ok, res := Parse(got, {}); !ok {
 			t.Errorf("%s: formatted output failed to parse: %v", name, res.Errors)
 		}
 	}
@@ -105,14 +105,14 @@ func TestFormattingIdempotent(t *testing.T) {
 		t.Log(" -- Testing", name, "--")
 
 		filename := fmt.Sprintf("../%s/%s%s", FormattingDir, name, FormattingOutSuffix)
-		content, err := os.ReadFile(filename + Ext)
 
+		content, err := os.ReadFile(filename + Ext)
 		if err != nil {
 			t.Fatal("error reading formatted file:", err)
 		}
 
 		expected := strings.ReplaceAll(string(content), "\r\n", "\n")
-		ok, res := Parse(expected, Options{})
+		ok, res := Parse(expected, {})
 
 		if !ok {
 			t.Errorf("%s: error parsing formatted file: %v", name, res.Errors)

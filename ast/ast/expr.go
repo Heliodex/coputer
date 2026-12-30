@@ -168,23 +168,23 @@ func (a AstAttr) String() string {
 	return a.describe(describeField("Name", a.Name))
 }
 
-func (n AstExprBinary) String() string {
-	return n.describe(describeField("Op", n.Op), describeNodes("Left", n.Left), describeNodes("Right", n.Right))
+func (b AstExprBinary) String() string {
+	return b.describe(describeField("Op", b.Op), describeNodes("Left", b.Left), describeNodes("Right", b.Right))
 }
 
-func (n AstExprCall) String() string {
-	return n.describe(describeNodes("Func", n.Func), describeNodes("Args", n.Args...), describeField("Self", n.Self), describeField("ArgLocation", n.ArgLocation))
+func (c AstExprCall) String() string {
+	return c.describe(describeNodes("Func", c.Func), describeNodes("Args", c.Args...), describeField("Self", c.Self), describeField("ArgLocation", c.ArgLocation))
 }
 
-func (n AstExprConstantBool) Source(int) string {
-	return fmt.Sprint(n.Value)
+func (b AstExprConstantBool) Source(int) string {
+	return fmt.Sprint(b.Value)
 }
 
-func (n AstExprConstantBool) String() string {
-	return n.describe(describeField("Value", n.Value))
+func (b AstExprConstantBool) String() string {
+	return b.describe(describeField("Value", b.Value))
 }
 
-func (n AstExprConstantNil) Source(int) string {
+func (AstExprConstantNil) Source(int) string {
 	return "nil" // nil
 }
 
@@ -200,92 +200,92 @@ func (n AstExprConstantNumber) String() string {
 	return n.describe(describeField("Value", fmt.Sprintf("%f", n.Value)))
 }
 
-func (n AstExprConstantString) Source(int) string {
-	return StringToSource(string(n.Value))
+func (s AstExprConstantString) Source(int) string {
+	return StringToSource(string(s.Value))
 }
 
-func (n AstExprConstantString) String() string {
-	return n.describe(describeField("Value", n.Value))
+func (s AstExprConstantString) String() string {
+	return s.describe(describeField("Value", s.Value))
 }
 
-func (n AstExprFunction) String() string {
-	return n.describe(describeNodes("Attributes", n.Attributes...), describeNodes("Generics", n.Generics...), describeNodes("GenericPacks", n.GenericPacks...), describeNodes("Args", n.Args...), describeOptional("ReturnAnnotation", n.ReturnAnnotation), describeField("Vararg", n.Vararg), describeField("VarargLocation", n.VarargLocation), describeNodes("Body", n.Body), describeField("FunctionDepth", n.FunctionDepth), describeField("Debugname", n.Debugname))
+func (f AstExprFunction) String() string {
+	return f.describe(describeNodes("Attributes", f.Attributes...), describeNodes("Generics", f.Generics...), describeNodes("GenericPacks", f.GenericPacks...), describeNodes("Args", f.Args...), describeOptional("ReturnAnnotation", f.ReturnAnnotation), describeField("Vararg", f.Vararg), describeField("VarargLocation", f.VarargLocation), describeNodes("Body", f.Body), describeField("FunctionDepth", f.FunctionDepth), describeField("Debugname", f.Debugname))
 }
 
-func (n AstExprGlobal) Source(int) string {
-	return n.Global
+func (g AstExprGlobal) Source(int) string {
+	return g.Global
 }
 
-func (n AstExprGlobal) String() string {
-	return n.describe(describeField("Global", n.Global))
+func (g AstExprGlobal) String() string {
+	return g.describe(describeField("Global", g.Global))
 }
 
-func (n AstExprGroup) String() string {
-	return n.describe(describeNodes("Expr", n.Expr))
+func (g AstExprGroup) String() string {
+	return g.describe(describeNodes("Expr", g.Expr))
 }
 
-func (n AstExprIfElse) String() string {
-	return n.describe(describeNodes("Condition", n.Condition), describeField("HasThen", n.HasThen), describeNodes("TrueExpr", n.TrueExpr), describeField("HasElse", n.HasElse), describeNodes("FalseExpr", n.FalseExpr))
+func (e AstExprIfElse) String() string {
+	return e.describe(describeNodes("Condition", e.Condition), describeField("HasThen", e.HasThen), describeNodes("TrueExpr", e.TrueExpr), describeField("HasElse", e.HasElse), describeNodes("FalseExpr", e.FalseExpr))
 }
 
-func (n AstExprIndexExpr) String() string {
-	return n.describe(describeNodes("Expr", n.Expr), describeNodes("Index", n.Index))
+func (e AstExprIndexExpr) String() string {
+	return e.describe(describeNodes("Expr", e.Expr), describeNodes("Index", e.Index))
 }
 
 func (n AstExprIndexName) String() string {
 	return n.describe(describeNodes("Expr", n.Expr), describeField("Index", n.Index))
 }
 
-func (n AstExprLocal) Source(int) string {
-	return n.Local.Name
+func (l AstExprLocal) Source(int) string {
+	return l.Local.Name
 }
 
-func (n AstExprLocal) String() string {
-	return n.describe(describeNodes("Local", n.Local))
+func (l AstExprLocal) String() string {
+	return l.describe(describeNodes("Local", l.Local))
 }
 
-func (n AstExprTable) String() string {
-	return n.describe(describeNodes("Items", n.Items...))
+func (t AstExprTable) String() string {
+	return t.describe(describeNodes("Items", t.Items...))
 }
 
-func (n AstExprTypeAssertion) String() string {
-	return n.describe(describeNodes("Expr", n.Expr), describeNodes("Annotation", n.Annotation))
+func (a AstExprTypeAssertion) String() string {
+	return a.describe(describeNodes("Expr", a.Expr), describeNodes("Annotation", a.Annotation))
 }
 
-func (n AstExprUnary) String() string {
-	return n.describe(describeField("Op", n.Op), describeNodes("Expr", n.Expr))
+func (u AstExprUnary) String() string {
+	return u.describe(describeField("Op", u.Op), describeNodes("Expr", u.Expr))
 }
 
-func (n AstExprVarargs) Source(int) string {
+func (AstExprVarargs) Source(int) string {
 	return "..."
 }
 
-func (n AstExprVarargs) String() string {
-	return n.describe()
+func (v AstExprVarargs) String() string {
+	return v.describe()
 }
 
-func (n AstLocal) String() string {
-	return strings.TrimPrefix(describeOptional("LuauType", n.LuauType), "\n") + describeField("Name", n.Name) + "\n" + n.describe()
+func (l AstLocal) String() string {
+	return strings.TrimPrefix(describeOptional("LuauType", l.LuauType), "\n") + describeField("Name", l.Name) + "\n" + l.describe()
 }
 
-func (n AstExprInterpString) String() string {
+func (s AstExprInterpString) String() string {
 	var b strings.Builder
 
-	for _, str := range n.Strings {
+	for _, str := range s.Strings {
 		b.WriteByte('\n')
 		b.WriteString(indentStart(string(str)))
 	}
 
-	return n.describe("\nStrings:", b.String(), describeNodes("Expressions", n.Expressions...))
+	return s.describe("\nStrings:", b.String(), describeNodes("Expressions", s.Expressions...))
 }
 
-func (n AstExprTableItem) String() string {
-	return n.ASTNode.String() + describeField("Kind", n.Kind) + describeOptional("Key", n.Key) + describeNodes("Value", n.Value)
+func (i AstExprTableItem) String() string {
+	return i.ASTNode.String() + describeField("Kind", i.Kind) + describeOptional("Key", i.Key) + describeNodes("Value", i.Value)
 }
 
 // keyword gives the keyword that declares a local.
-func (n AstLocal) keyword() string {
-	if n.IsConst {
+func (l AstLocal) keyword() string {
+	if l.IsConst {
 		return "const "
 	}
 
@@ -305,28 +305,28 @@ func sourceList[T interface {
 	return strings.Join(parts, ", ")
 }
 
-func (n AstExprBinary) Source(indent int) string {
-	return fmt.Sprintf("%s %s %s", n.Left.Source(indent), BinopToSource(n.Op), n.Right.Source(indent))
+func (b AstExprBinary) Source(indent int) string {
+	return fmt.Sprintf("%s %s %s", b.Left.Source(indent), BinopToSource(b.Op), b.Right.Source(indent))
 }
 
-func (n AstExprCall) Source(indent int) string {
-	return n.Func.Source(indent) + "(" + sourceList(n.Args, indent) + ")"
+func (c AstExprCall) Source(indent int) string {
+	return c.Func.Source(indent) + "(" + sourceList(c.Args, indent) + ")"
 }
 
 // sourceRest renders a function from its generics onwards, without the function keyword or attributes.
-func (n AstExprFunction) sourceRest(indent int) string {
-	args := make([]string, 0, len(n.Args)+1)
+func (f AstExprFunction) sourceRest(indent int) string {
+	args := make([]string, 0, len(f.Args)+1)
 
-	for _, arg := range n.Args {
+	for _, arg := range f.Args {
 		args = append(args, arg.Source(indent))
 	}
 
-	if n.Vararg {
+	if f.Vararg {
 		vararg := "..."
 
 		// a variadic type starts with ... too, but it isn't written twice
-		if n.VarargAnnotation.Node != nil {
-			vararg += ": " + strings.TrimPrefix(n.VarargAnnotation.Source(indent), "...")
+		if f.VarargAnnotation.Node != nil {
+			vararg += ": " + strings.TrimPrefix(f.VarargAnnotation.Source(indent), "...")
 		}
 
 		args = append(args, vararg)
@@ -334,29 +334,29 @@ func (n AstExprFunction) sourceRest(indent int) string {
 
 	var ret string
 
-	if n.ReturnAnnotation.Node != nil {
-		ret = ": " + n.ReturnAnnotation.Source(indent)
+	if f.ReturnAnnotation.Node != nil {
+		ret = ": " + f.ReturnAnnotation.Source(indent)
 	}
 
-	return fmt.Sprintf("%s(%s)%s\n%s\n%send", sourceGenerics(n.Generics, n.GenericPacks), strings.Join(args, ", "), ret, n.Body.Source(indent+1), IndentSize(indent))
+	return fmt.Sprintf("%s(%s)%s\n%s\n%send", sourceGenerics(f.Generics, f.GenericPacks), strings.Join(args, ", "), ret, f.Body.Source(indent+1), IndentSize(indent))
 }
 
-func (n AstExprFunction) Source(indent int) string {
+func (f AstExprFunction) Source(indent int) string {
 	var b strings.Builder
 
-	for _, attr := range n.Attributes {
+	for _, attr := range f.Attributes {
 		b.WriteString(attr.Source(indent))
 		b.WriteByte(' ')
 	}
 
 	b.WriteString("function")
-	b.WriteString(n.sourceRest(indent))
+	b.WriteString(f.sourceRest(indent))
 
 	return b.String()
 }
 
-func (n AstExprGroup) Source(indent int) string {
-	return "(" + n.Expr.Source(indent) + ")"
+func (g AstExprGroup) Source(indent int) string {
+	return "(" + g.Expr.Source(indent) + ")"
 }
 
 // sourceCondition renders the condition of an if, which can declare a local.
@@ -368,37 +368,36 @@ func sourceCondition(local *AstLocal, condition Child, indent int) string {
 	return local.keyword() + local.Source(indent) + " = " + condition.Source(indent)
 }
 
-func (n AstExprIfElse) Source(indent int) string {
+func (e AstExprIfElse) Source(indent int) string {
 	elseKeyword := "else "
 
-	if _, ok := n.FalseExpr.Node.(AstExprIfElse); ok {
+	if _, ok := e.FalseExpr.Node.(AstExprIfElse); ok {
 		elseKeyword = "else"
 	}
 
-	return fmt.Sprintf("if %s then %s %s%s", sourceCondition(n.ConditionLocal, n.Condition, indent), n.TrueExpr.Source(indent), elseKeyword, n.FalseExpr.Source(indent))
+	return fmt.Sprintf("if %s then %s %s%s", sourceCondition(e.ConditionLocal, e.Condition, indent), e.TrueExpr.Source(indent), elseKeyword, e.FalseExpr.Source(indent))
 }
 
-func (n AstExprIndexExpr) Source(indent int) string {
-	return n.Expr.Source(indent) + "[" + n.Index.Source(indent) + "]"
+func (e AstExprIndexExpr) Source(indent int) string {
+	return e.Expr.Source(indent) + "[" + e.Index.Source(indent) + "]"
 }
 
 func (n AstExprIndexName) Source(indent int) string {
 	return n.Expr.Source(indent) + n.Op + n.Index
 }
 
-func (n AstExprInterpString) Source(indent int) string {
+func (s AstExprInterpString) Source(indent int) string {
 	var b strings.Builder
 
 	b.WriteByte('`')
 
-	for i, part := range n.Strings {
+	for i, part := range s.Strings {
 		b.WriteString(escapeString(string(part), "`{"))
 
-		if i < len(n.Expressions) {
-			expr := n.Expressions[i].Source(indent)
+		if i < len(s.Expressions) {
+			expr := s.Expressions[i].Source(indent)
 
 			b.WriteByte('{')
-
 			// Luau rejects {{ in an interpolated string
 			if expr[0] == '{' {
 				b.WriteByte(' ')
@@ -414,50 +413,50 @@ func (n AstExprInterpString) Source(indent int) string {
 	return b.String()
 }
 
-func (n AstExprTable) Source(indent int) string {
-	if len(n.Items) == 0 {
+func (t AstExprTable) Source(indent int) string {
+	if len(t.Items) == 0 {
 		return "{}"
 	}
 
-	return "{ " + sourceList(n.Items, indent) + " }"
+	return "{ " + sourceList(t.Items, indent) + " }"
 }
 
-func (n AstExprTableItem) Source(indent int) string {
-	value := n.Value.Source(indent)
+func (i AstExprTableItem) Source(indent int) string {
+	value := i.Value.Source(indent)
 
-	if n.Key.Node == nil {
+	if i.Key.Node == nil {
 		return value
 	}
 
-	if key, ok := n.Key.Node.(AstExprConstantString); ok && n.Kind == "record" {
+	if key, ok := i.Key.Node.(AstExprConstantString); ok && i.Kind == "record" {
 		return string(key.Value) + " = " + value
 	}
 
-	return "[" + n.Key.Source(indent) + "] = " + value
+	return "[" + i.Key.Source(indent) + "] = " + value
 }
 
-func (n AstExprTypeAssertion) Source(indent int) string {
-	return n.Expr.Source(indent) + " :: " + n.Annotation.Source(indent)
+func (a AstExprTypeAssertion) Source(indent int) string {
+	return a.Expr.Source(indent) + " :: " + a.Annotation.Source(indent)
 }
 
-func (n AstExprUnary) Source(indent int) string {
-	return UnopToSource(n.Op) + n.Expr.Source(indent)
+func (u AstExprUnary) Source(indent int) string {
+	return UnopToSource(u.Op) + u.Expr.Source(indent)
 }
 
 // Source renders the declaration of a local, with its type when it has one.
-func (n AstLocal) Source(indent int) string {
-	if n.LuauType.Node == nil {
-		return n.Name
+func (l AstLocal) Source(indent int) string {
+	if l.LuauType.Node == nil {
+		return l.Name
 	}
 
-	return n.Name + ": " + n.LuauType.Source(indent)
+	return l.Name + ": " + l.LuauType.Source(indent)
 }
 
 // sourceStat renders a function statement, with its attributes on the lines above it. The keyword is everything written before the name.
-func (n AstExprFunction) sourceStat(keyword, name string, indent int) string {
+func (f AstExprFunction) sourceStat(keyword, name string, indent int) string {
 	var b strings.Builder
 
-	for _, attr := range n.Attributes {
+	for _, attr := range f.Attributes {
 		b.WriteString(IndentSize(indent))
 		b.WriteString(attr.Source(indent))
 		b.WriteByte('\n')
@@ -466,7 +465,7 @@ func (n AstExprFunction) sourceStat(keyword, name string, indent int) string {
 	b.WriteString(IndentSize(indent))
 	b.WriteString(keyword)
 	b.WriteString(name)
-	b.WriteString(n.sourceRest(indent))
+	b.WriteString(f.sourceRest(indent))
 
 	return b.String()
 }

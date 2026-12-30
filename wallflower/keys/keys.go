@@ -25,11 +25,9 @@ type Address [AddressLen]byte
 const (
 	// can be whatever (probably an ipv6 lel)
 	HashSigLen = 32 + box.Overhead
-
 	// fake signatures with encryption
 	// because at the moment, signing with ed25519 with key conversion from curve25519 is a pain, converting from existing curve25519 keys to ed25519 is even worse, and while using ristretto255 for everything would be nice, that would require me rolling my own everything which would actually be not nice, and also I'm pissy that I'd have to use 64-byte private keys with edwards curves
 	// this would kill any competent cryptographer from a mile away lmao
-
 	SignOverhead = box.Overhead
 	chunkEnc = 1<<16 - 1
 	chunkSize = chunkEnc - box.Overhead
@@ -63,7 +61,7 @@ type (
 // DecodeAddrs reads addresses joined together by EncodeAddrs.
 func DecodeAddrs(b []byte) (mainAddr Address, altAddrs []Address, err error) {
 	if len(b) == 0 || len(b)%AddressLen != 0 {
-		return Address{}, nil, fmt.Errorf("invalid addresses length %d", len(b))
+		return {}, nil, fmt.Errorf("invalid addresses length %d", len(b))
 	}
 
 	altAddrs = make([]Address, 0, len(b)/AddressLen-1)
@@ -76,21 +74,21 @@ func DecodeAddrs(b []byte) (mainAddr Address, altAddrs []Address, err error) {
 }
 
 // box returns the public key at its full size, with the leading zeroes that its proof of work guarantees.
-func (pk PK) box() *[32]byte {
+func (p PK) box() *[32]byte {
 	b := new([32]byte)
 
-	copy(b[32-PKSize:], pk[:])
+	copy(b[32-PKSize:], p[:])
 
 	return b
 }
 
-func (pk PK) Verify(sig []byte) (msg []byte, ok bool) {
+func (p PK) Verify(sig []byte) (msg []byte, ok bool) {
 	// decrypt with a sk everyone knows and their pk
-	return box.Open(nil, sig, ZeroNonce, pk.box(), ZeroSK)
+	return box.Open(nil, sig, ZeroNonce, p.box(), ZeroSK)
 }
 
-func (pk PK) VerifyHash(sig HashSig, b []byte) (ok bool) {
-	msg, ok := pk.Verify(sig[:])
+func (p PK) VerifyHash(sig HashSig, b []byte) (ok bool) {
+	msg, ok := p.Verify(sig[:])
 	if !ok {
 		return
 	}
@@ -116,15 +114,15 @@ func (p Peer) Equals(p2 Peer) bool {
 	return p.Pk == p2.Pk && p.MainAddr == p2.MainAddr && slices.Equal(p.AltAddrs, p2.AltAddrs)
 }
 
-func (sk SK) Sign(msg []byte) (sig []byte) {
+func (s SK) Sign(msg []byte) (sig []byte) {
 	// encrypt to a pk everyone knows with our sk
-	return box.Seal(nil, msg, ZeroNonce, ZeroPK, (*[32]byte)(&sk))
+	return box.Seal(nil, msg, ZeroNonce, ZeroPK, (*[32]byte)(&s))
 }
 
-func (sk SK) SignHash(b []byte) (sig HashSig) {
+func (s SK) SignHash(b []byte) (sig HashSig) {
 	hash := sha3.Sum256(b)
 
-	return HashSig(sk.Sign(hash[:]))
+	return HashSig(s.Sign(hash[:]))
 }
 
 func decryptKey(encryptedKey []byte, pk *[32]byte, sk [32]byte) (peerpk PK, addrcount int, ok bool) {
@@ -144,14 +142,14 @@ func Decrypt(kp Keypair, emsg []byte) (from Peer, msg []byte, err error) {
 
 	// Sender pk [29] + Address count [1]
 	if len(emsg) < keyEnc+1 {
-		return Peer{}, nil, fmt.Errorf("message too short (%d)", len(emsg))
+		return {}, nil, fmt.Errorf("message too short (%d)", len(emsg))
 	}
 
 	encryptedKey, ct := emsg[:keyEnc], emsg[keyEnc:]
 	ppk, addrCount, ok := decryptKey(encryptedKey, pk, sk)
 
 	if !ok {
-		return Peer{}, nil, errors.New("key decryption failed")
+		return {}, nil, errors.New("key decryption failed")
 	}
 
 	from.Pk = ppk
@@ -160,7 +158,7 @@ func Decrypt(kp Keypair, emsg []byte) (from Peer, msg []byte, err error) {
 	addrsEnc := addrsSize + box.Overhead
 
 	if len(ct) < addrsEnc {
-		return Peer{}, nil, errors.New("message too short for its addresses")
+		return {}, nil, errors.New("message too short for its addresses")
 	}
 
 	// Addresses [16]...
@@ -168,11 +166,11 @@ func Decrypt(kp Keypair, emsg []byte) (from Peer, msg []byte, err error) {
 	// encrypted [16] with recipient pk
 	addrs, ok := box.Open(nil, encryptedAddrs, ZeroNonce, peerpk, &sk)
 	if !ok {
-		return Peer{}, nil, errors.New("addresses decryption failed")
+		return {}, nil, errors.New("addresses decryption failed")
 	}
 
 	if from.MainAddr, from.AltAddrs, err = DecodeAddrs(addrs); err != nil {
-		return Peer{}, nil, err
+		return {}, nil, err
 	}
 
 	// chunking time
@@ -180,7 +178,7 @@ func Decrypt(kp Keypair, emsg []byte) (from Peer, msg []byte, err error) {
 
 	for chunk := range slices.Chunk(ct, chunkEnc) {
 		if msg, ok = box.Open(msg, chunk, ZeroNonce, peerpk, &sk); !ok {
-			return Peer{}, nil, errors.New("chunk decryption failed")
+			return {}, nil, errors.New("chunk decryption failed")
 		}
 	}
 
@@ -199,7 +197,6 @@ func Decrypt(kp Keypair, emsg []byte) (from Peer, msg []byte, err error) {
 // then the chunks (split message into 60-or-so kb parts)
 // --- Actual message [up to 65519 (chunkSize)]
 // encrypted [16] with recipient pk [total up to 65535 (chunkEnc)]
-
 func encryptKey(p ThisPeer, pk *[32]byte) ([]byte, error) {
 	c := make([]byte, keySize)
 
@@ -217,7 +214,6 @@ func encryptKey(p ThisPeer, pk *[32]byte) ([]byte, error) {
 func (p ThisPeer) Encrypt(msg []byte, to PK) (out []byte, err error) {
 	pk := to.box()
 	sk := [32]byte(p.Kp.Sk)
-
 	// Address count [1] (alternates only)
 	addrCount := len(p.AltAddrs)
 	if addrCount > 255 {
@@ -229,7 +225,6 @@ func (p ThisPeer) Encrypt(msg []byte, to PK) (out []byte, err error) {
 	chunkCount := (len(msg) + chunkSize - 1) / chunkSize
 	chunksEnc := len(msg) + chunkCount*box.Overhead
 	out = make([]byte, 0, keyEnc+addrsEnc+chunksEnc)
-
 	// encryption
 	enc, err := encryptKey(p, pk)
 	if err != nil {
@@ -253,10 +248,13 @@ type HashSig [HashSigLen]byte
 func keypair(pk, sk [32]byte) (kp Keypair, err error) {
 	if pk[0] != 0 || pk[1] != 0 || pk[2] != 0 {
 		// not enough pow
-		return Keypair{}, errors.New("private key maps to an invalid public key")
+		return {}, errors.New("private key maps to an invalid public key")
 	}
 
-	return Keypair{PK(pk[3:]), sk}, nil
+	return {
+		Pk: PK(pk[3:]),
+		Sk: sk,
+	}, nil
 }
 
 func KeyWorker(found chan<- Keypair) {

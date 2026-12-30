@@ -96,7 +96,6 @@ func (t *Table) Len() int {
 // deleteHash removes a key from the hash part of the table.
 func (t *Table) deleteHash(k Val) {
 	delete(t.Hash, k)
-
 	// a cached key order still needs the number to find the removed key's position
 	if t.order != nil && t.order.keys == nil {
 		delete(t.order.refs, k)
@@ -230,14 +229,14 @@ func (t *Table) setHash(k, v Val) {
 
 	if isRef(k) {
 		if t.order == nil {
-			t.order = &keyOrder{}
+			t.order = {}
 		}
 
 		t.order.addRef(k)
 	}
 
 	if t.Hash == nil {
-		t.Hash = map[Val]Val{}
+		t.Hash = {}
 	}
 
 	if t.order != nil && t.order.keys != nil {
@@ -279,7 +278,7 @@ func (o *keyOrder) addUnnumbered(hash map[Val]Val) {
 
 	for k := range hash {
 		if _, ok := o.refs[k]; !ok && isRef(k) {
-			keys = append(keys, orderedKey{
+			keys = append(keys, {
 				k: k,
 				s: fmt.Sprint(k),
 			})
@@ -313,7 +312,7 @@ func (o *keyOrder) newOrderedKey(k Val) orderedKey {
 		s = fmt.Sprint(k.Ref)
 	}
 
-	return orderedKey{
+	return {
 		k: k,
 		s: s,
 	}
@@ -326,7 +325,7 @@ func (t *Table) orderedKeys() []orderedKey {
 	}
 
 	if t.order == nil {
-		t.order = &keyOrder{}
+		t.order = {}
 	}
 
 	o := t.order

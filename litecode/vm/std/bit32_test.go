@@ -22,7 +22,7 @@ func BenchmarkBshift(b *testing.B) {
 }
 
 func TestBit32Errors(t *testing.T) {
-	testErrors(t, []errorCase{
+	testErrors(t, {
 		{Libbit32, "extract", nums(42, -1), "invalid argument #2 to 'extract' (field cannot be negative)"},
 		{
 			Libbit32,

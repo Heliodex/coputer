@@ -48,7 +48,7 @@ func (e *Env) AddFn(f Function) {
 		return
 	}
 
-	*e = Env{
+	*e = {
 		f.Name: FnVal(f),
 	}
 }

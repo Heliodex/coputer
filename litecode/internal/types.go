@@ -43,7 +43,6 @@ type (
 	}
 
 	// simpler compilation, deserialisation, and loading API
-
 	Deserialised struct {
 		MainProto *Proto
 		ProtoList []*Proto

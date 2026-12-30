@@ -6,24 +6,20 @@ import "github.com/Heliodex/coputer/ast/lex"
 type Parser struct {
 	captureComments, storeCstData, semicolonsOnOneLine bool
 	lexer lex.Lexer
-
 	// Current token
 	token_type lex.LexemeType
 	token_location lex.Location
 	token_string *string
 	token_aux *int
 	token_codepoint *uint32
-
 	// Previous token location (for errors/end mismatch)
 	prev_location lex.Location
-
 	// Lookahead token
 	next_type lex.LexemeType
 	next_location lex.Location
 	next_string *string
 	next_codepoint *uint32
 	next_aux *int
-
 	// Confusable tracking
 	suspect_type lex.LexemeType
 	suspect_line uint32
@@ -39,12 +35,10 @@ type Parser struct {
 	cstNodes map[CstKey]CstNode
 	recursionCounter int
 	hotcommentHeader bool
-
 	// Export value syntax state (top-level `export local/function/const`)
 	declaredExportBindings map[string]lex.Location
 	hasModuleReturn bool
 	typeFunctionDepth int
-
 	// The innermost open brace of an interpolated string, as of the current and lookahead tokens
 	token_brace, next_brace *lex.BraceType
 	parseRoot *AstStatBlock

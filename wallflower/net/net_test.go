@@ -8,6 +8,7 @@ import (
 
 	"github.com/Heliodex/coputer/bundle"
 	. "github.com/Heliodex/coputer/litecode/types"
+
 	"github.com/Heliodex/coputer/wallflower/keys"
 )
 
@@ -20,109 +21,109 @@ type ProgramTest[A ProgramArgs, R ProgramRets] struct {
 const testProgramPath = "../../test/programs"
 
 var (
-	webTests = [...]ProgramTest[WebArgs, WebRets]{
+	webTests = [16]ProgramTest[WebArgs, WebRets]{
 		{
-			"web1",
-			WebArgs{
+			Name: "web1",
+			Args: {
 				Url: wurl("/"),
 				Method: "GET",
 			},
-			WebRets{
+			Rets: {
 				StatusCode: 200,
 				Headers: map[string]string{"content-type": "text/plain; charset=utf-8"},
 				Body: []byte("hello GET / world! /"),
 			},
 		},
 		{
-			"web1",
-			WebArgs{
+			Name: "web1",
+			Args: {
 				Url: wurl("/submit?"),
 				Method: "POST",
 			},
-			WebRets{
+			Rets: {
 				StatusCode: 200,
 				Headers: map[string]string{"content-type": "text/plain; charset=utf-8"},
 				Body: []byte("hello POST /submit world! /submit?"),
 			},
 		},
 		{
-			"web2",
-			WebArgs{
+			Name: "web2",
+			Args: {
 				Url: wurl("/"),
 				Method: "POST",
 			},
-			WebRets{
+			Rets: {
 				StatusCode: 405,
 				Headers: map[string]string{"content-type": "text/plain; charset=utf-8"},
 				Body: []byte(http.StatusText(405)),
 			},
 		},
 		{
-			"web2",
-			WebArgs{
+			Name: "web2",
+			Args: {
 				Url: wurl("/"),
 				Method: "GET",
 			},
-			WebRets{
+			Rets: {
 				StatusCode: 200,
 				Headers: map[string]string{"content-type": "text/html; charset=utf-8"},
 				Body: []byte("<h1>WELCOME TO MY WEBSITE</h1>"),
 			},
 		},
 		{
-			"web2",
-			WebArgs{
+			Name: "web2",
+			Args: {
 				Url: wurl("/hello"),
 				Method: "GET",
 			},
-			WebRets{
+			Rets: {
 				StatusCode: 200,
 				Headers: map[string]string{"content-type": "text/html; charset=utf-8"},
 				Body: []byte("<p>hello page</p>"),
 			},
 		},
 		{
-			"web2",
-			WebArgs{
+			Name: "web2",
+			Args: {
 				Url: wurl("/error"),
 				Method: "GET",
 			},
-			WebRets{
+			Rets: {
 				StatusCode: 454,
 				Headers: map[string]string{"content-type": "text/plain; charset=utf-8"},
 				Body: []byte("Error 454"),
 			},
 		},
 		{
-			"web3",
-			WebArgs{
+			Name: "web3",
+			Args: {
 				Url: wurl("/error"),
 				Method: "GET",
 			},
-			WebRets{
+			Rets: {
 				StatusCode: 404,
 				Headers: map[string]string{"content-type": "text/plain; charset=utf-8"},
 				Body: []byte(http.StatusText(404)),
 			},
 		},
 		{
-			"web3",
-			WebArgs{
+			Name: "web3",
+			Args: {
 				Url: wurl("/"),
 				Method: "GET",
 			},
-			WebRets{
+			Rets: {
 				StatusCode: 200,
-				Body: []byte(`Raw query: `),
+				Body: []byte("Raw query: "),
 			},
 		},
 		{
-			"web3",
-			WebArgs{
+			Name: "web3",
+			Args: {
 				Url: wurl("/?a="),
 				Method: "GET",
 			},
-			WebRets{
+			Rets: {
 				StatusCode: 200,
 				Body: []byte(`a =
 - 
@@ -130,12 +131,12 @@ Raw query: a=`),
 			},
 		},
 		{
-			"web3",
-			WebArgs{
+			Name: "web3",
+			Args: {
 				Url: wurl("/?a=b&c=b"),
 				Method: "GET",
 			},
-			WebRets{
+			Rets: {
 				StatusCode: 200,
 				Body: []byte(`a =
 - b
@@ -145,12 +146,12 @@ Raw query: a=b&c=b`),
 			},
 		},
 		{
-			"web3",
-			WebArgs{
+			Name: "web3",
+			Args: {
 				Url: wurl("/?c=b&a=b"),
 				Method: "GET",
 			},
-			WebRets{
+			Rets: {
 				StatusCode: 200,
 				Body: []byte(`a =
 - b
@@ -160,12 +161,12 @@ Raw query: c=b&a=b`),
 			},
 		},
 		{
-			"web3",
-			WebArgs{
+			Name: "web3",
+			Args: {
 				Url: wurl("/?a=b&a=b"),
 				Method: "GET",
 			},
-			WebRets{
+			Rets: {
 				StatusCode: 200,
 				Body: []byte(`a =
 - b
@@ -174,12 +175,12 @@ Raw query: a=b&a=b`),
 			},
 		},
 		{
-			"web3",
-			WebArgs{
+			Name: "web3",
+			Args: {
 				Url: wurl("/?a=c&a=b"),
 				Method: "GET",
 			},
-			WebRets{
+			Rets: {
 				StatusCode: 200,
 				Body: []byte(`a =
 - c
@@ -188,12 +189,12 @@ Raw query: a=c&a=b`),
 			},
 		},
 		{
-			"web3",
-			WebArgs{
+			Name: "web3",
+			Args: {
 				Url: wurl("/?a=b&a=c"),
 				Method: "GET",
 			},
-			WebRets{
+			Rets: {
 				StatusCode: 200,
 				Body: []byte(`a =
 - b
@@ -202,12 +203,12 @@ Raw query: a=b&a=c`),
 			},
 		},
 		{
-			"web3",
-			WebArgs{
+			Name: "web3",
+			Args: {
 				Url: wurl("/?=b&a=c"),
 				Method: "GET",
 			},
-			WebRets{
+			Rets: {
 				StatusCode: 200,
 				Body: []byte(` =
 - b
@@ -217,12 +218,12 @@ Raw query: =b&a=c`),
 			},
 		},
 		{
-			"web3",
-			WebArgs{
+			Name: "web3",
+			Args: {
 				Url: wurl("/?=b&=c"),
 				Method: "GET",
 			},
-			WebRets{
+			Rets: {
 				StatusCode: 200,
 				Body: []byte(` =
 - b
@@ -231,9 +232,8 @@ Raw query: =b&=c`),
 			},
 		},
 	}
-
 	// real secret keys for the purposes of testing
-	sampleKeys = [...]string{
+	sampleKeys = [18]string{
 		"cosec:0aqouiilz3-ynmmxunwx1-7u6e5xppqa-hmz7q8yd3f-5l92e17yos",
 		"cosec:0ot4jpb8z4-iq7yu96m3f-9bh2ze9s7w-m7r7vowu2k-tl8pmbetoz",
 		"cosec:50u4onk3m0-owyszhfou0-5uvrymlofu-brye4mkomo-3vr2cta2sa",
@@ -335,7 +335,7 @@ func wurl(s string) (w WebArgsUrl) {
 		panic(err)
 	}
 
-	return WebArgsUrl{
+	return {
 		Rawpath: url.String(),
 		Path: url.Path,
 		Rawquery: url.RawQuery,

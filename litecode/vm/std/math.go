@@ -27,7 +27,6 @@ var (
 		{-1, 1, 0},
 		{0, -1, -1},
 	}
-
 	// lmathlib.cpp
 	kPerlinHash = [257]uint8{
 		151,
@@ -288,7 +287,7 @@ var (
 		180,
 		151,
 	}
-	Libmath = NewLib([]Function{
+	Libmath = NewLib({
 		MakeFn("abs", math_abs),
 		MakeFn("acos", math_acos),
 		MakeFn("asin", math_asin),
@@ -479,11 +478,10 @@ func math_log(args Args) (r []Val, err error) {
 
 // Deprecated
 // func math_log10(args Args) (r Rets, err error) {
-// 	x := args.GetNumber()
+// x := args.GetNumber()
 
-// 	return Rets{math.Log10(x)}, nil
+// return Rets{math.Log10(x)}, nil
 // }
-
 func math_map(args Args) (r []Val, err error) {
 	x, inmin, inmax, outmin, outmax := args.GetNumber(), args.GetNumber(), args.GetNumber(), args.GetNumber(), args.GetNumber()
 

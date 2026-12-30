@@ -6,9 +6,10 @@ import (
 	"time"
 
 	"github.com/Heliodex/coputer/bundle"
+	"github.com/syncthing/notify"
+
 	"github.com/Heliodex/coputer/wallflower/client"
 	"github.com/Heliodex/coputer/wallflower/net"
-	"github.com/syncthing/notify"
 )
 
 func changed(n *net.Node, path, name string) {
@@ -45,7 +46,6 @@ func watchPath(n *net.Node, path string) {
 
 	// only after starting to watch, so no change is missed in between
 	changed(n, path, name)
-
 	// Batch events: call changed() only if no new events arrive within 100ms
 	var batched <-chan time.Time // blocks forever while nil
 

@@ -32,9 +32,9 @@ type (
 	// Node is an expression, statement, type or type pack.
 	Node interface {
 		GetLocation() Location
-		String() string
 		// Source renders the node as Luau code. The first line of a statement is indented, and the first line of any other node isn't.
 		Source(indent int) string
+		String() string
 	}
 
 	// Child is a node inside another node, decoded as the type it names in the JSON. Its Node is nil when the JSON has null, or nothing, in its place.
@@ -154,12 +154,11 @@ func (l *Location) UnmarshalJSON(data []byte) error {
 	return err
 }
 
-func (nl NodeLoc) GetLocation() Location {
-	return nl.Location
+func (l NodeLoc) GetLocation() Location {
+	return l.Location
 }
 
 // -------------------------------------------------------------------------------- -- LOCATIONS --------------------------------------------------------------------------------
-
 func (p Position) After(op Position) bool {
 	return p.Line > op.Line || p.Line == op.Line && p.Column > op.Column
 }
@@ -185,8 +184,8 @@ func collectBlocks(v reflect.Value, blocks []AstStatBlock) []AstStatBlock {
 			blocks = collectBlocks(v.Index(i), blocks)
 		}
 	case reflect.Struct:
-		for i := range v.NumField() {
-			blocks = collectBlocks(v.Field(i), blocks)
+		for _, field := range v.Fields() {
+			blocks = collectBlocks(field, blocks)
 		}
 
 		if v.Type() == statBlockType {
@@ -199,7 +198,7 @@ func collectBlocks(v reflect.Value, blocks []AstStatBlock) []AstStatBlock {
 
 func DecodeAST(data []byte) (ast AST, err error) {
 	if err := json.Unmarshal(data, &ast); err != nil {
-		return AST{}, fmt.Errorf("unmarshal AST: %w", err)
+		return {}, fmt.Errorf("unmarshal AST: %w", err)
 	}
 
 	blocks := collectBlocks(reflect.ValueOf(ast.Root), nil)
@@ -218,7 +217,6 @@ func DecodeAST(data []byte) (ast AST, err error) {
 }
 
 // -------------------------------------------------------------------------------- -- DECODING --------------------------------------------------------------------------------
-
 func decodeAs[T Node](data []byte) (Node, error) {
 	var n T
 
@@ -233,7 +231,6 @@ func describeField(name string, value any) string {
 }
 
 // -------------------------------------------------------------------------------- -- STRINGS --------------------------------------------------------------------------------
-
 func indentStart(s string) string {
 	return "    " + strings.ReplaceAll(strings.TrimSpace(s), "\n", "\n    ")
 }
@@ -262,16 +259,16 @@ func (c Child) String() string {
 }
 
 // describe renders a node from its type and location, and its rendered fields.
-func (nl NodeLoc) describe(fields ...string) string {
-	return nl.ASTNode.String() + describeField("Location", nl.Location) + strings.Join(fields, "")
+func (l NodeLoc) describe(fields ...string) string {
+	return l.ASTNode.String() + describeField("Location", l.Location) + strings.Join(fields, "")
 }
 
 func (c Comment) String() string {
 	return c.describe()
 }
 
-func (ast AST) String() string {
-	return "Root:\n" + indentStart(ast.Root.String()) + "\n" + describeNodes("Comment Locations", ast.CommentLocations...) + "\n"
+func (a AST) String() string {
+	return "Root:\n" + indentStart(a.Root.String()) + "\n" + describeNodes("Comment Locations", a.CommentLocations...) + "\n"
 }
 
 func (l Location) GetFromSource(source string) (string, error) {
@@ -304,8 +301,8 @@ func (l Location) GetFromSource(source string) (string, error) {
 }
 
 // Source renders the AST as Luau code. Comments are taken from og, the source the AST was made from.
-func (ast AST) Source(og string) (string, error) {
-	for _, c := range ast.CommentLocations {
+func (a AST) Source(og string) (string, error) {
+	for _, c := range a.CommentLocations {
 		source, err := c.Location.GetFromSource(og)
 		if err != nil {
 			return "", fmt.Errorf("get comment source: %w", err)
@@ -314,7 +311,7 @@ func (ast AST) Source(og string) (string, error) {
 		c.source = source
 	}
 
-	return ast.Root.Source(0) + "\n", nil
+	return a.Root.Source(0) + "\n", nil
 }
 
 // describeOptional renders a field holding a node that may not be there.

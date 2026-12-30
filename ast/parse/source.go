@@ -41,13 +41,11 @@ const (
 const (
 	precAssert = 11
 	precFunction = 11
-
 	// Expression precedence levels, mirroring the parser's binding powers. A group can be dropped when its contents bind at least as tightly as the context.
 	precIfElse = 0
 	precPrimary = 12
 	precUnary = 9
 	precUnaryOperand = 8
-
 	// rawNewline stands in for a newline inside a multi-line raw string while a block is indented, so the indentation leaves the string's lines alone. restoreRawNewlines turns it back into a newline at the root. It is not valid UTF-8, so it cannot appear in a valid source or in a valid value.
 	rawNewline = "\xff"
 )
@@ -55,7 +53,6 @@ const (
 var (
 	// splitMultilineLogical, set by -compat, also splits an and or or chain of two or more operators that is already on several lines in the source. Such a chain is split whatever its first operand is.
 	splitMultilineLogical bool
-
 	// splitMultilineTypes, set by -compat, splits a union or intersection that is over several lines in the source, with a leading symbol.
 	splitMultilineTypes bool
 )
@@ -64,48 +61,48 @@ func (n AstArgumentName) Source() string {
 	return n.Name
 }
 
-func (n AstExprConstantBool) Source() string {
-	if n.Value {
+func (b AstExprConstantBool) Source() string {
+	if b.Value {
 		return "true"
 	}
 
 	return "false"
 }
 
-func (n AstExprConstantNil) Source() string {
+func (AstExprConstantNil) Source() string {
 	return "nil"
 }
 
-func (n AstExprGlobal) Source() string {
-	return n.Name
+func (g AstExprGlobal) Source() string {
+	return g.Name
 }
 
-func (n AstExprLocal) Source() string {
-	return n.Local.Name
+func (l AstExprLocal) Source() string {
+	return l.Local.Name
 }
 
-func (n AstExprVarargs) Source() string {
+func (AstExprVarargs) Source() string {
 	return "..."
 }
 
-func (n AstStatBreak) Source() string {
+func (AstStatBreak) Source() string {
 	return "break"
 }
 
-func (n AstStatContinue) Source() string {
+func (AstStatContinue) Source() string {
 	return "continue"
 }
 
-func (n AstTypeOptional) Source() string {
+func (AstTypeOptional) Source() string {
 	return "?"
 }
 
-func (n AstTypePackGeneric) Source() string {
-	return n.GenericName + "..."
+func (g AstTypePackGeneric) Source() string {
+	return g.GenericName + "..."
 }
 
-func (n AstTypeSingletonBool) Source() string {
-	if n.Value {
+func (b AstTypeSingletonBool) Source() string {
+	if b.Value {
 		return "true"
 	}
 
@@ -130,7 +127,7 @@ func asIfElseExpr(expr AstExpr) (AstExprIfElse, bool) {
 		return e, true
 	}
 
-	return AstExprIfElse{}, false
+	return {}, false
 }
 
 func asIfStat(stat AstStat) (*AstStatIf, bool) {
@@ -340,7 +337,7 @@ func sortDirectives(comments []Comment) []Comment {
 			seenTypeCheck = true
 		}
 
-		directives = append(directives, rankedDirective{
+		directives = append(directives, {
 			comment: c,
 			rank: rank,
 		})
@@ -440,11 +437,11 @@ func sourceChainOperands(expr AstExpr, op int) []AstExpr {
 	case AstExprBinary:
 		bin = e
 	default:
-		return []AstExpr{expr}
+		return {expr}
 	}
 
 	if bin.Op != op {
-		return []AstExpr{expr}
+		return {expr}
 	}
 
 	return append(sourceChainOperands(bin.Left, op), bin.Right)
@@ -790,7 +787,7 @@ func sourceStatUnits(stats []AstStat, comments []Comment) []sourceStatUnit {
 
 	// comments after the last statement
 	if ci < len(comments) {
-		units = append(units, sourceStatUnit{
+		units = append(units, {
 			leading: comments[ci:],
 		})
 	}
@@ -804,7 +801,7 @@ func sourceTableItemEnd(item AstExprTableItem) lex.Position {
 		return item.Value.GetLocation().End
 	}
 
-	return lex.Position{}
+	return {}
 }
 
 // sourceTableItemStart returns the position where a table item starts, used to place comments. Item locations are empty, so keyed items use their key and list items their value.
@@ -817,7 +814,7 @@ func sourceTableItemStart(item AstExprTableItem) lex.Position {
 		return item.Value.GetLocation().Begin
 	}
 
-	return lex.Position{}
+	return {}
 }
 
 // sourceTypeStartsInline reports whether a multi-line type should stay on the current line, e.g. a table type's opening brace.
@@ -863,7 +860,7 @@ func sourceTypeTableStart(prop AstTableProp) lex.Position {
 		return prop.GetLocation().Begin
 	}
 
-	return lex.Position{}
+	return {}
 }
 
 // sourceTypeTableEnd returns the position where a prop ends, used to place trailing comments.
@@ -992,7 +989,7 @@ func asExprIndexNameGroup(expr AstExpr) *AstExprIndexName {
 // asMethodCall rewrites a dot-notation call whose first argument repeats the receiver identifier, such as `x.func(x, y)`, into the equivalent method call `x:func(y)`, and reports whether the rewrite applies. Only a plain local or global identifier receiver is rewritten: a receiver that is itself an index or a call would be evaluated twice in the dot form but once as a method, so rewriting it could invoke metamethods a different number of times. An explicit type instantiation, such as `x.func<<T>>(x, y)`, moves onto the method name as `x:func<<T>>(y)`.
 func asMethodCall(n AstExprCall) (AstExprCall, bool) {
 	if n.Self || len(n.Args) == 0 {
-		return AstExprCall{}, false
+		return {}, false
 	}
 
 	var instantiate *AstExprInstantiate
@@ -1010,11 +1007,11 @@ func asMethodCall(n AstExprCall) (AstExprCall, bool) {
 
 	index := asExprIndexNameGroup(funcExpr)
 	if index == nil || index.Op != '.' {
-		return AstExprCall{}, false
+		return {}, false
 	}
 
 	if !sameIdentifier(sourceUnwrapGroup(index.Expr), sourceUnwrapGroup(n.Args[0])) {
-		return AstExprCall{}, false
+		return {}, false
 	}
 
 	index.Op = ':'
@@ -1178,15 +1175,15 @@ func sourceCompoundAssign(target, value AstExpr) (AstStatCompoundAssign, bool) {
 	case AstExprBinary:
 		bin = v
 	default:
-		return AstStatCompoundAssign{}, false
+		return {}, false
 	}
 
 	op, ok := sourceCompoundOp(BinaryOp(bin.Op))
 	if !ok || !sourceSameExpr(target, bin.Left) || !sourceSafeCompoundTarget(target) {
-		return AstStatCompoundAssign{}, false
+		return {}, false
 	}
 
-	return AstStatCompoundAssign{
+	return {
 		Op: op,
 		Var: target,
 		Value: bin.Right,
@@ -1230,11 +1227,11 @@ func writeAnnotation(b *strings.Builder, annotation string) {
 // writeByteEscape writes a decimal escape for value[i], padding it to three digits when the next byte is a digit so that it isn't absorbed into the escape.
 func writeByteEscape(b *strings.Builder, value string, i int) {
 	if i+1 < len(value) && value[i+1] >= '0' && value[i+1] <= '9' {
-		fmt.Fprintf(b, "\\%03d", value[i])
+		fmt.Fprintf(b, `\%03d`, value[i])
 		return
 	}
 
-	fmt.Fprintf(b, "\\%d", value[i])
+	fmt.Fprintf(b, `\%d`, value[i])
 }
 
 // sourceInterpStringPart escapes a raw segment of an interpolated string.
@@ -1243,7 +1240,6 @@ func sourceInterpStringPart(s string) string {
 
 	for i := 0; i < len(s); {
 		ch := s[i]
-
 		// valid UTF-8 sequences are kept as-is, invalid bytes are escaped
 		if ch >= 0x80 {
 			r, size := utf8.DecodeRuneInString(s[i:])
@@ -1268,7 +1264,7 @@ func sourceInterpStringPart(s string) string {
 		case '`':
 			b.WriteString("\\`")
 		case '{':
-			b.WriteString("\\{")
+			b.WriteString(`\{`)
 		case '\n':
 			b.WriteString(`\n`)
 		case '\r':
@@ -1319,7 +1315,6 @@ func sourceString(value string, style QuoteStyle) string {
 
 	for i := 0; i < len(value); {
 		ch := value[i]
-
 		// valid UTF-8 sequences are kept as-is, invalid bytes are escaped
 		if ch >= 0x80 {
 			r, size := utf8.DecodeRuneInString(value[i:])
@@ -1374,24 +1369,23 @@ func sourceString(value string, style QuoteStyle) string {
 	return b.String()
 }
 
-func (n AstExprConstantString) Source() string {
+func (s AstExprConstantString) Source() string {
 	// a raw string stays raw only when its value spans lines, since a quoted string can hold any value. Every other string is quoted.
-	if n.QuoteStyle == QuoteStyle_QuotedRaw && sourceCanSpanLines(n.Value) {
-		return sourceLongStringMarked(n.Value)
+	if s.QuoteStyle == QuoteStyle_QuotedRaw && sourceCanSpanLines(s.Value) {
+		return sourceLongStringMarked(s.Value)
 	}
 
-	return sourceString(n.Value, QuoteStyle_QuotedSimple)
+	return sourceString(s.Value, QuoteStyle_QuotedSimple)
 }
 
-func (n AstTypeSingletonString) Source() string {
-	return sourceString(n.Value, QuoteStyle_QuotedSimple)
+func (s AstTypeSingletonString) Source() string {
+	return sourceString(s.Value, QuoteStyle_QuotedSimple)
 }
 
 // sourceExpr renders expr in a context requiring at least minPrec. When expand is true the expression sits where a bare call or `...` would expand to multiple values, so parentheses around one are kept. Groups are dropped when they affect neither operator precedence nor the number of values.
 func sourceExpr(expr AstExpr, minPrec int, expand bool) string {
 	if group, ok := expr.(AstExprGroup); ok {
 		inner := group.Expr
-
 		// a group around a call or `...` truncates it to a single value
 		if expand && sourceExprExpands(inner) {
 			return sourceParens(inner, sourceExpr(inner, 0, false))
@@ -1431,47 +1425,46 @@ func writeTypeAnnotation(b *strings.Builder, annotation AstType) {
 }
 
 // -------------------------------------------------------------------------------- -- LOCALS, GENERICS AND ATTRIBUTES --------------------------------------------------------------------------------
+func (a AstAttr) Source() string {
+	name := a.Type
 
-func (n AstAttr) Source() string {
-	name := n.Type
-
-	if n.Name != nil {
-		name = *n.Name
+	if a.Name != nil {
+		name = *a.Name
 	}
 
-	if len(n.Args) > 0 {
-		return "@[" + name + "(" + sourceExprList(n.Args) + ")]"
+	if len(a.Args) > 0 {
+		return "@[" + name + "(" + sourceExprList(a.Args) + ")]"
 	}
 
 	return "@" + name
 }
 
-func (n AstGenericType) Source() string {
-	s := n.Name
+func (t AstGenericType) Source() string {
+	s := t.Name
 
-	if n.DefaultValue != nil {
-		s += " = " + (*n.DefaultValue).Source()
+	if t.DefaultValue != nil {
+		s += " = " + (*t.DefaultValue).Source()
 	}
 
 	return s
 }
 
-func (n AstGenericTypePack) Source() string {
-	s := n.Name + "..."
+func (p AstGenericTypePack) Source() string {
+	s := p.Name + "..."
 
-	if n.DefaultValue != nil {
-		s += " = " + (*n.DefaultValue).Source()
+	if p.DefaultValue != nil {
+		s += " = " + (*p.DefaultValue).Source()
 	}
 
 	return s
 }
 
 // Source renders a binding, i.e. `name` or `name: type`.
-func (n AstLocal) Source() string {
+func (l AstLocal) Source() string {
 	var b strings.Builder
 
-	b.WriteString(n.Name)
-	writeTypeAnnotation(&b, n.Annotation)
+	b.WriteString(l.Name)
+	writeTypeAnnotation(&b, l.Annotation)
 
 	return b.String()
 }
@@ -1530,7 +1523,6 @@ func sourceBinaryInline(n AstExprBinary) string {
 // sourceBinaryOperand renders an operand of a binary expression on one line. Only a chain at the top of an expression is split, so an operand is never.
 func sourceBinaryOperand(expr AstExpr, minPrec int, left bool, op BinaryOp) string {
 	inner := sourceUnwrapGroup(expr)
-
 	// a cast ends where its type does, and the operator after it binds to the cast. Only a < after a type is a problem: the type parser reads it as type arguments, so a cast that is the left operand of < is wrapped.
 	if sourceIsTypeAssertion(inner) {
 		if left && op == BinaryOp_CompareLt {
@@ -1610,7 +1602,6 @@ func sourceGenerics(generics []AstGenericType, packs []AstGenericTypePack) strin
 func sourceLogicalChain(n AstExprBinary) (string, bool) {
 	op := BinaryOp(n.Op)
 	operands := sourceChainOperands(n, n.Op)
-
 	// `and` starts with true, which does not change it; `or` starts with false, which does not change it either
 	startsWithConstant := sourceIsBoolConstant(operands[0], op == BinaryOp_And)
 	if multiline := splitMultilineLogical && len(operands) > 2 && n.NodeLoc != nil && n.Location.Begin.Line != n.Location.End.Line; !startsWithConstant && !multiline {
@@ -1692,7 +1683,6 @@ func sourceTableItems(items []AstExprTableItem, comments []Comment) string {
 		start := sourceTableItemStart(item)
 		end := sourceTableItemEnd(item)
 		last := i == len(items)-1
-
 		// comments that start before this item go on their own line
 		before := ci
 
@@ -1954,7 +1944,7 @@ func renderScopedUnits(units []sourceStatUnit) string {
 			flush()
 
 			if len(blocks) > 0 {
-				blocks[len(blocks)-1] += "\n" + renderUnits([]sourceStatUnit{unit})
+				blocks[len(blocks)-1] += "\n" + renderUnits({unit})
 			} else {
 				run = append(run, unit)
 			}
@@ -1965,7 +1955,7 @@ func renderScopedUnits(units []sourceStatUnit) string {
 		if isFunctionDecl(unit.stat) || sourceIsBlock(unit.stat) {
 			flush()
 
-			blocks = append(blocks, renderUnits([]sourceStatUnit{unit}))
+			blocks = append(blocks, renderUnits({unit}))
 
 			continue
 		}
@@ -1991,7 +1981,7 @@ func renderRoot(units []sourceStatUnit) string {
 	}
 
 	if header != nil {
-		blocks = append(blocks, renderUnits([]sourceStatUnit{
+		blocks = append(blocks, renderUnits({
 			{
 				leading: header,
 			},

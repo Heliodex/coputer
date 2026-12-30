@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/Heliodex/coputer/bundle"
+
 	. "github.com/Heliodex/coputer/litecode/types"
 )
 
@@ -70,7 +71,7 @@ func testServer(t *testing.T) (url string) {
 // Requests are handled at the same time, so should be run with -race.
 func TestServerConcurrentRuns(t *testing.T) {
 	url := testServer(t)
-	progs := map[string]string{"bad": `undefined()`, "ok": `return { body = buffer.fromstring("hi") }`}
+	progs := map[string]string{"bad": "undefined()", "ok": `return { body = buffer.fromstring("hi") }`}
 
 	for name, src := range progs {
 		if status, res := request(t, "PUT", url+"/store/"+testPK+"/"+name, bundleSource(t, src)); status != http.StatusCreated {
@@ -111,24 +112,106 @@ func TestServerStore(t *testing.T) {
 		status int
 		res string
 	}{
-		{"GET", url + "/" + testPK, nil, http.StatusNotFound, ""},
-		{"PUT", store + "prog", b, http.StatusCreated, ""},
-		{"PUT", store + "prog", b, http.StatusConflict, ""},
-		{"PUT", store + "my%20other%20prog", b, http.StatusConflict, ""},
-		{"GET", url + "/" + testPK, nil, http.StatusOK, "my other prog\nprog\n"},
-		{"GET", url + "/" + testPK + "/prog", nil, http.StatusOK, ""},
-		{"GET", url + "/" + testPK + "/nope", nil, http.StatusNotFound, ""},
-
+		{
+			method: "GET",
+			url: url + "/" + testPK,
+			body: nil,
+			status: http.StatusNotFound,
+			res: "",
+		},
+		{
+			method: "PUT",
+			url: store + "prog",
+			body: b,
+			status: http.StatusCreated,
+			res: "",
+		},
+		{
+			method: "PUT",
+			url: store + "prog",
+			body: b,
+			status: http.StatusConflict,
+			res: "",
+		},
+		{
+			method: "PUT",
+			url: store + "my%20other%20prog",
+			body: b,
+			status: http.StatusConflict,
+			res: "",
+		},
+		{
+			method: "GET",
+			url: url + "/" + testPK,
+			body: nil,
+			status: http.StatusOK,
+			res: "my other prog\nprog\n",
+		},
+		{
+			method: "GET",
+			url: url + "/" + testPK + "/prog",
+			body: nil,
+			status: http.StatusOK,
+			res: "",
+		},
+		{
+			method: "GET",
+			url: url + "/" + testPK + "/nope",
+			body: nil,
+			status: http.StatusNotFound,
+			res: "",
+		},
 		// a bad bundle must not replace a good one
-		{"PUT", store + "prog", []byte("not a bundle"), http.StatusBadRequest, ""},
-		{"GET", url + "/" + testPK + "/prog", nil, http.StatusOK, ""},
-
+		{
+			method: "PUT",
+			url: store + "prog",
+			body: []byte("not a bundle"),
+			status: http.StatusBadRequest,
+			res: "",
+		},
+		{
+			method: "GET",
+			url: url + "/" + testPK + "/prog",
+			body: nil,
+			status: http.StatusOK,
+			res: "",
+		},
 		// names are chosen by other peers
-		{"PUT", store + "..%2F..%2Fescaped", b, http.StatusBadRequest, ""},
-		{"PUT", store + "%2Fescaped", b, http.StatusBadRequest, ""},
-		{"PUT", store + "a%0Ab", b, http.StatusBadRequest, ""},
-		{"PUT", url + "/store/" + strings.Repeat("..%2F", 16) + "a/prog", b, http.StatusBadRequest, ""},
-		{"GET", url + "/" + strings.Repeat("..%2F", 16) + "a", nil, http.StatusBadRequest, ""},
+		{
+			method: "PUT",
+			url: store + "..%2F..%2Fescaped",
+			body: b,
+			status: http.StatusBadRequest,
+			res: "",
+		},
+		{
+			method: "PUT",
+			url: store + "%2Fescaped",
+			body: b,
+			status: http.StatusBadRequest,
+			res: "",
+		},
+		{
+			method: "PUT",
+			url: store + "a%0Ab",
+			body: b,
+			status: http.StatusBadRequest,
+			res: "",
+		},
+		{
+			method: "PUT",
+			url: url + "/store/" + strings.Repeat("..%2F", 16) + "a/prog",
+			body: b,
+			status: http.StatusBadRequest,
+			res: "",
+		},
+		{
+			method: "GET",
+			url: url + "/" + strings.Repeat("..%2F", 16) + "a",
+			body: nil,
+			status: http.StatusBadRequest,
+			res: "",
+		},
 	}
 
 	for _, step := range steps {

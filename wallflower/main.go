@@ -18,10 +18,11 @@ import (
 
 	"github.com/Heliodex/coputer/bundle"
 	. "github.com/Heliodex/coputer/litecode/types"
+	"github.com/quic-go/quic-go"
+
 	"github.com/Heliodex/coputer/wallflower/client"
 	"github.com/Heliodex/coputer/wallflower/keys"
 	"github.com/Heliodex/coputer/wallflower/net"
-	"github.com/quic-go/quic-go"
 )
 
 type loadedProgram struct {
@@ -34,7 +35,7 @@ type loadedProgram struct {
 // Gateway (on this machine only) communicates on port 2507, and hosts on port 2517
 // client/management applications (future) communicate on port 2508
 const (
-	PortExecution = iota + 2505
+	PortExecution = iota + 2_505
 	PortCommunication
 	PortGateway
 	PortManagement
@@ -68,8 +69,8 @@ func gatewayServer(n *net.Node) {
 	})
 	mux.HandleFunc("POST /web/{pk}/{name}", func(w http.ResponseWriter, r *http.Request) {
 		pks, name := r.PathValue("pk"), r.PathValue("name")
-		pk, err := keys.DecodePKNoPrefix(pks)
 
+		pk, err := keys.DecodePKNoPrefix(pks)
 		if err != nil {
 			http.Error(w, fmt.Sprintf("Failed to decode public key: %v", err), http.StatusBadRequest)
 			return
@@ -131,7 +132,7 @@ func getKeypair() (kp keys.Keypair) {
 
 func dev(path string) {
 	kp := getKeypair()
-	n := net.NewNode(kp, keys.Address{})
+	n := net.NewNode(kp, {})
 
 	fmt.Println("Public key", kp.Pk.Encode())
 	fmt.Println("Find string", n.FindString())
@@ -244,14 +245,17 @@ func getPeers() (peers []*keys.Peer) {
 func getPrograms() (programs []loadedProgram) {
 	for _, path := range readConfigLines("programs", "programs") {
 		name := programName(path)
-		b, err := bundle.Bundle(path)
 
+		b, err := bundle.Bundle(path)
 		if err != nil {
 			fmt.Printf("Failed to bundle program %s: %v\n", name, err)
 			continue
 		}
 
-		programs = append(programs, loadedProgram{name, b})
+		programs = append(programs, {
+			Name: name,
+			Bundled: b,
+		})
 	}
 
 	return
@@ -262,12 +266,11 @@ func start() {
 	addrs := getAddrs()
 	peers := getPeers()
 	programs := getPrograms()
-
 	// generate local IP address
 	// lip, err := gnet.ResolveIPAddr("ip6", "::1")
 	// if err != nil {
-	// 	fmt.Println("Failed to resolve local IP address:", err)
-	// 	os.Exit(1)
+	// fmt.Println("Failed to resolve local IP address:", err)
+	// os.Exit(1)
 	// }
 
 	// make a self-signed TLS certificate
@@ -278,21 +281,21 @@ func start() {
 	}
 
 	quicConf := &quic.Config{
-		Versions: []quic.Version{quic.Version2},
+		Versions: {quic.Version2},
 		Allow0RTT: true,
 		KeepAlivePeriod: 15 * time.Second,
 		HandshakeIdleTimeout: time.Second, // just 4 speed
 	}
 	tlsConf := &tls.Config{
-		Certificates: []tls.Certificate{tlsCert},
-		NextProtos: []string{"quic"},
+		Certificates: {tlsCert},
+		NextProtos: {"quic"},
 		MinVersion: tls.VersionTLS13,
 		InsecureSkipVerify: true, // "tls: failed to verify certificate: x509: certificate signed by unknown authority"
 		// i've been in TLS hell for long enough today
 	}
 	resetKey := sha3.Sum256(append([]byte("stateless reset"), kp.Sk[:]...))
-	qnet, err := NewQuicNet(tlsConf, quicConf, resetKey)
 
+	qnet, err := NewQuicNet(tlsConf, quicConf, resetKey)
 	if err != nil {
 		fmt.Println("Failed to create QUIC network:", err)
 		os.Exit(1)

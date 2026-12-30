@@ -25,8 +25,8 @@ func TestStatusCodes(t *testing.T) {
 		client.Communication = old
 	}()
 
-	for code, want := range map[int]int{-1: 502, 0: 502, 200: 200, 404: 404, 99999: 502} {
-		rets = WebRets{
+	for code, want := range map[int]int{-1: 502, 0: 502, 200: 200, 404: 404, 99_999: 502} {
+		rets = {
 			StatusCode: code,
 		}
 		w := httptest.NewRecorder()
@@ -44,16 +44,56 @@ func TestValidateSubdomain(t *testing.T) {
 		hostname, name string
 		ok bool
 	}{
-		{egPk + ".localhost", "", true},
-		{"prog-" + egPk + ".localhost", "prog", true},
-		{"my-prog-" + egPk + ".localhost", "my-prog", true},
-		{"-" + egPk + ".localhost", "", false},
-		{"prog" + egPk + ".localhost", "", false},
-		{egPk + "localhost", "", false},
-		{egPk + ".example.com", "", false},
-		{egPk[1:] + ".localhost", "", false},
-		{".localhost", "", false},
-		{"zzzzzzzzz-zzzzzzzzz-zzzzzzzzz-zzzzzzzzz-zzzzzzzzz.localhost", "", false},
+		{
+			hostname: egPk + ".localhost",
+			name: "",
+			ok: true,
+		},
+		{
+			hostname: "prog-" + egPk + ".localhost",
+			name: "prog",
+			ok: true,
+		},
+		{
+			hostname: "my-prog-" + egPk + ".localhost",
+			name: "my-prog",
+			ok: true,
+		},
+		{
+			hostname: "-" + egPk + ".localhost",
+			name: "",
+			ok: false,
+		},
+		{
+			hostname: "prog" + egPk + ".localhost",
+			name: "",
+			ok: false,
+		},
+		{
+			hostname: egPk + "localhost",
+			name: "",
+			ok: false,
+		},
+		{
+			hostname: egPk + ".example.com",
+			name: "",
+			ok: false,
+		},
+		{
+			hostname: egPk[1:] + ".localhost",
+			name: "",
+			ok: false,
+		},
+		{
+			hostname: ".localhost",
+			name: "",
+			ok: false,
+		},
+		{
+			hostname: "zzzzzzzzz-zzzzzzzzz-zzzzzzzzz-zzzzzzzzz-zzzzzzzzz.localhost",
+			name: "",
+			ok: false,
+		},
 	}
 
 	for _, test := range tests {

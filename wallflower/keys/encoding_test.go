@@ -27,17 +27,61 @@ func TestDecodeInvalid(t *testing.T) {
 		name, key string
 		decode func(string) error
 	}{
-		{"empty", "", decodePK},
-		{"empty secret", "", decodeSK},
-		{"shorter than prefix", "co", decodePK},
-		{"shorter than secret prefix", "co", decodeSK},
-		{"prefix only", PubStart, decodePK},
-		{"wrong prefix", SecStart + pk, decodePK},
-		{"wrong secret prefix", PubStart + sk, decodeSK},
-		{"separator", PubStart + strings.ReplaceAll(pk, "-", "0"), decodePK},
-		{"uppercase", PubStart + strings.ToUpper(pk), decodePK},
-		{"out of range", PubStart + maxPK, decodePK},
-		{"secret out of range", SecStart + maxSK, decodeSK},
+		{
+			name: "empty",
+			key: "",
+			decode: decodePK,
+		},
+		{
+			name: "empty secret",
+			key: "",
+			decode: decodeSK,
+		},
+		{
+			name: "shorter than prefix",
+			key: "co",
+			decode: decodePK,
+		},
+		{
+			name: "shorter than secret prefix",
+			key: "co",
+			decode: decodeSK,
+		},
+		{
+			name: "prefix only",
+			key: PubStart,
+			decode: decodePK,
+		},
+		{
+			name: "wrong prefix",
+			key: SecStart + pk,
+			decode: decodePK,
+		},
+		{
+			name: "wrong secret prefix",
+			key: PubStart + sk,
+			decode: decodeSK,
+		},
+		{
+			name: "separator",
+			key: PubStart + strings.ReplaceAll(pk, "-", "0"),
+			decode: decodePK,
+		},
+		{
+			name: "uppercase",
+			key: PubStart + strings.ToUpper(pk),
+			decode: decodePK,
+		},
+		{
+			name: "out of range",
+			key: PubStart + maxPK,
+			decode: decodePK,
+		},
+		{
+			name: "secret out of range",
+			key: SecStart + maxSK,
+			decode: decodeSK,
+		},
 	}
 
 	for _, test := range tests {

@@ -34,8 +34,8 @@ type (
 	}
 )
 
-func (args WebArgs) Encode() []byte {
-	b, _ := json.Marshal(args)
+func (a WebArgs) Encode() []byte {
+	b, _ := json.Marshal(a)
 
 	return b
 }
@@ -45,23 +45,23 @@ func (WebArgs) Type() ProgramType {
 	return WebProgramType
 }
 
-func (rets WebRets) Encode() []byte {
-	b, _ := json.Marshal(rets)
+func (r WebRets) Encode() []byte {
+	b, _ := json.Marshal(r)
 
 	return b
 }
 
-func (r1 WebRets) Equal(r2 WebRets) (err error) {
-	if r1.StatusCode != r2.StatusCode {
-		err = fmt.Errorf("Expected StatusCode %d, got %d", r1.StatusCode, r2.StatusCode)
+func (r WebRets) Equal(r2 WebRets) (err error) {
+	if r.StatusCode != r2.StatusCode {
+		err = fmt.Errorf("Expected StatusCode %d, got %d", r.StatusCode, r2.StatusCode)
 	}
 
-	if !maps.Equal(r1.Headers, r2.Headers) {
-		err = errors.Join(err, fmt.Errorf("Expected Headers %v, got %v", r1.Headers, r2.Headers))
+	if !maps.Equal(r.Headers, r2.Headers) {
+		err = errors.Join(err, fmt.Errorf("Expected Headers %v, got %v", r.Headers, r2.Headers))
 	}
 
-	if !slices.Equal(r1.Body, r2.Body) {
-		err = errors.Join(err, fmt.Errorf("Expected Body %q, got %q", string(r1.Body), string(r2.Body)))
+	if !slices.Equal(r.Body, r2.Body) {
+		err = errors.Join(err, fmt.Errorf("Expected Body %q, got %q", string(r.Body), string(r2.Body)))
 	}
 
 	return

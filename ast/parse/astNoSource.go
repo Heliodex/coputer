@@ -22,14 +22,13 @@ type (
 
 	// Union type representing all possible AST nodes that can be stored in the CST map.
 	// This includes statements, expressions, types, locals, and various helper nodes.
-
 	AstNode interface {
-		isAstNode()
-		String() string
-		// Source renders the node as formatted Luau code.
-		Source() string
 		// Minify renders the node as compact Luau code.
 		Minify() string
+		// Source renders the node as formatted Luau code.
+		Source() string
+		String() string
+		isAstNode()
 	}
 
 	// --------------------------------------------------------------------------------
@@ -40,8 +39,8 @@ type (
 	// Expressions are constructs that evaluate to a value.
 	AstExpr interface {
 		AstNode
-		isAstExpr()
 		GetLocation() lex.Location
+		isAstExpr()
 	}
 
 	AstExprConstantNumberOrError interface {
@@ -72,10 +71,10 @@ type (
 	// Statements are constructs that perform actions but don't produce values.
 	AstStat interface {
 		AstNode
-		isAstStat()
 		GetLocation() lex.Location
-		SetLocation(loc lex.Location)
 		SetHasSemicolon()
+		SetLocation(loc lex.Location)
+		isAstStat()
 	}
 
 	AstStatBreakOrError interface {
@@ -89,7 +88,6 @@ type (
 	}
 
 	// extra bonus
-
 	AstStatForOrForIn interface {
 		AstStat
 		isAstStatForOrForIn()
@@ -106,12 +104,11 @@ type (
 
 	// Union type representing all possible type annotation nodes.
 	// Type annotations specify the expected types of values in Luau's type system.
-
 	AstType interface {
 		AstNode
-		isAstType()
 		// isAstNodePack() 😭
 		GetLocation() lex.Location
+		isAstType()
 	}
 
 	AstDeclaredExternTypeProperty struct {
@@ -137,7 +134,6 @@ type (
 
 	// Union type representing all possible type pack nodes.
 	// Type packs represent multiple types, used for function return types and variadic arguments.
-
 	AstTypePack interface {
 		AstNode
 		GetLocation() lex.Location
@@ -154,7 +150,6 @@ type (
 	}
 
 	// bonus round
-
 	AstTypePackVariadicOrGeneric interface {
 		AstTypePack
 		isAstTypePackVariadicOrGeneric()
@@ -163,7 +158,6 @@ type (
 	ExprTableItemKind uint8
 
 	// base for every node
-
 	NodeLoc struct {
 		Location lex.Location
 	}
@@ -554,7 +548,6 @@ type (
 	}
 
 	// ast
-
 	Comment struct {
 		Type lex.LexemeType
 		// Content is the comment body, without the `--` or block delimiters.
@@ -789,7 +782,6 @@ var (
 	_ AstType = AstTypeGroup{}
 	_ AstType = AstTypeError{}
 	_ AstType = AstTypeOptional{}
-
 	// tru is an immutable sentinel used for HasSemicolon flags.
 	tru = true
 )
@@ -844,66 +836,66 @@ func (AstExprUnary) isAstNode() {}
 func (AstExprVarargs) isAstExpr() {}
 func (AstExprVarargs) isAstNode() {}
 
-func (n *AstStatAssign) SetHasSemicolon() {
-	n.HasSemicolon = &tru
+func (a *AstStatAssign) SetHasSemicolon() {
+	a.HasSemicolon = &tru
 }
 
 func (AstStatAssign) isAstNode() {}
 func (AstStatAssign) isAstStat() {}
 
-func (n *AstStatBlock) SetHasSemicolon() {
-	n.HasSemicolon = &tru
+func (b *AstStatBlock) SetHasSemicolon() {
+	b.HasSemicolon = &tru
 }
 
 func (AstStatBlock) isAstNode() {}
 func (AstStatBlock) isAstStat() {}
 
-func (n *AstStatBreak) SetHasSemicolon() {
-	n.HasSemicolon = &tru
+func (b *AstStatBreak) SetHasSemicolon() {
+	b.HasSemicolon = &tru
 }
 
 func (AstStatBreak) isAstNode() {}
 func (AstStatBreak) isAstStat() {}
 func (AstStatBreak) isAstStatBreakOrError() {}
 
-func (n *AstStatCompoundAssign) SetHasSemicolon() {
-	n.HasSemicolon = &tru
+func (a *AstStatCompoundAssign) SetHasSemicolon() {
+	a.HasSemicolon = &tru
 }
 
 func (AstStatCompoundAssign) isAstNode() {}
 func (AstStatCompoundAssign) isAstStat() {}
 
-func (n *AstStatContinue) SetHasSemicolon() {
-	n.HasSemicolon = &tru
+func (c *AstStatContinue) SetHasSemicolon() {
+	c.HasSemicolon = &tru
 }
 
 func (AstStatContinue) isAstNode() {}
 func (AstStatContinue) isAstStat() {}
 func (AstStatContinue) isAstStatContinueOrError() {}
 
-func (n *AstStatDeclareExternType) SetHasSemicolon() {
-	n.HasSemicolon = &tru
+func (t *AstStatDeclareExternType) SetHasSemicolon() {
+	t.HasSemicolon = &tru
 }
 
 func (AstStatDeclareExternType) isAstNode() {}
 func (AstStatDeclareExternType) isAstStat() {}
 
-func (n *AstStatDeclareFunction) SetHasSemicolon() {
-	n.HasSemicolon = &tru
+func (f *AstStatDeclareFunction) SetHasSemicolon() {
+	f.HasSemicolon = &tru
 }
 
 func (AstStatDeclareFunction) isAstNode() {}
 func (AstStatDeclareFunction) isAstStat() {}
 
-func (n *AstStatDeclareGlobal) SetHasSemicolon() {
-	n.HasSemicolon = &tru
+func (g *AstStatDeclareGlobal) SetHasSemicolon() {
+	g.HasSemicolon = &tru
 }
 
 func (AstStatDeclareGlobal) isAstNode() {}
 func (AstStatDeclareGlobal) isAstStat() {}
 
-func (n *AstStatError) SetHasSemicolon() {
-	n.HasSemicolon = &tru
+func (e *AstStatError) SetHasSemicolon() {
+	e.HasSemicolon = &tru
 }
 
 func (AstStatError) isAstNode() {}
@@ -911,89 +903,89 @@ func (AstStatError) isAstStat() {}
 func (AstStatError) isAstStatBreakOrError() {}
 func (AstStatError) isAstStatContinueOrError() {}
 
-func (n *AstStatExpr) SetHasSemicolon() {
-	n.HasSemicolon = &tru
+func (e *AstStatExpr) SetHasSemicolon() {
+	e.HasSemicolon = &tru
 }
 
 func (AstStatExpr) isAstNode() {}
 func (AstStatExpr) isAstStat() {}
 
-func (n *AstStatFor) SetHasSemicolon() {
-	n.HasSemicolon = &tru
+func (f *AstStatFor) SetHasSemicolon() {
+	f.HasSemicolon = &tru
 }
 
 func (AstStatFor) isAstNode() {}
 func (AstStatFor) isAstStat() {}
 func (AstStatFor) isAstStatForOrForIn() {}
 
-func (n *AstStatForIn) SetHasSemicolon() {
-	n.HasSemicolon = &tru
+func (i *AstStatForIn) SetHasSemicolon() {
+	i.HasSemicolon = &tru
 }
 
 func (AstStatForIn) isAstNode() {}
 func (AstStatForIn) isAstStat() {}
 func (AstStatForIn) isAstStatForOrForIn() {}
 
-func (n *AstStatFunction) SetHasSemicolon() {
-	n.HasSemicolon = &tru
+func (f *AstStatFunction) SetHasSemicolon() {
+	f.HasSemicolon = &tru
 }
 
 func (AstStatFunction) isAstNode() {}
 func (AstStatFunction) isAstStat() {}
 
-func (n *AstStatIf) SetHasSemicolon() {
-	n.HasSemicolon = &tru
+func (i *AstStatIf) SetHasSemicolon() {
+	i.HasSemicolon = &tru
 }
 
 func (AstStatIf) isAstNode() {}
 func (AstStatIf) isAstStat() {}
 
-func (n *AstStatLocal) SetHasSemicolon() {
-	n.HasSemicolon = &tru
+func (l *AstStatLocal) SetHasSemicolon() {
+	l.HasSemicolon = &tru
 }
 
 func (AstStatLocal) isAstNode() {}
 func (AstStatLocal) isAstStat() {}
 
-func (n *AstStatLocalFunction) SetHasSemicolon() {
-	n.HasSemicolon = &tru
+func (f *AstStatLocalFunction) SetHasSemicolon() {
+	f.HasSemicolon = &tru
 }
 
 func (AstStatLocalFunction) isAstNode() {}
 func (AstStatLocalFunction) isAstStat() {}
 
-func (n *AstStatRepeat) SetHasSemicolon() {
-	n.HasSemicolon = &tru
+func (r *AstStatRepeat) SetHasSemicolon() {
+	r.HasSemicolon = &tru
 }
 
 func (AstStatRepeat) isAstNode() {}
 func (AstStatRepeat) isAstStat() {}
 
-func (n *AstStatReturn) SetHasSemicolon() {
-	n.HasSemicolon = &tru
+func (r *AstStatReturn) SetHasSemicolon() {
+	r.HasSemicolon = &tru
 }
 
 func (AstStatReturn) isAstNode() {}
 func (AstStatReturn) isAstStat() {}
 
-func (n *AstStatTypeAlias) SetHasSemicolon() {
-	n.HasSemicolon = &tru
+func (a *AstStatTypeAlias) SetHasSemicolon() {
+	a.HasSemicolon = &tru
 }
 
 func (AstStatTypeAlias) isAstNode() {}
 func (AstStatTypeAlias) isAstStat() {}
 func (AstStatTypeAlias) isAstStatTypeAliasOrTypeFunction() {}
 
-func (n *AstStatTypeFunction) SetHasSemicolon() {
-	n.HasSemicolon = &tru
+func (f *AstStatTypeFunction) SetHasSemicolon() {
+	f.HasSemicolon = &tru
 }
 
 func (AstStatTypeFunction) isAstNode() {}
 func (AstStatTypeFunction) isAstStat() {}
 func (AstStatTypeFunction) isAstStatTypeAliasOrTypeFunction() {}
 
-func (n *AstStatWhile) SetHasSemicolon() {
-	n.HasSemicolon = &tru
+func (w *AstStatWhile) SetHasSemicolon() {
+	w.HasSemicolon = &tru
 }
 
 func (AstStatWhile) isAstNode() {}
@@ -1027,8 +1019,8 @@ func (AstTypeTypeof) isAstType() {}
 func (AstTypeUnion) isAstNode() {}
 func (AstTypeUnion) isAstType() {}
 
-func (e ExprTableItemKind) String() string {
-	switch e {
+func (k ExprTableItemKind) String() string {
+	switch k {
 	case General:
 		return "General"
 	case Record:
@@ -1049,7 +1041,6 @@ func (l *NodeLoc) SetLocation(loc lex.Location) {
 }
 
 // ast groops
-
 func indentStart(s string, n int) string {
 	lines := strings.Split(strings.TrimSpace(s), "\n")
 
@@ -1079,29 +1070,29 @@ func (l *NodeLoc) String() string {
 	return fmt.Sprintf("Location: %s\n", l.Location.String())
 }
 
-func (n Comment) String() string {
+func (c Comment) String() string {
 	var b strings.Builder
 
 	b.WriteString("Comment\n")
-	b.WriteString(n.NodeLoc.String())
-	fmt.Fprintf(&b, "Type: %v\n", n.Type)
+	b.WriteString(c.NodeLoc.String())
+	fmt.Fprintf(&b, "Type: %v\n", c.Type)
 
 	return b.String()
 }
 
-func (n AstAttr) String() string {
+func (a AstAttr) String() string {
 	var b strings.Builder
 
 	b.WriteString("Attr\n")
-	b.WriteString(n.NodeLoc.String())
-	fmt.Fprintf(&b, "Type: %q\n", n.Type)
+	b.WriteString(a.NodeLoc.String())
+	fmt.Fprintf(&b, "Type: %q\n", a.Type)
 
-	if len(n.Args) > 0 {
-		writeChildren(&b, "Args", n.Args)
+	if len(a.Args) > 0 {
+		writeChildren(&b, "Args", a.Args)
 	}
 
-	if n.Name != nil {
-		fmt.Fprintf(&b, "Name: %q\n", *n.Name)
+	if a.Name != nil {
+		fmt.Fprintf(&b, "Name: %q\n", *a.Name)
 	}
 
 	return b.String()
@@ -1129,22 +1120,22 @@ func (n AstExprBinary) String() string {
 	return b.String()
 }
 
-func (n AstExprCall) String() string {
+func (c AstExprCall) String() string {
 	var b strings.Builder
 
 	b.WriteString("ExprCall\n")
-	b.WriteString(n.NodeLoc.String())
-	writeChild(&b, "Func", n.Func)
+	b.WriteString(c.NodeLoc.String())
+	writeChild(&b, "Func", c.Func)
 
-	if len(n.Args) > 0 {
-		writeChildren(&b, "Args", n.Args)
+	if len(c.Args) > 0 {
+		writeChildren(&b, "Args", c.Args)
 	}
 
-	fmt.Fprintf(&b, "Self: %t\n", n.Self)
-	fmt.Fprintf(&b, "ArgLocation: %s\n", n.ArgLocation.String())
+	fmt.Fprintf(&b, "Self: %t\n", c.Self)
+	fmt.Fprintf(&b, "ArgLocation: %s\n", c.ArgLocation.String())
 
-	if n.TypeArguments != nil {
-		writeChildren(&b, "TypeArguments", *n.TypeArguments)
+	if c.TypeArguments != nil {
+		writeChildren(&b, "TypeArguments", *c.TypeArguments)
 	}
 
 	return b.String()
@@ -1179,118 +1170,118 @@ func (n AstExprConstantNumber) String() string {
 	return b.String()
 }
 
-func (n AstExprConstantString) String() string {
+func (s AstExprConstantString) String() string {
 	var b strings.Builder
 
 	b.WriteString("ExprConstantString\n")
-	b.WriteString(n.NodeLoc.String())
-	fmt.Fprintf(&b, "Value: %q\n", n.Value)
-	fmt.Fprintf(&b, "QuoteStyle: %v\n", n.QuoteStyle)
+	b.WriteString(s.NodeLoc.String())
+	fmt.Fprintf(&b, "Value: %q\n", s.Value)
+	fmt.Fprintf(&b, "QuoteStyle: %v\n", s.QuoteStyle)
 
 	return b.String()
 }
 
-func (n AstExprError) String() string {
+func (e AstExprError) String() string {
 	var b strings.Builder
 
 	b.WriteString("ExprError\n")
-	b.WriteString(n.NodeLoc.String())
-	writeChildren(&b, "Expressions", n.Expressions)
-	fmt.Fprintf(&b, "MessageIndex: %d\n", n.MessageIndex)
+	b.WriteString(e.NodeLoc.String())
+	writeChildren(&b, "Expressions", e.Expressions)
+	fmt.Fprintf(&b, "MessageIndex: %d\n", e.MessageIndex)
 
 	return b.String()
 }
 
-func (n AstExprFunction) String() string {
+func (f AstExprFunction) String() string {
 	var b strings.Builder
 
 	b.WriteString("ExprFunction\n")
-	b.WriteString(n.NodeLoc.String())
+	b.WriteString(f.NodeLoc.String())
 
-	if len(n.Attributes) > 0 {
-		writeChildren(&b, "Attributes", n.Attributes)
+	if len(f.Attributes) > 0 {
+		writeChildren(&b, "Attributes", f.Attributes)
 	}
 
-	if len(n.Generics) > 0 {
-		writeChildren(&b, "Generics", n.Generics)
+	if len(f.Generics) > 0 {
+		writeChildren(&b, "Generics", f.Generics)
 	}
 
-	if len(n.GenericPacks) > 0 {
-		writeChildren(&b, "GenericPacks", n.GenericPacks)
+	if len(f.GenericPacks) > 0 {
+		writeChildren(&b, "GenericPacks", f.GenericPacks)
 	}
 
-	if n.Self != nil {
-		writeChild(&b, "Self", n.Self)
+	if f.Self != nil {
+		writeChild(&b, "Self", f.Self)
 	}
 
-	if len(n.Args) > 0 {
-		writeChildren(&b, "Args", n.Args)
+	if len(f.Args) > 0 {
+		writeChildren(&b, "Args", f.Args)
 	}
 
-	if n.ReturnAnnotation != nil {
-		writeChild(&b, "ReturnAnnotation", *n.ReturnAnnotation)
+	if f.ReturnAnnotation != nil {
+		writeChild(&b, "ReturnAnnotation", *f.ReturnAnnotation)
 	}
 
-	fmt.Fprintf(&b, "Vararg: %t\n", n.Vararg)
-	fmt.Fprintf(&b, "VarargLocation: %s\n", n.VarargLocation.String())
+	fmt.Fprintf(&b, "Vararg: %t\n", f.Vararg)
+	fmt.Fprintf(&b, "VarargLocation: %s\n", f.VarargLocation.String())
 
-	if n.VarargAnnotation != nil {
-		writeChild(&b, "VarargAnnotation", *n.VarargAnnotation)
+	if f.VarargAnnotation != nil {
+		writeChild(&b, "VarargAnnotation", *f.VarargAnnotation)
 	}
 
-	writeChild(&b, "Body", n.Body)
-	fmt.Fprintf(&b, "FunctionDepth: %d\n", n.FunctionDepth)
-	fmt.Fprintf(&b, "Debugname: %q\n", n.Debugname)
+	writeChild(&b, "Body", f.Body)
+	fmt.Fprintf(&b, "FunctionDepth: %d\n", f.FunctionDepth)
+	fmt.Fprintf(&b, "Debugname: %q\n", f.Debugname)
 
-	if n.ArgLocation != nil {
-		fmt.Fprintf(&b, "ArgLocation: %s\n", n.ArgLocation.String())
+	if f.ArgLocation != nil {
+		fmt.Fprintf(&b, "ArgLocation: %s\n", f.ArgLocation.String())
 	}
 
 	return b.String()
 }
 
-func (n AstExprGlobal) String() string {
+func (g AstExprGlobal) String() string {
 	var b strings.Builder
 
 	b.WriteString("ExprGlobal\n")
-	b.WriteString(n.NodeLoc.String())
-	fmt.Fprintf(&b, "Name: %q\n", n.Name)
+	b.WriteString(g.NodeLoc.String())
+	fmt.Fprintf(&b, "Name: %q\n", g.Name)
 
 	return b.String()
 }
 
-func (n AstExprGroup) String() string {
+func (g AstExprGroup) String() string {
 	var b strings.Builder
 
 	b.WriteString("ExprGroup\n")
-	b.WriteString(n.NodeLoc.String())
+	b.WriteString(g.NodeLoc.String())
 	b.WriteString("Expr:\n")
-	b.WriteString(indentStart(n.Expr.String(), 2))
+	b.WriteString(indentStart(g.Expr.String(), 2))
 
 	return b.String()
 }
 
-func (n AstExprIfElse) String() string {
+func (e AstExprIfElse) String() string {
 	var b strings.Builder
 
 	b.WriteString("ExprIfElse\n")
-	b.WriteString(n.NodeLoc.String())
-	writeChild(&b, "Condition", n.Condition)
-	fmt.Fprintf(&b, "HasThen: %t\n", n.HasThen)
-	writeChild(&b, "TrueExpr", n.TrueExpr)
-	fmt.Fprintf(&b, "HasElse: %t\n", n.HasElse)
-	writeChild(&b, "FalseExpr", n.FalseExpr)
+	b.WriteString(e.NodeLoc.String())
+	writeChild(&b, "Condition", e.Condition)
+	fmt.Fprintf(&b, "HasThen: %t\n", e.HasThen)
+	writeChild(&b, "TrueExpr", e.TrueExpr)
+	fmt.Fprintf(&b, "HasElse: %t\n", e.HasElse)
+	writeChild(&b, "FalseExpr", e.FalseExpr)
 
 	return b.String()
 }
 
-func (n AstExprIndexExpr) String() string {
+func (e AstExprIndexExpr) String() string {
 	var b strings.Builder
 
 	b.WriteString("ExprIndexExpr\n")
-	b.WriteString(n.NodeLoc.String())
-	writeChild(&b, "Expr", n.Expr)
-	writeChild(&b, "Index", n.Index)
+	b.WriteString(e.NodeLoc.String())
+	writeChild(&b, "Expr", e.Expr)
+	writeChild(&b, "Index", e.Index)
 
 	return b.String()
 }
@@ -1330,157 +1321,157 @@ func (n AstExprInterpString) String() string {
 	return b.String()
 }
 
-func (n AstExprInstantiate) String() string {
+func (i AstExprInstantiate) String() string {
 	var b strings.Builder
 
 	b.WriteString("ExprInstantiate\n")
-	b.WriteString(n.NodeLoc.String())
-	writeChild(&b, "Expr", n.Expr)
+	b.WriteString(i.NodeLoc.String())
+	writeChild(&b, "Expr", i.Expr)
 
-	if len(n.TypeArguments) > 0 {
-		writeChildren(&b, "TypeArguments", n.TypeArguments)
+	if len(i.TypeArguments) > 0 {
+		writeChildren(&b, "TypeArguments", i.TypeArguments)
 	}
 
 	return b.String()
 }
 
-func (n AstExprLocal) String() string {
+func (l AstExprLocal) String() string {
 	var b strings.Builder
 
 	b.WriteString("ExprLocal\n")
-	b.WriteString(n.NodeLoc.String())
-	writeChild(&b, "Local", n.Local)
-	fmt.Fprintf(&b, "Upvalue: %t\n", n.Upvalue)
+	b.WriteString(l.NodeLoc.String())
+	writeChild(&b, "Local", l.Local)
+	fmt.Fprintf(&b, "Upvalue: %t\n", l.Upvalue)
 
 	return b.String()
 }
 
-func (n AstExprTable) String() string {
+func (t AstExprTable) String() string {
 	var b strings.Builder
 
 	b.WriteString("ExprTable\n")
-	b.WriteString(n.NodeLoc.String())
+	b.WriteString(t.NodeLoc.String())
 
-	if len(n.Items) > 0 {
-		writeChildren(&b, "Items", n.Items)
+	if len(t.Items) > 0 {
+		writeChildren(&b, "Items", t.Items)
 	}
 
 	return b.String()
 }
 
-func (n AstExprTableItem) String() string {
+func (i AstExprTableItem) String() string {
 	var b strings.Builder
 
 	b.WriteString("ExprTableItem\n")
-	b.WriteString(n.NodeLoc.String())
-	fmt.Fprintf(&b, "Kind: %q\n", n.Kind)
+	b.WriteString(i.NodeLoc.String())
+	fmt.Fprintf(&b, "Kind: %q\n", i.Kind)
 
-	if n.Key != nil {
-		writeChild(&b, "Key", *n.Key)
+	if i.Key != nil {
+		writeChild(&b, "Key", *i.Key)
 	}
 
-	writeChild(&b, "Value", n.Value)
+	writeChild(&b, "Value", i.Value)
 
 	return b.String()
 }
 
-func (n AstExprTypeAssertion) String() string {
+func (a AstExprTypeAssertion) String() string {
 	var b strings.Builder
 
 	b.WriteString("ExprTypeAssertion\n")
-	b.WriteString(n.NodeLoc.String())
-	writeChild(&b, "Expr", n.Expr)
-	writeChild(&b, "Annotation", n.Annotation)
+	b.WriteString(a.NodeLoc.String())
+	writeChild(&b, "Expr", a.Expr)
+	writeChild(&b, "Annotation", a.Annotation)
 
 	return b.String()
 }
 
-func (n AstExprVarargs) String() string {
+func (v AstExprVarargs) String() string {
 	var b strings.Builder
 
 	b.WriteString("ExprVarargs\n")
-	b.WriteString(n.NodeLoc.String())
+	b.WriteString(v.NodeLoc.String())
 
 	return b.String()
 }
 
-func (n AstExprUnary) String() string {
+func (u AstExprUnary) String() string {
 	var b strings.Builder
 
 	b.WriteString("ExprUnary\n")
-	b.WriteString(n.NodeLoc.String())
-	fmt.Fprintf(&b, "Op: %v\n", n.Op)
-	writeChild(&b, "Expr", n.Expr)
+	b.WriteString(u.NodeLoc.String())
+	fmt.Fprintf(&b, "Op: %v\n", u.Op)
+	writeChild(&b, "Expr", u.Expr)
 
 	return b.String()
 }
 
-func (n AstGenericType) String() string {
+func (t AstGenericType) String() string {
 	var b strings.Builder
 
 	b.WriteString("GenericType\n")
-	b.WriteString(n.NodeLoc.String())
-	fmt.Fprintf(&b, "Name: %q\n", n.Name)
+	b.WriteString(t.NodeLoc.String())
+	fmt.Fprintf(&b, "Name: %q\n", t.Name)
 
-	if n.DefaultValue != nil {
-		writeChild(&b, "DefaultValue", *n.DefaultValue)
+	if t.DefaultValue != nil {
+		writeChild(&b, "DefaultValue", *t.DefaultValue)
 	}
 
 	return b.String()
 }
 
-func (n AstGenericTypePack) String() string {
+func (p AstGenericTypePack) String() string {
 	var b strings.Builder
 
 	b.WriteString("GenericTypePack\n")
-	b.WriteString(n.NodeLoc.String())
-	fmt.Fprintf(&b, "Name: %q\n", n.Name)
+	b.WriteString(p.NodeLoc.String())
+	fmt.Fprintf(&b, "Name: %q\n", p.Name)
 
-	if n.DefaultValue != nil {
-		writeChild(&b, "DefaultValue", *n.DefaultValue)
+	if p.DefaultValue != nil {
+		writeChild(&b, "DefaultValue", *p.DefaultValue)
 	}
 
 	return b.String()
 }
 
-func (n AstLocal) String() string {
+func (l AstLocal) String() string {
 	var b strings.Builder
 
 	b.WriteString("Local\n")
-	b.WriteString(n.NodeLoc.String())
-	fmt.Fprintf(&b, "Name: %q\n", n.Name)
+	b.WriteString(l.NodeLoc.String())
+	fmt.Fprintf(&b, "Name: %q\n", l.Name)
 
-	if n.Shadow != nil {
-		fmt.Fprintf(&b, "Shadow: %q\n", n.Shadow.Name)
+	if l.Shadow != nil {
+		fmt.Fprintf(&b, "Shadow: %q\n", l.Shadow.Name)
 	}
 
-	if n.IsConst {
+	if l.IsConst {
 		b.WriteString("IsConst: true\n")
 	}
 
-	if n.IsExported {
+	if l.IsExported {
 		b.WriteString("IsExported: true\n")
 	}
 
-	fmt.Fprintf(&b, "FunctionDepth: %d\n", n.FunctionDepth)
-	fmt.Fprintf(&b, "LoopDepth: %d\n", n.LoopDepth)
+	fmt.Fprintf(&b, "FunctionDepth: %d\n", l.FunctionDepth)
+	fmt.Fprintf(&b, "LoopDepth: %d\n", l.LoopDepth)
 
-	if n.Annotation != nil {
-		writeChild(&b, "Annotation", n.Annotation)
+	if l.Annotation != nil {
+		writeChild(&b, "Annotation", l.Annotation)
 	}
 
 	return b.String()
 }
 
-func (n AstStatAssign) String() string {
+func (a AstStatAssign) String() string {
 	var b strings.Builder
 
 	b.WriteString("StatAssign\n")
-	b.WriteString(n.NodeLoc.String())
-	writeChildren(&b, "Vars", n.Vars)
+	b.WriteString(a.NodeLoc.String())
+	writeChildren(&b, "Vars", a.Vars)
 
-	if len(n.Values) > 0 {
-		writeChildren(&b, "Values", n.Values)
+	if len(a.Values) > 0 {
+		writeChildren(&b, "Values", a.Values)
 	}
 
 	return b.String()
@@ -1510,416 +1501,416 @@ func (n AstStatBreak) String() string {
 	return b.String()
 }
 
-func (n AstStatCompoundAssign) String() string {
+func (a AstStatCompoundAssign) String() string {
 	var b strings.Builder
 
 	b.WriteString("StatCompoundAssign\n")
-	b.WriteString(n.NodeLoc.String())
-	fmt.Fprintf(&b, "Op: %d\n", n.Op)
-	writeChild(&b, "Var", n.Var)
-	writeChild(&b, "Value", n.Value)
+	b.WriteString(a.NodeLoc.String())
+	fmt.Fprintf(&b, "Op: %d\n", a.Op)
+	writeChild(&b, "Var", a.Var)
+	writeChild(&b, "Value", a.Value)
 
 	return b.String()
 }
 
-func (n AstStatContinue) String() string {
+func (c AstStatContinue) String() string {
 	var b strings.Builder
 
 	b.WriteString("StatContinue\n")
-	b.WriteString(n.NodeLoc.String())
+	b.WriteString(c.NodeLoc.String())
 
 	return b.String()
 }
 
-func (n AstStatDeclareFunction) String() string {
+func (f AstStatDeclareFunction) String() string {
 	var b strings.Builder
 
 	b.WriteString("StatDeclareFunction\n")
-	b.WriteString(n.NodeLoc.String())
+	b.WriteString(f.NodeLoc.String())
 
-	if len(n.Attributes) > 0 {
-		writeChildren(&b, "Attributes", n.Attributes)
+	if len(f.Attributes) > 0 {
+		writeChildren(&b, "Attributes", f.Attributes)
 	}
 
-	fmt.Fprintf(&b, "Name: %q\n", n.Name)
-	fmt.Fprintf(&b, "NameLocation: %s\n", n.NameLocation.String())
+	fmt.Fprintf(&b, "Name: %q\n", f.Name)
+	fmt.Fprintf(&b, "NameLocation: %s\n", f.NameLocation.String())
 
-	if len(n.Generics) > 0 {
-		writeChildren(&b, "Generics", n.Generics)
+	if len(f.Generics) > 0 {
+		writeChildren(&b, "Generics", f.Generics)
 	}
 
-	if len(n.GenericPacks) > 0 {
-		writeChildren(&b, "GenericPacks", n.GenericPacks)
+	if len(f.GenericPacks) > 0 {
+		writeChildren(&b, "GenericPacks", f.GenericPacks)
 	}
 
-	writeChild(&b, "Params", n.Params)
+	writeChild(&b, "Params", f.Params)
 
-	if len(n.ParamNames) > 0 {
-		writeChildren(&b, "ParamNames", n.ParamNames)
+	if len(f.ParamNames) > 0 {
+		writeChildren(&b, "ParamNames", f.ParamNames)
 	}
 
-	fmt.Fprintf(&b, "Vararg: %t\n", n.Vararg)
-	fmt.Fprintf(&b, "VarargLocation: %s\n", n.VarargLocation.String())
+	fmt.Fprintf(&b, "Vararg: %t\n", f.Vararg)
+	fmt.Fprintf(&b, "VarargLocation: %s\n", f.VarargLocation.String())
 
-	if n.RetTypes != nil {
-		writeChild(&b, "RetTypes", n.RetTypes)
+	if f.RetTypes != nil {
+		writeChild(&b, "RetTypes", f.RetTypes)
 	}
 
 	return b.String()
 }
 
-func (n AstStatDeclareGlobal) String() string {
+func (g AstStatDeclareGlobal) String() string {
 	var b strings.Builder
 
 	b.WriteString("StatDeclareGlobal\n")
-	b.WriteString(n.NodeLoc.String())
-	fmt.Fprintf(&b, "Name: %q\n", n.Name)
-	fmt.Fprintf(&b, "NameLocation: %s\n", n.NameLocation.String())
-	writeChild(&b, "Type", n.Type)
+	b.WriteString(g.NodeLoc.String())
+	fmt.Fprintf(&b, "Name: %q\n", g.Name)
+	fmt.Fprintf(&b, "NameLocation: %s\n", g.NameLocation.String())
+	writeChild(&b, "Type", g.Type)
 
 	return b.String()
 }
 
-func (n AstStatDeclareExternType) String() string {
+func (t AstStatDeclareExternType) String() string {
 	var b strings.Builder
 
 	b.WriteString("StatDeclareExternType\n")
-	b.WriteString(n.NodeLoc.String())
-	fmt.Fprintf(&b, "Name: %q\n", n.Name)
+	b.WriteString(t.NodeLoc.String())
+	fmt.Fprintf(&b, "Name: %q\n", t.Name)
 
-	if n.SuperName != nil {
-		fmt.Fprintf(&b, "SuperName: %q\n", *n.SuperName)
+	if t.SuperName != nil {
+		fmt.Fprintf(&b, "SuperName: %q\n", *t.SuperName)
 	}
 
-	if len(n.Props) > 0 {
-		writeChildren(&b, "Props", n.Props)
+	if len(t.Props) > 0 {
+		writeChildren(&b, "Props", t.Props)
 	}
 
-	if n.Indexer != nil {
-		writeChild(&b, "Indexer", n.Indexer)
+	if t.Indexer != nil {
+		writeChild(&b, "Indexer", t.Indexer)
 	}
 
 	return b.String()
 }
 
-func (n AstDeclaredExternTypeProperty) String() string {
+func (p AstDeclaredExternTypeProperty) String() string {
 	var b strings.Builder
 
 	b.WriteString("DeclaredExternTypeProperty\n")
-	fmt.Fprintf(&b, "Location: %s\n", n.Location.String())
-	fmt.Fprintf(&b, "Name: %q\n", n.Name.Value)
-	fmt.Fprintf(&b, "NameLocation: %s\n", n.NameLocation.String())
-	writeChild(&b, "Ty", n.Ty)
-	fmt.Fprintf(&b, "IsMethod: %t\n", n.IsMethod)
+	fmt.Fprintf(&b, "Location: %s\n", p.Location.String())
+	fmt.Fprintf(&b, "Name: %q\n", p.Name.Value)
+	fmt.Fprintf(&b, "NameLocation: %s\n", p.NameLocation.String())
+	writeChild(&b, "Ty", p.Ty)
+	fmt.Fprintf(&b, "IsMethod: %t\n", p.IsMethod)
 
 	return b.String()
 }
 
-func (n AstStatError) String() string {
+func (e AstStatError) String() string {
 	var b strings.Builder
 
 	b.WriteString("StatError\n")
-	b.WriteString(n.NodeLoc.String())
+	b.WriteString(e.NodeLoc.String())
 
-	if len(n.Expressions) > 0 {
-		writeChildren(&b, "Expressions", n.Expressions)
+	if len(e.Expressions) > 0 {
+		writeChildren(&b, "Expressions", e.Expressions)
 	}
 
-	if len(n.Statements) > 0 {
-		writeChildren(&b, "Statements", n.Statements)
+	if len(e.Statements) > 0 {
+		writeChildren(&b, "Statements", e.Statements)
 	}
 
-	fmt.Fprintf(&b, "MessageIndex: %d\n", n.MessageIndex)
+	fmt.Fprintf(&b, "MessageIndex: %d\n", e.MessageIndex)
 
 	return b.String()
 }
 
-func (n AstStatExpr) String() string {
+func (e AstStatExpr) String() string {
 	var b strings.Builder
 
 	b.WriteString("StatExpr\n")
-	b.WriteString(n.NodeLoc.String())
-	writeChild(&b, "Expr", n.Expr)
+	b.WriteString(e.NodeLoc.String())
+	writeChild(&b, "Expr", e.Expr)
 
 	return b.String()
 }
 
-func (n AstStatFor) String() string {
+func (f AstStatFor) String() string {
 	var b strings.Builder
 
 	b.WriteString("StatFor\n")
-	b.WriteString(n.NodeLoc.String())
+	b.WriteString(f.NodeLoc.String())
 
-	if n.Var != nil {
-		writeChild(&b, "Var", n.Var)
+	if f.Var != nil {
+		writeChild(&b, "Var", f.Var)
 	}
 
-	writeChild(&b, "From", n.From)
-	writeChild(&b, "To", n.To)
+	writeChild(&b, "From", f.From)
+	writeChild(&b, "To", f.To)
 
-	if n.Step != nil {
-		writeChild(&b, "Step", n.Step)
+	if f.Step != nil {
+		writeChild(&b, "Step", f.Step)
 	}
 
-	if n.Body != nil {
-		writeChild(&b, "Body", n.Body)
+	if f.Body != nil {
+		writeChild(&b, "Body", f.Body)
 	}
 
-	fmt.Fprintf(&b, "HasDo: %t\n", n.HasDo)
-	fmt.Fprintf(&b, "DoLocation: %s\n", n.DoLocation.String())
+	fmt.Fprintf(&b, "HasDo: %t\n", f.HasDo)
+	fmt.Fprintf(&b, "DoLocation: %s\n", f.DoLocation.String())
 
 	return b.String()
 }
 
-func (n AstStatForIn) String() string {
+func (i AstStatForIn) String() string {
 	var b strings.Builder
 
 	b.WriteString("StatForIn\n")
-	b.WriteString(n.NodeLoc.String())
+	b.WriteString(i.NodeLoc.String())
 
-	if len(n.Vars) > 0 {
-		writeChildren(&b, "Vars", n.Vars)
+	if len(i.Vars) > 0 {
+		writeChildren(&b, "Vars", i.Vars)
 	}
 
-	if len(n.Values) > 0 {
-		writeChildren(&b, "Values", n.Values)
+	if len(i.Values) > 0 {
+		writeChildren(&b, "Values", i.Values)
 	}
 
-	if n.Body != nil {
-		writeChild(&b, "Body", n.Body)
+	if i.Body != nil {
+		writeChild(&b, "Body", i.Body)
 	}
 
-	fmt.Fprintf(&b, "HasIn: %t\n", n.HasIn)
-	fmt.Fprintf(&b, "InLocation: %s\n", n.InLocation.String())
-	fmt.Fprintf(&b, "HasDo: %t\n", n.HasDo)
-	fmt.Fprintf(&b, "DoLocation: %s\n", n.DoLocation.String())
+	fmt.Fprintf(&b, "HasIn: %t\n", i.HasIn)
+	fmt.Fprintf(&b, "InLocation: %s\n", i.InLocation.String())
+	fmt.Fprintf(&b, "HasDo: %t\n", i.HasDo)
+	fmt.Fprintf(&b, "DoLocation: %s\n", i.DoLocation.String())
 
 	return b.String()
 }
 
-func (n AstStatFunction) String() string {
+func (f AstStatFunction) String() string {
 	var b strings.Builder
 
 	b.WriteString("StatFunction\n")
-	b.WriteString(n.NodeLoc.String())
+	b.WriteString(f.NodeLoc.String())
 
-	if n.Name != nil {
+	if f.Name != nil {
 		b.WriteString("Name:\n")
-		b.WriteString(indentStart(n.Name.String(), 2))
+		b.WriteString(indentStart(f.Name.String(), 2))
 	}
 
 	b.WriteByte('\n')
-	writeChild(&b, "Func", n.Func)
+	writeChild(&b, "Func", f.Func)
 
 	return b.String()
 }
 
-func (n AstStatIf) String() string {
+func (i AstStatIf) String() string {
 	var b strings.Builder
 
 	b.WriteString("StatIf\n")
-	b.WriteString(n.NodeLoc.String())
-	writeChild(&b, "Condition", n.Condition)
-	writeChild(&b, "ThenBody", n.ThenBody)
+	b.WriteString(i.NodeLoc.String())
+	writeChild(&b, "Condition", i.Condition)
+	writeChild(&b, "ThenBody", i.ThenBody)
 
-	if n.ElseBody != nil {
-		writeChild(&b, "ElseBody", n.ElseBody)
+	if i.ElseBody != nil {
+		writeChild(&b, "ElseBody", i.ElseBody)
 	}
 
-	if n.ThenLocation != nil {
-		fmt.Fprintf(&b, "ThenLocation: %s\n", n.ThenLocation.String())
+	if i.ThenLocation != nil {
+		fmt.Fprintf(&b, "ThenLocation: %s\n", i.ThenLocation.String())
 	}
 
-	if n.ElseLocation != nil {
-		fmt.Fprintf(&b, "ElseLocation: %s\n", n.ElseLocation.String())
+	if i.ElseLocation != nil {
+		fmt.Fprintf(&b, "ElseLocation: %s\n", i.ElseLocation.String())
 	}
 
 	return b.String()
 }
 
-func (n AstStatLocal) String() string {
+func (l AstStatLocal) String() string {
 	var b strings.Builder
 
 	b.WriteString("StatLocal\n")
-	b.WriteString(n.NodeLoc.String())
-	writeChildren(&b, "Vars", n.Vars)
+	b.WriteString(l.NodeLoc.String())
+	writeChildren(&b, "Vars", l.Vars)
 
-	if len(n.Values) > 0 {
-		writeChildren(&b, "Values", n.Values)
+	if len(l.Values) > 0 {
+		writeChildren(&b, "Values", l.Values)
 	}
 
-	if n.EqualsSignLocation != nil {
-		fmt.Fprintf(&b, "EqualsSignLocation: %s\n", n.EqualsSignLocation.String())
+	if l.EqualsSignLocation != nil {
+		fmt.Fprintf(&b, "EqualsSignLocation: %s\n", l.EqualsSignLocation.String())
 	}
 
 	return b.String()
 }
 
-func (n AstStatLocalFunction) String() string {
+func (f AstStatLocalFunction) String() string {
 	var b strings.Builder
 
 	b.WriteString("StatLocalFunction\n")
-	b.WriteString(n.NodeLoc.String())
-	writeChild(&b, "Name", n.Name)
-	writeChild(&b, "Func", n.Func)
+	b.WriteString(f.NodeLoc.String())
+	writeChild(&b, "Name", f.Name)
+	writeChild(&b, "Func", f.Func)
 
 	return b.String()
 }
 
-func (n AstStatRepeat) String() string {
+func (r AstStatRepeat) String() string {
 	var b strings.Builder
 
 	b.WriteString("StatRepeat\n")
-	b.WriteString(n.NodeLoc.String())
-	writeChild(&b, "Condition", n.Condition)
+	b.WriteString(r.NodeLoc.String())
+	writeChild(&b, "Condition", r.Condition)
 
-	if n.Body != nil {
-		writeChild(&b, "Body", n.Body)
+	if r.Body != nil {
+		writeChild(&b, "Body", r.Body)
 	}
 
-	fmt.Fprintf(&b, "HasUntil: %t\n", n.HasUntil)
+	fmt.Fprintf(&b, "HasUntil: %t\n", r.HasUntil)
 
 	return b.String()
 }
 
-func (n AstStatReturn) String() string {
+func (r AstStatReturn) String() string {
 	var b strings.Builder
 
 	b.WriteString("StatReturn\n")
-	b.WriteString(n.NodeLoc.String())
+	b.WriteString(r.NodeLoc.String())
 
-	if len(n.List) > 0 {
-		writeChildren(&b, "List", n.List)
+	if len(r.List) > 0 {
+		writeChildren(&b, "List", r.List)
 	}
 
 	return b.String()
 }
 
-func (n AstStatTypeAlias) String() string {
+func (a AstStatTypeAlias) String() string {
 	var b strings.Builder
 
 	b.WriteString("StatTypeAlias\n")
-	b.WriteString(n.NodeLoc.String())
-	fmt.Fprintf(&b, "Name: %q\n", n.Name)
-	fmt.Fprintf(&b, "NameLocation: %s\n", n.NameLocation.String())
+	b.WriteString(a.NodeLoc.String())
+	fmt.Fprintf(&b, "Name: %q\n", a.Name)
+	fmt.Fprintf(&b, "NameLocation: %s\n", a.NameLocation.String())
 
-	if len(n.Generics) > 0 {
-		writeChildren(&b, "Generics", n.Generics)
+	if len(a.Generics) > 0 {
+		writeChildren(&b, "Generics", a.Generics)
 	}
 
-	if len(n.GenericPacks) > 0 {
-		writeChildren(&b, "GenericPacks", n.GenericPacks)
+	if len(a.GenericPacks) > 0 {
+		writeChildren(&b, "GenericPacks", a.GenericPacks)
 	}
 
-	writeChild(&b, "Type", n.Type)
-	fmt.Fprintf(&b, "Exported: %t\n", n.Exported)
+	writeChild(&b, "Type", a.Type)
+	fmt.Fprintf(&b, "Exported: %t\n", a.Exported)
 
 	return b.String()
 }
 
-func (n AstStatTypeFunction) String() string {
+func (f AstStatTypeFunction) String() string {
 	var b strings.Builder
 
 	b.WriteString("StatTypeFunction\n")
-	b.WriteString(n.NodeLoc.String())
-	fmt.Fprintf(&b, "Name: %q\n", n.Name)
-	fmt.Fprintf(&b, "NameLocation: %s\n", n.NameLocation.String())
-	writeChild(&b, "Body", n.Body)
-	fmt.Fprintf(&b, "Exported: %t\n", n.Exported)
-	fmt.Fprintf(&b, "HasErrors: %t\n", n.HasErrors)
+	b.WriteString(f.NodeLoc.String())
+	fmt.Fprintf(&b, "Name: %q\n", f.Name)
+	fmt.Fprintf(&b, "NameLocation: %s\n", f.NameLocation.String())
+	writeChild(&b, "Body", f.Body)
+	fmt.Fprintf(&b, "Exported: %t\n", f.Exported)
+	fmt.Fprintf(&b, "HasErrors: %t\n", f.HasErrors)
 
 	return b.String()
 }
 
-func (n AstStatWhile) String() string {
+func (w AstStatWhile) String() string {
 	var b strings.Builder
 
 	b.WriteString("StatWhile\n")
-	b.WriteString(n.NodeLoc.String())
-	writeChild(&b, "Condition", n.Condition)
+	b.WriteString(w.NodeLoc.String())
+	writeChild(&b, "Condition", w.Condition)
 
-	if n.Body != nil {
-		writeChild(&b, "Body", n.Body)
+	if w.Body != nil {
+		writeChild(&b, "Body", w.Body)
 	}
 
-	fmt.Fprintf(&b, "HasDo: %t\n", n.HasDo)
-	fmt.Fprintf(&b, "DoLocation: %s\n", n.DoLocation.String())
+	fmt.Fprintf(&b, "HasDo: %t\n", w.HasDo)
+	fmt.Fprintf(&b, "DoLocation: %s\n", w.DoLocation.String())
 
 	return b.String()
 }
 
-func (n AstTableIndexer) String() string {
+func (i AstTableIndexer) String() string {
 	var b strings.Builder
 
 	b.WriteString("TableIndexer\n")
-	fmt.Fprintf(&b, "Location: %s\n", n.Location.String())
-	writeChild(&b, "IndexType", n.IndexType)
-	writeChild(&b, "ResultType", n.ResultType)
-	fmt.Fprintf(&b, "Access: %q\n", n.Access)
+	fmt.Fprintf(&b, "Location: %s\n", i.Location.String())
+	writeChild(&b, "IndexType", i.IndexType)
+	writeChild(&b, "ResultType", i.ResultType)
+	fmt.Fprintf(&b, "Access: %q\n", i.Access)
 
-	if n.AccessLocation != nil {
-		fmt.Fprintf(&b, "AccessLocation: %s\n", n.AccessLocation.String())
+	if i.AccessLocation != nil {
+		fmt.Fprintf(&b, "AccessLocation: %s\n", i.AccessLocation.String())
 	}
 
 	return b.String()
 }
 
-func (n AstTableProp) String() string {
+func (p AstTableProp) String() string {
 	var b strings.Builder
 
 	b.WriteString("TableProp\n")
-	b.WriteString(n.NodeLoc.String())
-	fmt.Fprintf(&b, "Name: %q\n", n.Name.Value)
-	writeChild(&b, "Type", n.Type)
-	fmt.Fprintf(&b, "Access: %q\n", n.Access)
+	b.WriteString(p.NodeLoc.String())
+	fmt.Fprintf(&b, "Name: %q\n", p.Name.Value)
+	writeChild(&b, "Type", p.Type)
+	fmt.Fprintf(&b, "Access: %q\n", p.Access)
 
-	if n.AccessLocation != nil {
-		fmt.Fprintf(&b, "AccessLocation: %s\n", n.AccessLocation.String())
+	if p.AccessLocation != nil {
+		fmt.Fprintf(&b, "AccessLocation: %s\n", p.AccessLocation.String())
 	}
 
 	return b.String()
 }
 
-func (n AstTypeError) String() string {
+func (e AstTypeError) String() string {
 	var b strings.Builder
 
 	b.WriteString("TypeError\n")
-	b.WriteString(n.NodeLoc.String())
+	b.WriteString(e.NodeLoc.String())
 
-	if len(n.Types) > 0 {
-		writeChildren(&b, "Types", n.Types)
+	if len(e.Types) > 0 {
+		writeChildren(&b, "Types", e.Types)
 	}
 
-	fmt.Fprintf(&b, "IsMissing: %t\n", n.IsMissing)
-	fmt.Fprintf(&b, "MessageIndex: %d\n", n.MessageIndex)
+	fmt.Fprintf(&b, "IsMissing: %t\n", e.IsMissing)
+	fmt.Fprintf(&b, "MessageIndex: %d\n", e.MessageIndex)
 
 	return b.String()
 }
 
-func (n AstTypeFunction) String() string {
+func (f AstTypeFunction) String() string {
 	var b strings.Builder
 
 	b.WriteString("TypeFunction\n")
-	b.WriteString(n.NodeLoc.String())
+	b.WriteString(f.NodeLoc.String())
 
-	if len(n.Attributes) > 0 {
-		writeChildren(&b, "Attributes", n.Attributes)
+	if len(f.Attributes) > 0 {
+		writeChildren(&b, "Attributes", f.Attributes)
 	}
 
-	if len(n.Generics) > 0 {
-		writeChildren(&b, "Generics", n.Generics)
+	if len(f.Generics) > 0 {
+		writeChildren(&b, "Generics", f.Generics)
 	}
 
-	if len(n.GenericPacks) > 0 {
-		writeChildren(&b, "GenericPacks", n.GenericPacks)
+	if len(f.GenericPacks) > 0 {
+		writeChildren(&b, "GenericPacks", f.GenericPacks)
 	}
 
-	writeChild(&b, "ArgTypes", n.ArgTypes)
+	writeChild(&b, "ArgTypes", f.ArgTypes)
 
-	if len(n.ArgNames) > 0 {
+	if len(f.ArgNames) > 0 {
 		b.WriteString("ArgNames:\n")
 
-		for _, name := range n.ArgNames {
+		for _, name := range f.ArgNames {
 			if name != nil {
 				b.WriteString(indentStart(name.String(), 2))
 				b.WriteByte('\n')
@@ -1927,127 +1918,127 @@ func (n AstTypeFunction) String() string {
 		}
 	}
 
-	writeChild(&b, "ReturnTypes", n.ReturnTypes)
+	writeChild(&b, "ReturnTypes", f.ReturnTypes)
 
 	return b.String()
 }
 
-func (n AstTypeGroup) String() string {
+func (g AstTypeGroup) String() string {
 	var b strings.Builder
 
 	b.WriteString("TypeGroup\n")
-	b.WriteString(n.NodeLoc.String())
-	writeChild(&b, "Type", n.Type)
+	b.WriteString(g.NodeLoc.String())
+	writeChild(&b, "Type", g.Type)
 
 	return b.String()
 }
 
-func (n AstTypeIntersection) String() string {
+func (i AstTypeIntersection) String() string {
 	var b strings.Builder
 
 	b.WriteString("TypeIntersection\n")
-	b.WriteString(n.NodeLoc.String())
-	writeChildren(&b, "Types", n.Types)
+	b.WriteString(i.NodeLoc.String())
+	writeChildren(&b, "Types", i.Types)
 
 	return b.String()
 }
 
-func (n AstTypeList) String() string {
+func (l AstTypeList) String() string {
 	var b strings.Builder
 
 	b.WriteString("TypeList\n")
 
-	if len(n.Types) > 0 {
-		writeChildren(&b, "Types", n.Types)
+	if len(l.Types) > 0 {
+		writeChildren(&b, "Types", l.Types)
 	}
 
-	if n.TailType != nil {
-		writeChild(&b, "TailType", *n.TailType)
+	if l.TailType != nil {
+		writeChild(&b, "TailType", *l.TailType)
 	}
 
 	return b.String()
 }
 
-func (n AstTypeOptional) String() string {
+func (o AstTypeOptional) String() string {
 	var b strings.Builder
 
 	b.WriteString("TypeOptional\n")
-	b.WriteString(n.NodeLoc.String())
+	b.WriteString(o.NodeLoc.String())
 
 	return b.String()
 }
 
-func (n AstTypeOrPack) String() string {
+func (p AstTypeOrPack) String() string {
 	var b strings.Builder
 
 	b.WriteString("TypeOrPack\n")
 
-	if n.Type != nil {
-		writeChild(&b, "Type", *n.Type)
+	if p.Type != nil {
+		writeChild(&b, "Type", *p.Type)
 	}
 
-	if n.Pack != nil {
-		writeChild(&b, "Pack", *n.Pack)
+	if p.Pack != nil {
+		writeChild(&b, "Pack", *p.Pack)
 	}
 
 	return b.String()
 }
 
-func (n AstTypePackExplicit) String() string {
+func (e AstTypePackExplicit) String() string {
 	var b strings.Builder
 
 	b.WriteString("TypePackExplicit\n")
-	b.WriteString(n.NodeLoc.String())
-	writeChild(&b, "Types", n.Types)
+	b.WriteString(e.NodeLoc.String())
+	writeChild(&b, "Types", e.Types)
 
-	if n.TailType != nil {
-		writeChild(&b, "TailType", *n.TailType)
+	if e.TailType != nil {
+		writeChild(&b, "TailType", *e.TailType)
 	}
 
 	return b.String()
 }
 
-func (n AstTypePackGeneric) String() string {
+func (g AstTypePackGeneric) String() string {
 	var b strings.Builder
 
 	b.WriteString("TypePackGeneric\n")
-	b.WriteString(n.NodeLoc.String())
-	fmt.Fprintf(&b, "GenericName: %q\n", n.GenericName)
+	b.WriteString(g.NodeLoc.String())
+	fmt.Fprintf(&b, "GenericName: %q\n", g.GenericName)
 
 	return b.String()
 }
 
-func (n AstTypePackVariadic) String() string {
+func (v AstTypePackVariadic) String() string {
 	var b strings.Builder
 
 	b.WriteString("TypePackVariadic\n")
-	b.WriteString(n.NodeLoc.String())
+	b.WriteString(v.NodeLoc.String())
 	b.WriteString("VariadicType:\n")
-	b.WriteString(indentStart(n.VariadicType.String(), 2))
+	b.WriteString(indentStart(v.VariadicType.String(), 2))
 
 	return b.String()
 }
 
-func (n AstTypeReference) String() string {
+func (r AstTypeReference) String() string {
 	var b strings.Builder
 
 	b.WriteString("TypeReference\n")
-	b.WriteString(n.NodeLoc.String())
-	fmt.Fprintf(&b, "HasParameterList: %t\n", n.HasParameterList)
+	b.WriteString(r.NodeLoc.String())
+	fmt.Fprintf(&b, "HasParameterList: %t\n", r.HasParameterList)
 
-	if n.Prefix != nil {
-		fmt.Fprintf(&b, "Prefix: %q\n", *n.Prefix)
+	if r.Prefix != nil {
+		fmt.Fprintf(&b, "Prefix: %q\n", *r.Prefix)
 	}
 
-	if n.PrefixLocation != nil {
-		fmt.Fprintf(&b, "PrefixLocation: %s\n", n.PrefixLocation.String())
+	if r.PrefixLocation != nil {
+		fmt.Fprintf(&b, "PrefixLocation: %s\n", r.PrefixLocation.String())
 	}
 
-	fmt.Fprintf(&b, "Name: %q\n", n.Name)
-	fmt.Fprintf(&b, "NameLocation: %s\n", n.NameLocation.String())
+	fmt.Fprintf(&b, "Name: %q\n", r.Name)
+	fmt.Fprintf(&b, "NameLocation: %s\n", r.NameLocation.String())
 
-	if len(n.Parameters) > 0 {
-		writeChildren(&b, "Parameters", n.Parameters)
+	if len(r.Parameters) > 0 {
+		writeChildren(&b, "Parameters", r.Parameters)
 	}
 
 	return b.String()
@@ -2063,50 +2054,50 @@ func (n AstTypeSingletonBool) String() string {
 	return b.String()
 }
 
-func (n AstTypeSingletonString) String() string {
+func (s AstTypeSingletonString) String() string {
 	var b strings.Builder
 
 	b.WriteString("TypeSingletonString\n")
-	b.WriteString(n.NodeLoc.String())
-	fmt.Fprintf(&b, "Value: %q\n", n.Value)
+	b.WriteString(s.NodeLoc.String())
+	fmt.Fprintf(&b, "Value: %q\n", s.Value)
 
 	return b.String()
 }
 
-func (n AstTypeTable) String() string {
+func (t AstTypeTable) String() string {
 	var b strings.Builder
 
 	b.WriteString("TypeTable\n")
-	b.WriteString(n.NodeLoc.String())
+	b.WriteString(t.NodeLoc.String())
 
-	if len(n.Props) > 0 {
-		writeChildren(&b, "Props", n.Props)
+	if len(t.Props) > 0 {
+		writeChildren(&b, "Props", t.Props)
 	}
 
-	if n.Indexer != nil {
-		writeChild(&b, "Indexer", n.Indexer)
+	if t.Indexer != nil {
+		writeChild(&b, "Indexer", t.Indexer)
 	}
 
 	return b.String()
 }
 
-func (n AstTypeTypeof) String() string {
+func (t AstTypeTypeof) String() string {
 	var b strings.Builder
 
 	b.WriteString("TypeTypeof\n")
-	b.WriteString(n.NodeLoc.String())
+	b.WriteString(t.NodeLoc.String())
 	b.WriteString("Expr:\n")
-	b.WriteString(indentStart(n.Expr.String(), 2))
+	b.WriteString(indentStart(t.Expr.String(), 2))
 
 	return b.String()
 }
 
-func (n AstTypeUnion) String() string {
+func (u AstTypeUnion) String() string {
 	var b strings.Builder
 
 	b.WriteString("TypeUnion\n")
-	b.WriteString(n.NodeLoc.String())
-	writeChildren(&b, "Types", n.Types)
+	b.WriteString(u.NodeLoc.String())
+	writeChildren(&b, "Types", u.Types)
 
 	return b.String()
 }

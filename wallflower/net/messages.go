@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	. "github.com/Heliodex/coputer/litecode/types"
+
 	"github.com/Heliodex/coputer/wallflower/keys"
 )
 
@@ -74,24 +75,24 @@ func appendName(b []byte, name string) ([]byte, error) {
 	return append(append(b, byte(len(name))), name...), nil
 }
 
-func (m mHi) Serialise() ([]byte, error) {
-	return []byte{tHi}, nil
+func (mHi) Serialise() ([]byte, error) {
+	return {tHi}, nil
 }
 
-func (m mStore) Serialise() ([]byte, error) {
-	b, err := appendName([]byte{tStore}, m.Name)
+func (s mStore) Serialise() ([]byte, error) {
+	b, err := appendName({tStore}, s.Name)
 	if err != nil {
 		return nil, err
 	}
 
-	b = append(b, m.Pk[:]...)
-	b = append(b, m.Sig[:]...)
+	b = append(b, s.Pk[:]...)
+	b = append(b, s.Sig[:]...)
 
-	return append(b, m.Bundled...), nil
+	return append(b, s.Bundled...), nil
 }
 
-func (m mStoreResult) Serialise() ([]byte, error) {
-	return append([]byte{tStoreResult}, m.Hash[:]...), nil
+func (r mStoreResult) Serialise() ([]byte, error) {
+	return append([]byte{tStoreResult}, r.Hash[:]...), nil
 }
 
 func readName(b []byte) (name string, rest []byte, err error) {
@@ -109,7 +110,7 @@ func readName(b []byte) (name string, rest []byte, err error) {
 
 func readRunHeader(body []byte) (ptype ProgramType, pk keys.PK, name string, rest []byte, err error) {
 	if len(body) < 1+keys.PKSize {
-		return 0, keys.PK{}, "", nil, errors.New("message too short")
+		return 0, {}, "", nil, errors.New("message too short")
 	}
 
 	ptype, rest = ProgramType(body[0]), body[1:]
@@ -124,25 +125,25 @@ func runHeader(t MessageType, ptype ProgramType, pk keys.PK, name string) ([]byt
 	return appendName(append([]byte{t, byte(ptype)}, pk[:]...), name)
 }
 
-func (m mRun) Serialise() ([]byte, error) {
-	b, err := runHeader(tRun, m.Type, m.Pk, m.Name)
+func (r mRun) Serialise() ([]byte, error) {
+	b, err := runHeader(tRun, r.Type, r.Pk, r.Name)
 	if err != nil {
 		return nil, err
 	}
 
-	return append(b, m.Input.Encode()...), nil
+	return append(b, r.Input.Encode()...), nil
 }
 
-func (m mRunResult) Serialise() ([]byte, error) {
-	b, err := runHeader(tRunResult, m.Type, m.Pk, m.Name)
+func (r mRunResult) Serialise() ([]byte, error) {
+	b, err := runHeader(tRunResult, r.Type, r.Pk, r.Name)
 	if err != nil {
 		return nil, err
 	}
 
-	b = append(b, m.InputHash[:]...)
+	b = append(b, r.InputHash[:]...)
 
-	if m.Result != nil {
-		b = append(b, (*m.Result).Encode()...)
+	if r.Result != nil {
+		b = append(b, (*r.Result).Encode()...)
 	}
 
 	return b, nil
@@ -193,13 +194,20 @@ func (m AnyMsg) Deserialise() (SentMsg, error) {
 		pk, rest := keys.PK(rest[:keys.PKSize]), rest[keys.PKSize:]
 		sig, bundled := keys.HashSig(rest[:keys.HashSigLen]), rest[keys.HashSigLen:]
 
-		return mStore{name, pk, sig, bundled}, nil
+		return mStore{
+			Name: name,
+			Pk: pk,
+			Sig: sig,
+			Bundled: bundled,
+		}, nil
 	case tStoreResult:
 		if len(m.Body) != 32 {
 			return nil, errors.New("invalid hash length")
 		}
 
-		return mStoreResult{[32]byte(m.Body)}, nil
+		return mStoreResult{
+			Hash: [32]byte(m.Body),
+		}, nil
 	case tRun:
 		ptype, pk, name, rest, err := readRunHeader(m.Body)
 		if err != nil {
@@ -211,7 +219,12 @@ func (m AnyMsg) Deserialise() (SentMsg, error) {
 			return nil, fmt.Errorf("unmarshal program args: %w", err)
 		}
 
-		return mRun{ptype, pk, name, in}, nil
+		return mRun{
+			Type: ptype,
+			Pk: pk,
+			Name: name,
+			Input: in,
+		}, nil
 	case tRunResult:
 		ptype, pk, name, rest, err := readRunHeader(m.Body)
 		if err != nil {
@@ -224,7 +237,13 @@ func (m AnyMsg) Deserialise() (SentMsg, error) {
 
 		inputhash, rest := [32]byte(rest[:32]), rest[32:]
 		if len(rest) == 0 {
-			return mRunResult{ptype, pk, name, inputhash, nil}, nil
+			return mRunResult{
+				Type: ptype,
+				Pk: pk,
+				Name: name,
+				InputHash: inputhash,
+				Result: nil,
+			}, nil
 		}
 
 		res, err := unmarshalResult(ptype, rest)
@@ -232,7 +251,13 @@ func (m AnyMsg) Deserialise() (SentMsg, error) {
 			return nil, fmt.Errorf("unmarshal program result: %w", err)
 		}
 
-		return mRunResult{ptype, pk, name, inputhash, &res}, nil
+		return mRunResult{
+			Type: ptype,
+			Pk: pk,
+			Name: name,
+			InputHash: inputhash,
+			Result: &res,
+		}, nil
 	}
 
 	return nil, errors.New("unknown message type")

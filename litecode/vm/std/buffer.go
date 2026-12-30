@@ -14,7 +14,7 @@ const maxBufferSize = 1 << 30
 var (
 	errBufferBounds = errors.New("buffer access out of bounds")
 	errBitCount = errors.New("bit count is out of range of [0; 32]")
-	Libbuffer = NewLib([]Function{
+	Libbuffer = NewLib({
 		MakeFn("create", buffer_create),
 		MakeFn("fromstring", buffer_fromstring),
 		MakeFn("tostring", buffer_tostring),

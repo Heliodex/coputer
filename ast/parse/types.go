@@ -11,7 +11,6 @@ type (
 	Attrs []AstAttr
 
 	// bindings
-
 	Binding struct {
 		*NodeLoc
 
@@ -42,7 +41,6 @@ type (
 	// --------------------------------------------------------------------------------
 	// -- PARSER RESULT TYPES
 	// --------------------------------------------------------------------------------
-
 	ParseError struct {
 		Location lex.Location
 		Message string

@@ -16,15 +16,15 @@ func (n AstArgumentName) Minify() string {
 	return n.Name
 }
 
-func (n AstExprConstantBool) Minify() string {
-	if n.Value {
+func (b AstExprConstantBool) Minify() string {
+	if b.Value {
 		return "true"
 	}
 
 	return "false"
 }
 
-func (n AstExprConstantNil) Minify() string {
+func (AstExprConstantNil) Minify() string {
 	return "nil"
 }
 
@@ -32,48 +32,48 @@ func (n AstExprConstantNumber) Minify() string {
 	return sourceNumber(n.Value)
 }
 
-func (n AstExprConstantString) Minify() string {
-	return sourceString(n.Value, n.QuoteStyle)
+func (s AstExprConstantString) Minify() string {
+	return sourceString(s.Value, s.QuoteStyle)
 }
 
-func (n AstExprGlobal) Minify() string {
-	return n.Name
+func (g AstExprGlobal) Minify() string {
+	return g.Name
 }
 
-func (n AstExprLocal) Minify() string {
-	return n.Local.Name
+func (l AstExprLocal) Minify() string {
+	return l.Local.Name
 }
 
-func (n AstExprVarargs) Minify() string {
+func (AstExprVarargs) Minify() string {
 	return "..."
 }
 
-func (n AstStatBreak) Minify() string {
+func (AstStatBreak) Minify() string {
 	return "break"
 }
 
-func (n AstStatContinue) Minify() string {
+func (AstStatContinue) Minify() string {
 	return "continue"
 }
 
-func (n AstTypeOptional) Minify() string {
+func (AstTypeOptional) Minify() string {
 	return "?"
 }
 
-func (n AstTypePackGeneric) Minify() string {
-	return n.GenericName + "..."
+func (g AstTypePackGeneric) Minify() string {
+	return g.GenericName + "..."
 }
 
-func (n AstTypeSingletonBool) Minify() string {
-	if n.Value {
+func (b AstTypeSingletonBool) Minify() string {
+	if b.Value {
 		return "true"
 	}
 
 	return "false"
 }
 
-func (n AstTypeSingletonString) Minify() string {
-	return sourceString(n.Value, QuoteStyle_QuotedSimple)
+func (s AstTypeSingletonString) Minify() string {
+	return sourceString(s.Value, QuoteStyle_QuotedSimple)
 }
 
 // minifyAtomicType reports whether appending `?` to the minified type still denotes the optional of that same type. Postfix binds tighter than `|`, so function, nested union and intersection members would capture the marker instead.
@@ -531,7 +531,6 @@ func minifyUnionIntersection(types []AstType, op string) string {
 }
 
 // -------------------------------------------------------------------------------- -- EXPRESSIONS --------------------------------------------------------------------------------
-
 func (n AstExprBinary) Minify() string {
 	op := BinaryOp(n.Op)
 	leftMin, rightMin := sourceBinaryMins(op)
@@ -551,95 +550,95 @@ func (n AstExprBinary) Minify() string {
 	return b.String()
 }
 
-func (n AstExprCall) Minify() string {
+func (c AstExprCall) Minify() string {
 	var b minifyBuilder
 
-	b.write(minifyExprPostfix(n.Func))
+	b.write(minifyExprPostfix(c.Func))
 
-	if n.TypeArguments != nil && len(*n.TypeArguments) > 0 {
+	if c.TypeArguments != nil && len(*c.TypeArguments) > 0 {
 		b.write("<<")
-		b.write(minifyTypeOrPackList(*n.TypeArguments))
+		b.write(minifyTypeOrPackList(*c.TypeArguments))
 		b.write(">>")
 	}
 
-	if len(n.Args) == 1 && sourceCallSugar(n.Args[0]) {
-		b.write(minifyExpr(n.Args[0], 0, true))
+	if len(c.Args) == 1 && sourceCallSugar(c.Args[0]) {
+		b.write(minifyExpr(c.Args[0], 0, true))
 		return b.String()
 	}
 
 	b.writeByte('(')
-	b.write(minifyExprList(n.Args))
+	b.write(minifyExprList(c.Args))
 	b.writeByte(')')
 
 	return b.String()
 }
 
-func (n AstExprError) Minify() string {
-	if len(n.Expressions) > 0 {
-		return minifyExprPrec(n.Expressions[0], 0)
+func (e AstExprError) Minify() string {
+	if len(e.Expressions) > 0 {
+		return minifyExprPrec(e.Expressions[0], 0)
 	}
 
 	return "nil"
 }
 
-func (n AstExprFunction) Minify() string {
+func (f AstExprFunction) Minify() string {
 	var b minifyBuilder
 
-	if attrs := minifyAttrs(n.Attributes); attrs != "" {
+	if attrs := minifyAttrs(f.Attributes); attrs != "" {
 		b.write(attrs)
 	}
 
 	b.write("function")
-	b.write(minifyFunctionRest(n))
+	b.write(minifyFunctionRest(f))
 
 	return b.String()
 }
 
-func (n AstExprGroup) Minify() string {
-	return minifyParens(n.Expr.Minify())
+func (g AstExprGroup) Minify() string {
+	return minifyParens(g.Expr.Minify())
 }
 
-func (n AstExprIfElse) Minify() string {
-	return n.minifyIf("if")
+func (e AstExprIfElse) Minify() string {
+	return e.minifyIf("if")
 }
 
 // minifyIf renders an if-then-else expression with the given leading keyword, so nested else-if expressions can be rendered as `elseif` chains.
-func (n AstExprIfElse) minifyIf(keyword string) string {
+func (e AstExprIfElse) minifyIf(keyword string) string {
 	var b minifyBuilder
 
 	b.write(keyword)
 
-	if n.ConditionLocal != nil {
-		if n.ConditionIsConst {
+	if e.ConditionLocal != nil {
+		if e.ConditionIsConst {
 			b.write("const")
 		} else {
 			b.write("local")
 		}
 
-		b.write(n.ConditionLocal.Name)
+		b.write(e.ConditionLocal.Name)
 		b.writeByte('=')
 	}
 
-	b.write(minifyExprPrec(n.Condition, 0))
+	b.write(minifyExprPrec(e.Condition, 0))
 	b.write("then")
-	b.write(minifyExprOrNil(n.TrueExpr))
+	b.write(minifyExprOrNil(e.TrueExpr))
 
-	if falseExpr, ok := asIfElseExpr(sourceUnwrapGroup(n.FalseExpr)); ok {
+	if falseExpr, ok := asIfElseExpr(sourceUnwrapGroup(e.FalseExpr)); ok {
 		b.write(falseExpr.minifyIf("elseif"))
 	} else {
 		b.write("else")
-		b.write(minifyExprOrNil(n.FalseExpr))
+		b.write(minifyExprOrNil(e.FalseExpr))
 	}
 
 	return b.String()
 }
 
-func (n AstExprIndexExpr) Minify() string {
+func (e AstExprIndexExpr) Minify() string {
 	var b minifyBuilder
 
-	b.write(minifyExprPostfix(n.Expr))
+	b.write(minifyExprPostfix(e.Expr))
 	b.writeByte('[')
-	b.write(minifyExprPrec(n.Index, 0))
+	b.write(minifyExprPrec(e.Index, 0))
 	b.writeByte(']')
 
 	return b.String()
@@ -655,19 +654,18 @@ func (n AstExprIndexName) Minify() string {
 	return b.String()
 }
 
-func (n AstExprInterpString) Minify() string {
+func (s AstExprInterpString) Minify() string {
 	var b minifyBuilder
 
 	b.writeByte('`')
 
-	for i, str := range n.Strings {
+	for i, str := range s.Strings {
 		b.write(sourceInterpStringPart(str))
 
-		if i < len(n.Expressions) {
-			expr := minifyExprPrec(n.Expressions[i], 0)
+		if i < len(s.Expressions) {
+			expr := minifyExprPrec(s.Expressions[i], 0)
 
 			b.writeByte('{')
-
 			// Luau rejects {{ in an interpolated string
 			if expr[0] == '{' {
 				b.writeByte(' ')
@@ -683,26 +681,26 @@ func (n AstExprInterpString) Minify() string {
 	return b.String()
 }
 
-func (n AstExprInstantiate) Minify() string {
+func (i AstExprInstantiate) Minify() string {
 	var b minifyBuilder
 
-	b.write(minifyExprPostfix(n.Expr))
+	b.write(minifyExprPostfix(i.Expr))
 	b.write("<<")
-	b.write(minifyTypeOrPackList(n.TypeArguments))
+	b.write(minifyTypeOrPackList(i.TypeArguments))
 	b.write(">>")
 
 	return b.String()
 }
 
-func (n AstExprTable) Minify() string {
-	if len(n.Items) == 0 {
+func (t AstExprTable) Minify() string {
+	if len(t.Items) == 0 {
 		return "{}"
 	}
 
-	parts := make([]string, len(n.Items))
+	parts := make([]string, len(t.Items))
 
-	for i, item := range n.Items {
-		parts[i] = minifyTableItem(item, i == len(n.Items)-1 && item.Kind == List)
+	for i, item := range t.Items {
+		parts[i] = minifyTableItem(item, i == len(t.Items)-1 && item.Kind == List)
 	}
 
 	var b minifyBuilder
@@ -714,27 +712,26 @@ func (n AstExprTable) Minify() string {
 	return b.String()
 }
 
-func (n AstExprTableItem) Minify() string {
-	return minifyTableItem(n, false)
+func (i AstExprTableItem) Minify() string {
+	return minifyTableItem(i, false)
 }
 
-func (n AstExprTypeAssertion) Minify() string {
+func (a AstExprTypeAssertion) Minify() string {
 	var b minifyBuilder
 
-	b.write(minifyExpr(n.Expr, precPrimary, false))
+	b.write(minifyExpr(a.Expr, precPrimary, false))
 	b.write("::")
-	b.write(n.Annotation.Minify())
+	b.write(a.Annotation.Minify())
 
 	return b.String()
 }
 
-func (n AstExprUnary) Minify() string {
+func (u AstExprUnary) Minify() string {
 	var b minifyBuilder
 
-	b.write(minifyUnaryOp(n.Op))
-
+	b.write(minifyUnaryOp(u.Op))
 	// a cast is wrapped like the formatter does, so its type can't run into a < after it
-	if inner := sourceUnwrapGroup(n.Expr); sourceIsTypeAssertion(inner) {
+	if inner := sourceUnwrapGroup(u.Expr); sourceIsTypeAssertion(inner) {
 		b.write(minifyParens(inner.Minify()))
 	} else {
 		b.write(minifyExpr(inner, precUnaryOperand, false))
@@ -753,21 +750,20 @@ func minifyExprOrNil(expr AstExpr) string {
 }
 
 // -------------------------------------------------------------------------------- -- LOCALS, GENERICS AND ATTRIBUTES --------------------------------------------------------------------------------
+func (a AstAttr) Minify() string {
+	name := a.Type
 
-func (n AstAttr) Minify() string {
-	name := n.Type
-
-	if n.Name != nil {
-		name = *n.Name
+	if a.Name != nil {
+		name = *a.Name
 	}
 
-	if len(n.Args) > 0 {
+	if len(a.Args) > 0 {
 		var b minifyBuilder
 
 		b.write("@[")
 		b.write(name)
 		b.writeByte('(')
-		b.write(minifyExprList(n.Args))
+		b.write(minifyExprList(a.Args))
 		b.writeByte(')')
 		b.writeByte(']')
 
@@ -777,46 +773,45 @@ func (n AstAttr) Minify() string {
 	return "@" + name
 }
 
-func (n AstGenericType) Minify() string {
-	if n.DefaultValue == nil {
-		return n.Name
+func (t AstGenericType) Minify() string {
+	if t.DefaultValue == nil {
+		return t.Name
 	}
 
-	return n.Name + "=" + (*n.DefaultValue).Minify()
+	return t.Name + "=" + (*t.DefaultValue).Minify()
 }
 
-func (n AstGenericTypePack) Minify() string {
-	s := n.Name + "..."
+func (p AstGenericTypePack) Minify() string {
+	s := p.Name + "..."
 
-	if n.DefaultValue != nil {
-		s += "=" + (*n.DefaultValue).Minify()
+	if p.DefaultValue != nil {
+		s += "=" + (*p.DefaultValue).Minify()
 	}
 
 	return s
 }
 
-func (n AstLocal) Minify() string {
-	if n.Annotation == nil {
-		return n.Name
+func (l AstLocal) Minify() string {
+	if l.Annotation == nil {
+		return l.Name
 	}
 
 	var b minifyBuilder
 
-	b.write(n.Name)
+	b.write(l.Name)
 	b.writeByte(':')
-	b.write(n.Annotation.Minify())
+	b.write(l.Annotation.Minify())
 
 	return b.String()
 }
 
 // -------------------------------------------------------------------------------- -- STATEMENTS --------------------------------------------------------------------------------
-
-func (n AstStatAssign) Minify() string {
+func (a AstStatAssign) Minify() string {
 	var b minifyBuilder
 
-	b.write(minifyExprList(n.Vars))
+	b.write(minifyExprList(a.Vars))
 	b.writeByte('=')
-	b.write(minifyExprList(n.Values))
+	b.write(minifyExprList(a.Values))
 
 	return b.String()
 }
@@ -835,80 +830,80 @@ func (n AstStatBlock) Minify() string {
 	return b.String()
 }
 
-func (n AstStatCompoundAssign) Minify() string {
+func (a AstStatCompoundAssign) Minify() string {
 	var b minifyBuilder
 
-	b.write(minifyExprPrec(n.Var, 0))
-	b.write(sourceBinaryOp(n.Op))
+	b.write(minifyExprPrec(a.Var, 0))
+	b.write(sourceBinaryOp(a.Op))
 	b.writeByte('=')
-	b.write(minifyExprPrec(n.Value, 0))
+	b.write(minifyExprPrec(a.Value, 0))
 
 	return b.String()
 }
 
-func (n AstStatDeclareFunction) Minify() string {
+func (f AstStatDeclareFunction) Minify() string {
 	var b minifyBuilder
 
-	if attrs := minifyAttrs(n.Attributes); attrs != "" {
+	if attrs := minifyAttrs(f.Attributes); attrs != "" {
 		b.write(attrs)
 	}
 
 	b.write("declare")
 	b.write("function")
-	b.write(n.Name)
+	b.write(f.Name)
 
-	if generics := minifyGenerics(n.Generics, n.GenericPacks); generics != "" {
+	if generics := minifyGenerics(f.Generics, f.GenericPacks); generics != "" {
 		b.writeByte('<')
 		b.write(generics)
 		b.writeByte('>')
 	}
 
 	b.writeByte('(')
-	b.write(minifyDeclareParams(n.Params, n.ParamNames, n.Vararg))
+	b.write(minifyDeclareParams(f.Params, f.ParamNames, f.Vararg))
 	b.writeByte(')')
 
-	if n.RetTypes != nil {
+	if f.RetTypes != nil {
 		b.writeByte(':')
-		b.write(n.RetTypes.Minify())
+		b.write(f.RetTypes.Minify())
 	}
 
 	return b.String()
 }
 
-func (n AstStatDeclareGlobal) Minify() string {
+func (g AstStatDeclareGlobal) Minify() string {
 	var b minifyBuilder
 
 	b.write("declare")
-	b.write(n.Name)
+	b.write(g.Name)
 	b.writeByte(':')
-	b.write(n.Type.Minify())
+	b.write(g.Type.Minify())
 
 	return b.String()
 }
 
-func (n AstStatDeclareExternType) Minify() string {
+func (t AstStatDeclareExternType) Minify() string {
 	var b minifyBuilder
 
 	b.write("declare")
 	b.write("extern")
 	b.write("type")
-	b.write(n.Name)
+	b.write(t.Name)
 
-	if n.SuperName != nil {
+	if t.SuperName != nil {
 		b.write("extends")
-		b.write(*n.SuperName)
+		b.write(*t.SuperName)
 	}
 
 	b.write("with")
 
-	parts := make([]string, 0, len(n.Props)+1)
+	parts := make([]string, 0, len(t.Props)+1)
 
-	for _, prop := range n.Props {
+	for _, prop := range t.Props {
 		parts = append(parts, prop.Minify())
 	}
 
-	if n.Indexer != nil {
-		parts = append(parts, n.Indexer.Minify())
+	if t.Indexer != nil {
+		parts = append(parts, t.Indexer.Minify())
 	}
 
 	if props := strings.Join(parts, " "); props != "" {
@@ -920,20 +915,20 @@ func (n AstStatDeclareExternType) Minify() string {
 	return b.String()
 }
 
-func (n AstDeclaredExternTypeProperty) Minify() string {
-	name := n.Name.Value
+func (p AstDeclaredExternTypeProperty) Minify() string {
+	name := p.Name.Value
 
-	if !n.IsMethod {
+	if !p.IsMethod {
 		var b minifyBuilder
 
 		b.write(name)
 		b.writeByte(':')
-		b.write(n.Ty.Minify())
+		b.write(p.Ty.Minify())
 
 		return b.String()
 	}
 
-	if fn, ok := n.Ty.(AstTypeFunction); ok {
+	if fn, ok := p.Ty.(AstTypeFunction); ok {
 		params, ret := minifyParamsAndReturn(fn)
 		if params == "" {
 			params = "self"
@@ -959,50 +954,50 @@ func (n AstDeclaredExternTypeProperty) Minify() string {
 	b.write("function")
 	b.write(name)
 	b.writeByte(':')
-	b.write(n.Ty.Minify())
+	b.write(p.Ty.Minify())
 
 	return b.String()
 }
 
-func (n AstStatError) Minify() string {
-	if len(n.Statements) > 0 {
-		return minifyStatList(n.Statements)
+func (e AstStatError) Minify() string {
+	if len(e.Statements) > 0 {
+		return minifyStatList(e.Statements)
 	}
 
-	if len(n.Expressions) > 0 {
-		return minifyExprList(n.Expressions)
+	if len(e.Expressions) > 0 {
+		return minifyExprList(e.Expressions)
 	}
 
 	return "nil"
 }
 
-func (n AstStatExpr) Minify() string {
-	return minifyExprPrec(n.Expr, 0)
+func (e AstStatExpr) Minify() string {
+	return minifyExprPrec(e.Expr, 0)
 }
 
-func (n AstStatFor) Minify() string {
+func (f AstStatFor) Minify() string {
 	var b minifyBuilder
 
 	b.write("for")
 
-	if n.Var != nil {
-		b.write(n.Var.Minify())
+	if f.Var != nil {
+		b.write(f.Var.Minify())
 	}
 
 	b.writeByte('=')
-	b.write(minifyExprPrec(n.From, 0))
+	b.write(minifyExprPrec(f.From, 0))
 	b.writeByte(',')
-	b.write(minifyExprPrec(n.To, 0))
+	b.write(minifyExprPrec(f.To, 0))
 
-	if n.Step != nil {
+	if f.Step != nil {
 		b.writeByte(',')
-		b.write(minifyExprPrec(n.Step, 0))
+		b.write(minifyExprPrec(f.Step, 0))
 	}
 
 	b.write("do")
 
-	if n.Body != nil {
-		b.write(minifyBlockBody(*n.Body))
+	if f.Body != nil {
+		b.write(minifyBlockBody(*f.Body))
 	}
 
 	b.write("end")
@@ -1037,60 +1032,60 @@ func (n AstStatForIn) Minify() string {
 	return b.String()
 }
 
-func (n AstStatFunction) Minify() string {
+func (f AstStatFunction) Minify() string {
 	var b minifyBuilder
 
-	if attrs := minifyAttrs(n.Func.Attributes); attrs != "" {
+	if attrs := minifyAttrs(f.Func.Attributes); attrs != "" {
 		b.write(attrs)
 	}
 
 	b.write("function")
-	b.write(minifyExprPrec(n.Name, precPrimary))
-	b.write(minifyFunctionRest(n.Func))
+	b.write(minifyExprPrec(f.Name, precPrimary))
+	b.write(minifyFunctionRest(f.Func))
 
 	return b.String()
 }
 
-func (n AstStatIf) Minify() string {
-	return n.minifyIf("if")
+func (i AstStatIf) Minify() string {
+	return i.minifyIf("if")
 }
 
 // minifyIf renders an if statement with the given leading keyword, so nested else-if statements can be rendered as `elseif` chains.
-func (n AstStatIf) minifyIf(keyword string) string {
+func (i AstStatIf) minifyIf(keyword string) string {
 	var b minifyBuilder
 
 	b.write(keyword)
 
-	if n.ConditionLocal != nil {
-		if n.ConditionIsConst {
+	if i.ConditionLocal != nil {
+		if i.ConditionIsConst {
 			b.write("const")
 		} else {
 			b.write("local")
 		}
 
-		b.write(n.ConditionLocal.Name)
+		b.write(i.ConditionLocal.Name)
 		b.writeByte('=')
 	}
 
-	b.write(minifyExprPrec(n.Condition, 0))
+	b.write(minifyExprPrec(i.Condition, 0))
 	b.write("then")
-	b.write(minifyBlockBody(n.ThenBody))
+	b.write(minifyBlockBody(i.ThenBody))
 
 	switch {
-	case n.ElseBody == nil:
+	case i.ElseBody == nil:
 		b.write("end")
-	case isIfStat(n.ElseBody):
+	case isIfStat(i.ElseBody):
 		// the nested else-if writes its own `end`
-		elseIf, _ := asIfStat(n.ElseBody)
+		elseIf, _ := asIfStat(i.ElseBody)
 
 		b.write(elseIf.minifyIf("elseif"))
 	default:
 		b.write("else")
 
-		if elseBlock, ok := asBlock(n.ElseBody); ok {
+		if elseBlock, ok := asBlock(i.ElseBody); ok {
 			b.write(minifyBlockBody(*elseBlock))
 		} else {
-			b.write(n.ElseBody.Minify())
+			b.write(i.ElseBody.Minify())
 		}
 
 		b.write("end")
@@ -1099,50 +1094,50 @@ func (n AstStatIf) minifyIf(keyword string) string {
 	return b.String()
 }
 
-func (n AstStatLocal) Minify() string {
+func (l AstStatLocal) Minify() string {
 	var b minifyBuilder
 
 	switch {
-	case n.IsExported && n.IsConst:
+	case l.IsExported && l.IsConst:
 		b.write("export")
 		b.write("const")
-	case n.IsExported:
+	case l.IsExported:
 		b.write("export")
 		b.write("local")
-	case n.IsConst:
+	case l.IsConst:
 		b.write("const")
 	default:
 		b.write("local")
 	}
 
-	vars := make([]string, len(n.Vars))
+	vars := make([]string, len(l.Vars))
 
-	for i := range n.Vars {
-		vars[i] = n.Vars[i].Minify()
+	for i := range l.Vars {
+		vars[i] = l.Vars[i].Minify()
 	}
 
 	b.write(strings.Join(vars, ","))
 
-	if len(n.Values) > 0 {
+	if len(l.Values) > 0 {
 		b.writeByte('=')
-		b.write(minifyExprList(n.Values))
+		b.write(minifyExprList(l.Values))
 	}
 
 	return b.String()
 }
 
-func (n AstStatLocalFunction) Minify() string {
+func (f AstStatLocalFunction) Minify() string {
 	var b minifyBuilder
 
-	if attrs := minifyAttrs(n.Func.Attributes); attrs != "" {
+	if attrs := minifyAttrs(f.Func.Attributes); attrs != "" {
 		b.write(attrs)
 	}
 
 	switch {
-	case n.Name.IsExported:
+	case f.Name.IsExported:
 		b.write("export")
 		b.write("function")
-	case n.IsConst:
+	case f.IsConst:
 		b.write("const")
 		b.write("function")
 	default:
@@ -1150,86 +1145,86 @@ func (n AstStatLocalFunction) Minify() string {
 		b.write("function")
 	}
 
-	b.write(n.Name.Name)
-	b.write(minifyFunctionRest(n.Func))
+	b.write(f.Name.Name)
+	b.write(minifyFunctionRest(f.Func))
 
 	return b.String()
 }
 
-func (n AstStatRepeat) Minify() string {
+func (r AstStatRepeat) Minify() string {
 	var b minifyBuilder
 
 	b.write("repeat")
 
-	if n.Body != nil {
-		b.write(minifyBlockBody(*n.Body))
+	if r.Body != nil {
+		b.write(minifyBlockBody(*r.Body))
 	}
 
 	b.write("until")
-	b.write(minifyExprPrec(n.Condition, 0))
+	b.write(minifyExprPrec(r.Condition, 0))
 
 	return b.String()
 }
 
-func (n AstStatReturn) Minify() string {
-	if len(n.List) == 0 {
+func (r AstStatReturn) Minify() string {
+	if len(r.List) == 0 {
 		return "return"
 	}
 
 	var b minifyBuilder
 
 	b.write("return")
-	b.write(minifyExprList(n.List))
+	b.write(minifyExprList(r.List))
 
 	return b.String()
 }
 
-func (n AstStatTypeAlias) Minify() string {
+func (a AstStatTypeAlias) Minify() string {
 	var b minifyBuilder
 
-	if n.Exported {
+	if a.Exported {
 		b.write("export")
 	}
 
 	b.write("type")
-	b.write(n.Name)
+	b.write(a.Name)
 
-	if generics := minifyGenerics(n.Generics, n.GenericPacks); generics != "" {
+	if generics := minifyGenerics(a.Generics, a.GenericPacks); generics != "" {
 		b.writeByte('<')
 		b.write(generics)
 		b.writeByte('>')
 	}
 
 	b.writeByte('=')
-	b.write(n.Type.Minify())
+	b.write(a.Type.Minify())
 
 	return b.String()
 }
 
-func (n AstStatTypeFunction) Minify() string {
+func (f AstStatTypeFunction) Minify() string {
 	var b minifyBuilder
 
-	if n.Exported {
+	if f.Exported {
 		b.write("export")
 	}
 
 	b.write("type")
 	b.write("function")
-	b.write(n.Name)
-	b.write(minifyFunctionRest(n.Body))
+	b.write(f.Name)
+	b.write(minifyFunctionRest(f.Body))
 
 	return b.String()
 }
 
-func (n AstStatWhile) Minify() string {
+func (w AstStatWhile) Minify() string {
 	var b minifyBuilder
 
 	b.write("while")
-	b.write(minifyExprPrec(n.Condition, 0))
+	b.write(minifyExprPrec(w.Condition, 0))
 	b.write("do")
 
-	if n.Body != nil {
-		b.write(minifyBlockBody(*n.Body))
+	if w.Body != nil {
+		b.write(minifyBlockBody(*w.Body))
 	}
 
 	b.write("end")
@@ -1238,11 +1233,10 @@ func (n AstStatWhile) Minify() string {
 }
 
 // -------------------------------------------------------------------------------- -- TYPES --------------------------------------------------------------------------------
-
-func (n AstTableIndexer) Minify() string {
+func (i AstTableIndexer) Minify() string {
 	var b minifyBuilder
 
-	switch n.Access {
+	switch i.Access {
 	case "Read":
 		b.write("read")
 	case "Write":
@@ -1250,45 +1244,45 @@ func (n AstTableIndexer) Minify() string {
 	}
 
 	b.writeByte('[')
-	b.write(n.IndexType.Minify())
+	b.write(i.IndexType.Minify())
 	b.writeByte(']')
 	b.writeByte(':')
-	b.write(n.ResultType.Minify())
+	b.write(i.ResultType.Minify())
 
 	return b.String()
 }
 
-func (n AstTableProp) Minify() string {
+func (p AstTableProp) Minify() string {
 	var b minifyBuilder
 
-	switch n.Access {
+	switch p.Access {
 	case "Read":
 		b.write("read")
 	case "Write":
 		b.write("write")
 	}
 
-	b.write(sourceTypeKey(n.Name.Value))
+	b.write(sourceTypeKey(p.Name.Value))
 	b.writeByte(':')
-	b.write(n.Type.Minify())
+	b.write(p.Type.Minify())
 
 	return b.String()
 }
 
-func (n AstTypeError) Minify() string {
-	if len(n.Types) > 0 {
-		return n.Types[0].Minify()
+func (e AstTypeError) Minify() string {
+	if len(e.Types) > 0 {
+		return e.Types[0].Minify()
 	}
 
 	return "any"
 }
 
-func (n AstTypeFunction) Minify() string {
-	params, ret := minifyParamsAndReturn(n)
+func (f AstTypeFunction) Minify() string {
+	params, ret := minifyParamsAndReturn(f)
 
 	var b minifyBuilder
 
-	if generics := minifyGenerics(n.Generics, n.GenericPacks); generics != "" {
+	if generics := minifyGenerics(f.Generics, f.GenericPacks); generics != "" {
 		b.writeByte('<')
 		b.write(generics)
 		b.writeByte('>')
@@ -1303,93 +1297,93 @@ func (n AstTypeFunction) Minify() string {
 	return b.String()
 }
 
-func (n AstTypeGroup) Minify() string {
-	return minifyParens(n.Type.Minify())
+func (g AstTypeGroup) Minify() string {
+	return minifyParens(g.Type.Minify())
 }
 
-func (n AstTypeIntersection) Minify() string {
-	return minifyUnionIntersection(n.Types, "&")
+func (i AstTypeIntersection) Minify() string {
+	return minifyUnionIntersection(i.Types, "&")
 }
 
-func (n AstTypeList) Minify() string {
-	parts := make([]string, 0, len(n.Types)+1)
+func (l AstTypeList) Minify() string {
+	parts := make([]string, 0, len(l.Types)+1)
 
-	for _, typ := range n.Types {
+	for _, typ := range l.Types {
 		parts = append(parts, typ.Minify())
 	}
 
-	if n.TailType != nil {
-		parts = append(parts, (*n.TailType).Minify())
+	if l.TailType != nil {
+		parts = append(parts, (*l.TailType).Minify())
 	}
 
 	return strings.Join(parts, ",")
 }
 
-func (n AstTypeOrPack) Minify() string {
-	if n.Type != nil {
-		return (*n.Type).Minify()
+func (p AstTypeOrPack) Minify() string {
+	if p.Type != nil {
+		return (*p.Type).Minify()
 	}
 
-	if n.Pack != nil {
-		return (*n.Pack).Minify()
+	if p.Pack != nil {
+		return (*p.Pack).Minify()
 	}
 
 	return ""
 }
 
-func (n AstTypePackExplicit) Minify() string {
-	list := n.Types.Minify()
+func (e AstTypePackExplicit) Minify() string {
+	list := e.Types.Minify()
 
-	if n.TailType != nil {
+	if e.TailType != nil {
 		if list != "" {
 			list += ","
 		}
 
-		list += (*n.TailType).Minify()
+		list += (*e.TailType).Minify()
 	}
 
-	if single := len(n.Types.Types) == 1 && n.Types.TailType == nil && n.TailType == nil; single {
+	if single := len(e.Types.Types) == 1 && e.Types.TailType == nil && e.TailType == nil; single {
 		return list
 	}
 
 	return "(" + list + ")"
 }
 
-func (n AstTypePackVariadic) Minify() string {
-	return "..." + n.VariadicType.Minify()
+func (v AstTypePackVariadic) Minify() string {
+	return "..." + v.VariadicType.Minify()
 }
 
-func (n AstTypeReference) Minify() string {
+func (r AstTypeReference) Minify() string {
 	var b minifyBuilder
 
-	if n.Prefix != nil {
-		b.write(*n.Prefix)
+	if r.Prefix != nil {
+		b.write(*r.Prefix)
 		b.writeByte('.')
 	}
 
-	b.write(n.Name)
+	b.write(r.Name)
 
-	if n.HasParameterList || len(n.Parameters) > 0 {
+	if r.HasParameterList || len(r.Parameters) > 0 {
 		b.writeByte('<')
-		b.write(minifyTypeOrPackList(n.Parameters))
+		b.write(minifyTypeOrPackList(r.Parameters))
 		b.writeByte('>')
 	}
 
 	return b.String()
 }
 
-func (n AstTypeTable) Minify() string {
-	if n.isArray() {
-		return "{" + n.Indexer.ResultType.Minify() + "}"
+func (t AstTypeTable) Minify() string {
+	if t.isArray() {
+		return "{" + t.Indexer.ResultType.Minify() + "}"
 	}
 
-	parts := make([]string, 0, len(n.Props)+1)
+	parts := make([]string, 0, len(t.Props)+1)
 
-	if n.Indexer != nil {
-		parts = append(parts, n.Indexer.Minify())
+	if t.Indexer != nil {
+		parts = append(parts, t.Indexer.Minify())
 	}
 
-	for _, prop := range n.Props {
+	for _, prop := range t.Props {
 		parts = append(parts, prop.Minify())
 	}
 
@@ -1406,17 +1400,17 @@ func (n AstTypeTable) Minify() string {
 	return b.String()
 }
 
-func (n AstTypeTypeof) Minify() string {
+func (t AstTypeTypeof) Minify() string {
 	var b minifyBuilder
 
 	b.write("typeof")
 	b.writeByte('(')
-	b.write(minifyExprPrec(n.Expr, 0))
+	b.write(minifyExprPrec(t.Expr, 0))
 	b.writeByte(')')
 
 	return b.String()
 }
 
-func (n AstTypeUnion) Minify() string {
-	return minifyUnionIntersection(n.Types, "|")
+func (u AstTypeUnion) Minify() string {
+	return minifyUnionIntersection(u.Types, "|")
 }

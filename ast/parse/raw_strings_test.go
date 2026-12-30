@@ -10,27 +10,27 @@ func TestStringStyles(t *testing.T) {
 		{
 			name: "a single-line raw string is quoted",
 			src: "local a = [==[z]==]\n",
-			want: "local a = \"z\"",
+			want: `local a = "z"`,
 		},
 		{
 			name: "a single-line raw string with brackets is quoted",
 			src: "local a = [=[x]]y]=]\n",
-			want: "local a = \"x]]y\"",
+			want: `local a = "x]]y"`,
 		},
 		{
 			name: "single quotes become double",
 			src: "local a = 'single'\n",
-			want: "local a = \"single\"",
+			want: `local a = "single"`,
 		},
 		{
 			name: "a value with a double quote keeps single quotes",
 			src: "local a = 'say \"hi\"'\n",
-			want: "local a = 'say \"hi\"'",
+			want: `local a = 'say "hi"'`,
 		},
 		{
 			name: "interpolated strings become double quoted",
 			src: "local a = `tick`\n",
-			want: "local a = \"tick\"",
+			want: `local a = "tick"`,
 		},
 		{
 			name: "a multi-line raw string stays raw",

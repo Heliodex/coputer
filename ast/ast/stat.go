@@ -145,77 +145,77 @@ type (
 	}
 )
 
-func (n AstStatAssign) String() string {
-	return n.describe(describeNodes("Vars", n.Vars...), describeNodes("Values", n.Values...))
+func (a AstStatAssign) String() string {
+	return a.describe(describeNodes("Vars", a.Vars...), describeNodes("Values", a.Values...))
 }
 
 // UnmarshalJSON decodes a block, giving it somewhere to put its comments.
-func (n *AstStatBlock) UnmarshalJSON(data []byte) error {
+func (b *AstStatBlock) UnmarshalJSON(data []byte) error {
 	type plain AstStatBlock
 
-	n.comments = &[]*Comment{}
+	b.comments = {}
 
-	return json.Unmarshal(data, (*plain)(n))
+	return json.Unmarshal(data, (*plain)(b))
 }
 
-func (n AstStatBreak) String() string {
-	return n.describe()
+func (b AstStatBreak) String() string {
+	return b.describe()
 }
 
-func (n AstStatCompoundAssign) String() string {
-	return n.describe(describeField("Op", n.Op), describeNodes("Var", n.Var), describeNodes("Value", n.Value))
+func (a AstStatCompoundAssign) String() string {
+	return a.describe(describeField("Op", a.Op), describeNodes("Var", a.Var), describeNodes("Value", a.Value))
 }
 
-func (n AstStatContinue) String() string {
-	return n.describe()
+func (c AstStatContinue) String() string {
+	return c.describe()
 }
 
-func (n AstStatExpr) String() string {
-	return n.describe(describeNodes("Expr", n.Expr))
+func (e AstStatExpr) String() string {
+	return e.describe(describeNodes("Expr", e.Expr))
 }
 
-func (n AstStatFor) String() string {
-	return n.describe(describeNodes("Var", n.Var), describeNodes("From", n.From), describeNodes("To", n.To), describeOptional("Step", n.Step), describeNodes("Body", n.Body), describeField("HasDo", n.HasDo))
+func (f AstStatFor) String() string {
+	return f.describe(describeNodes("Var", f.Var), describeNodes("From", f.From), describeNodes("To", f.To), describeOptional("Step", f.Step), describeNodes("Body", f.Body), describeField("HasDo", f.HasDo))
 }
 
-func (n AstStatForIn) String() string {
-	return n.describe(describeNodes("Vars", n.Vars...), describeNodes("Values", n.Values...), describeNodes("Body", n.Body), describeField("HasIn", n.HasIn), describeField("HasDo", n.HasDo))
+func (i AstStatForIn) String() string {
+	return i.describe(describeNodes("Vars", i.Vars...), describeNodes("Values", i.Values...), describeNodes("Body", i.Body), describeField("HasIn", i.HasIn), describeField("HasDo", i.HasDo))
 }
 
-func (n AstStatFunction) String() string {
-	return n.describe(describeNodes("Name", n.Name), describeNodes("Func", n.Func))
+func (f AstStatFunction) String() string {
+	return f.describe(describeNodes("Name", f.Name), describeNodes("Func", f.Func))
 }
 
-func (n AstStatIf) String() string {
-	return n.describe(describeNodes("Condition", n.Condition), describeNodes("ThenBody", n.ThenBody), describeOptional("ElseBody", n.ElseBody), describeField("HasThen", n.HasThen))
+func (i AstStatIf) String() string {
+	return i.describe(describeNodes("Condition", i.Condition), describeNodes("ThenBody", i.ThenBody), describeOptional("ElseBody", i.ElseBody), describeField("HasThen", i.HasThen))
 }
 
-func (n AstStatLocal) String() string {
-	return n.describe(describeNodes("Vars", n.Vars...), describeNodes("Values", n.Values...))
+func (l AstStatLocal) String() string {
+	return l.describe(describeNodes("Vars", l.Vars...), describeNodes("Values", l.Values...))
 }
 
-func (n AstStatLocalFunction) Source(indent int) string {
-	return n.Func.sourceStat(n.Name.keyword()+"function ", n.Name.Name, indent)
+func (f AstStatLocalFunction) Source(indent int) string {
+	return f.Func.sourceStat(f.Name.keyword()+"function ", f.Name.Name, indent)
 }
 
-func (n AstStatLocalFunction) String() string {
-	return n.describe(describeNodes("Name", n.Name), describeNodes("Func", n.Func))
+func (f AstStatLocalFunction) String() string {
+	return f.describe(describeNodes("Name", f.Name), describeNodes("Func", f.Func))
 }
 
-func (n AstStatRepeat) String() string {
-	return n.describe(describeNodes("Condition", n.Condition), describeNodes("Body", n.Body))
+func (r AstStatRepeat) String() string {
+	return r.describe(describeNodes("Condition", r.Condition), describeNodes("Body", r.Body))
 }
 
-func (n AstStatReturn) String() string {
-	return n.describe(describeNodes("List", n.List...))
+func (r AstStatReturn) String() string {
+	return r.describe(describeNodes("List", r.List...))
 }
 
-func (n AstStatTypeAlias) String() string {
-	return n.describe(describeField("Name", n.Name), describeNodes("Generics", n.Generics...), describeNodes("GenericPacks", n.GenericPacks...), describeNodes("Value", n.Value), describeField("Exported", n.Exported))
+func (a AstStatTypeAlias) String() string {
+	return a.describe(describeField("Name", a.Name), describeNodes("Generics", a.Generics...), describeNodes("GenericPacks", a.GenericPacks...), describeNodes("Value", a.Value), describeField("Exported", a.Exported))
 }
 
-func (n AstStatWhile) String() string {
-	return n.describe(describeNodes("Condition", n.Condition), describeNodes("Body", n.Body), describeField("HasDo", n.HasDo))
+func (w AstStatWhile) String() string {
+	return w.describe(describeNodes("Condition", w.Condition), describeNodes("Body", w.Body), describeField("HasDo", w.HasDo))
 }
 
 func (n AstStatBlock) String() string {
@@ -229,64 +229,64 @@ func (n AstStatBlock) String() string {
 	return n.describe(describeField("HasEnd", n.HasEnd), "\nBody:\n", b.String())
 }
 
-func (n AstStatDeclareClass) String() string {
+func (c AstStatDeclareClass) String() string {
 	var superName, indexer string
 
-	if n.SuperName != nil {
-		superName = describeField("SuperName", *n.SuperName)
+	if c.SuperName != nil {
+		superName = describeField("SuperName", *c.SuperName)
 	}
 
-	if n.Indexer != nil {
-		indexer = "\n" + indentStart(n.Indexer.String())
+	if c.Indexer != nil {
+		indexer = "\n" + indentStart(c.Indexer.String())
 	}
 
-	return n.describe(describeField("Name", n.Name), superName, describeNodes("Props", n.Props...), "\nIndexer:", indexer)
+	return c.describe(describeField("Name", c.Name), superName, describeNodes("Props", c.Props...), "\nIndexer:", indexer)
 }
 
-func (d AstDeclaredClassProp) String() string {
-	return d.ASTNode.String() + describeField("Name", d.Name) + describeField("NameLocation", d.NameLocation) + describeField("Location", d.Location) + describeNodes("LuauType", d.LuauType)
+func (p AstDeclaredClassProp) String() string {
+	return p.ASTNode.String() + describeField("Name", p.Name) + describeField("NameLocation", p.NameLocation) + describeField("Location", p.Location) + describeNodes("LuauType", p.LuauType)
 }
 
 func IndentSize(indent int) string {
 	return strings.Repeat("\t", indent)
 }
 
-func (n AstStatAssign) Source(indent int) string {
-	return IndentSize(indent) + sourceList(n.Vars, indent) + " = " + sourceList(n.Values, indent)
+func (a AstStatAssign) Source(indent int) string {
+	return IndentSize(indent) + sourceList(a.Vars, indent) + " = " + sourceList(a.Values, indent)
 }
 
-func (n AstStatBreak) Source(indent int) string {
+func (AstStatBreak) Source(indent int) string {
 	return IndentSize(indent) + "break"
 }
 
-func (n AstStatContinue) Source(indent int) string {
+func (AstStatContinue) Source(indent int) string {
 	return IndentSize(indent) + "continue"
 }
 
-func (n AstStatLocal) Source(indent int) string {
-	start := IndentSize(indent) + n.Vars[0].keyword() + sourceList(n.Vars, indent)
+func (l AstStatLocal) Source(indent int) string {
+	start := IndentSize(indent) + l.Vars[0].keyword() + sourceList(l.Vars, indent)
 
-	if len(n.Values) == 0 {
+	if len(l.Values) == 0 {
 		return start
 	}
 
-	return start + " = " + sourceList(n.Values, indent)
+	return start + " = " + sourceList(l.Values, indent)
 }
 
-func (n AstStatReturn) Source(indent int) string {
-	if len(n.List) == 0 {
+func (r AstStatReturn) Source(indent int) string {
+	if len(r.List) == 0 {
 		return IndentSize(indent) + "return"
 	}
 
-	return IndentSize(indent) + "return " + sourceList(n.List, indent)
+	return IndentSize(indent) + "return " + sourceList(r.List, indent)
 }
 
 // Source renders the statements of a block, without the do and end around one that is a statement itself.
-func (n AstStatBlock) Source(indent int) string {
-	comments := *n.comments
-	lines := make([]string, 0, len(n.Body)+len(comments))
+func (b AstStatBlock) Source(indent int) string {
+	comments := *b.comments
+	lines := make([]string, 0, len(b.Body)+len(comments))
 
-	for i, stat := range n.Body {
+	for i, stat := range b.Body {
 		for end := stat.GetLocation().End; len(comments) > 0 && !comments[0].Location.Begin.After(end); {
 			lines = append(lines, IndentSize(indent)+comments[0].source)
 			comments = comments[1:]
@@ -296,7 +296,6 @@ func (n AstStatBlock) Source(indent int) string {
 			lines = append(lines, IndentSize(indent)+"do\n"+block.Source(indent+1)+"\n"+IndentSize(indent)+"end")
 		} else {
 			source := stat.Source(indent)
-
 			// a statement starting with ( would be parsed as calling the end of the one before it
 			if i > 0 && strings.HasPrefix(strings.TrimLeft(source, "\t"), "(") {
 				lines = append(lines, IndentSize(indent)+";"+source[indent:])
@@ -313,24 +312,24 @@ func (n AstStatBlock) Source(indent int) string {
 	return strings.Join(lines, "\n")
 }
 
-func (n AstStatCompoundAssign) Source(indent int) string {
-	return fmt.Sprintf("%s%s %s= %s", IndentSize(indent), n.Var.Source(indent), BinopToSource(n.Op), n.Value.Source(indent))
+func (a AstStatCompoundAssign) Source(indent int) string {
+	return fmt.Sprintf("%s%s %s= %s", IndentSize(indent), a.Var.Source(indent), BinopToSource(a.Op), a.Value.Source(indent))
 }
 
-func (n AstStatDeclareClass) Source(indent int) string {
+func (c AstStatDeclareClass) Source(indent int) string {
 	var b strings.Builder
 
 	b.WriteString("declare class ")
-	b.WriteString(n.Name)
+	b.WriteString(c.Name)
 
-	if n.SuperName != nil {
+	if c.SuperName != nil {
 		b.WriteString(" extends ")
-		b.WriteString(*n.SuperName)
+		b.WriteString(*c.SuperName)
 	}
 
 	b.WriteByte('\n')
 
-	for _, prop := range n.Props {
+	for _, prop := range c.Props {
 		b.WriteString(prop.Source(indent + 1))
 		b.WriteByte('\n')
 	}
@@ -340,41 +339,41 @@ func (n AstStatDeclareClass) Source(indent int) string {
 	return b.String()
 }
 
-func (d AstDeclaredClassProp) Source(indent int) string {
+func (p AstDeclaredClassProp) Source(indent int) string {
 	// TODO: we have no way of knowing whether the method has a self parameter {;-;}
-	return IndentSize(indent) + d.Name + ": " + d.LuauType.Source(indent)
+	return IndentSize(indent) + p.Name + ": " + p.LuauType.Source(indent)
 }
 
-func (n AstStatExpr) Source(indent int) string {
-	return IndentSize(indent) + n.Expr.Source(indent)
+func (e AstStatExpr) Source(indent int) string {
+	return IndentSize(indent) + e.Expr.Source(indent)
 }
 
-func (n AstStatFor) Source(indent int) string {
+func (f AstStatFor) Source(indent int) string {
 	var step string
 
-	if n.Step.Node != nil {
-		step = ", " + n.Step.Source(indent)
+	if f.Step.Node != nil {
+		step = ", " + f.Step.Source(indent)
 	}
 
-	return fmt.Sprintf("%sfor %s = %s, %s%s do\n%s\n%[1]send", IndentSize(indent), n.Var.Source(indent), n.From.Source(indent), n.To.Source(indent), step, n.Body.Source(indent+1))
+	return fmt.Sprintf("%sfor %s = %s, %s%s do\n%s\n%[1]send", IndentSize(indent), f.Var.Source(indent), f.From.Source(indent), f.To.Source(indent), step, f.Body.Source(indent+1))
 }
 
-func (n AstStatForIn) Source(indent int) string {
-	return fmt.Sprintf("%sfor %s in %s do\n%s\n%[1]send", IndentSize(indent), sourceList(n.Vars, indent), sourceList(n.Values, indent), n.Body.Source(indent+1))
+func (i AstStatForIn) Source(indent int) string {
+	return fmt.Sprintf("%sfor %s in %s do\n%s\n%[1]send", IndentSize(indent), sourceList(i.Vars, indent), sourceList(i.Values, indent), i.Body.Source(indent+1))
 }
 
-func (n AstStatFunction) Source(indent int) string {
-	return n.Func.sourceStat("function ", n.Name.Source(indent), indent)
+func (f AstStatFunction) Source(indent int) string {
+	return f.Func.sourceStat("function ", f.Name.Source(indent), indent)
 }
 
-func (n AstStatIf) Source(indent int) string {
-	start := fmt.Sprintf("%sif %s then\n%s\n%[1]s", IndentSize(indent), sourceCondition(n.ConditionLocal, n.Condition, indent), n.ThenBody.Source(indent+1))
+func (i AstStatIf) Source(indent int) string {
+	start := fmt.Sprintf("%sif %s then\n%s\n%[1]s", IndentSize(indent), sourceCondition(i.ConditionLocal, i.Condition, indent), i.ThenBody.Source(indent+1))
 
-	if n.ElseBody.Node == nil {
+	if i.ElseBody.Node == nil {
 		return start + "end"
 	}
 
-	elseIf := n.ElseBody
+	elseIf := i.ElseBody
 
 	// the only statement of an else can become an elseif, as long as the block has no comments to go with it
 	if block, ok := elseIf.Node.(AstStatBlock); ok && len(block.Body) == 1 && len(*block.comments) == 0 {
@@ -385,23 +384,23 @@ func (n AstStatIf) Source(indent int) string {
 		return start + "else" + elseIf.Source(indent)[indent:]
 	}
 
-	return start + "else\n" + n.ElseBody.Source(indent+1) + "\n" + IndentSize(indent) + "end"
+	return start + "else\n" + i.ElseBody.Source(indent+1) + "\n" + IndentSize(indent) + "end"
 }
 
-func (n AstStatRepeat) Source(indent int) string {
-	return fmt.Sprintf("%srepeat\n%s\n%[1]suntil %[3]s", IndentSize(indent), n.Body.Source(indent+1), n.Condition.Source(indent))
+func (r AstStatRepeat) Source(indent int) string {
+	return fmt.Sprintf("%srepeat\n%s\n%[1]suntil %[3]s", IndentSize(indent), r.Body.Source(indent+1), r.Condition.Source(indent))
 }
 
-func (n AstStatTypeAlias) Source(indent int) string {
+func (a AstStatTypeAlias) Source(indent int) string {
 	keyword := "type "
 
-	if n.Exported {
+	if a.Exported {
 		keyword = "export type "
 	}
 
-	return IndentSize(indent) + keyword + n.Name + sourceGenerics(n.Generics, n.GenericPacks) + " = " + n.Value.Source(indent)
+	return IndentSize(indent) + keyword + a.Name + sourceGenerics(a.Generics, a.GenericPacks) + " = " + a.Value.Source(indent)
 }
 
-func (n AstStatWhile) Source(indent int) string {
-	return fmt.Sprintf("%swhile %s do\n%s\n%[1]send", IndentSize(indent), n.Condition.Source(indent), n.Body.Source(indent+1))
+func (w AstStatWhile) Source(indent int) string {
+	return fmt.Sprintf("%swhile %s do\n%s\n%[1]send", IndentSize(indent), w.Condition.Source(indent), w.Body.Source(indent+1))
 }

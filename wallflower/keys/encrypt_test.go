@@ -21,10 +21,8 @@ func testPeer(t *testing.T, sks string, alts int) ThisPeer {
 	Assert(t, err)
 
 	p := ThisPeer{
-		Peer: Peer{
-			Pk: kp.Pk,
-			MainAddr: Address{1},
-		},
+		Pk: kp.Pk,
+		MainAddr: {1},
 		Kp: kp,
 	}
 
@@ -37,15 +35,15 @@ func testPeer(t *testing.T, sks string, alts int) ThisPeer {
 
 // Anyone can send us anything, so no message may cause a panic.
 func TestDecryptMalformed(t *testing.T) {
+	// without any chunks, it's a valid empty message
+	const empty int = keyEnc + 3*AddressLen + box.Overhead
+
 	from, to := testPeer(t, skf1, 2), testPeer(t, skf2, 0)
 
 	ct, err := from.Encrypt([]byte("hello"), to.Pk)
 	if err != nil {
 		t.Fatal(err)
 	}
-
-	// without any chunks, it's a valid empty message
-	empty := keyEnc + 3*AddressLen + box.Overhead
 
 	for l := range len(ct) {
 		if _, _, err := Decrypt(to.Kp, ct[:l]); err == nil && l != empty {
@@ -73,7 +71,7 @@ func TestEncrypt(t *testing.T) {
 		from := testPeer(t, skf1, alts)
 
 		for _, size := range []int{0, 1, chunkSize - 1, chunkSize, chunkSize + 1, chunkSize*2 + 5} {
-			msg := bytes.Repeat([]byte{42}, size)
+			msg := bytes.Repeat({42}, size)
 
 			ct, err := from.Encrypt(msg, to.Pk)
 			if err != nil {

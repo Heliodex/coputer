@@ -35,13 +35,11 @@ const (
 	// These globals aren't that great to have around for now, though they'll stick here until compliance with the reference implementation is ensured.
 
 	// Parser Settings
-
 	LuauExplicitTypeInstantiationSyntax = true
 	DesugaredArrayTypeReferenceIsEmpty = true
 	// LuauCstStatDoWithStatsStart         = true
-
-	TypeLengthLimit = 1000
-	RecursionLimit = 1000
+	TypeLengthLimit = 1_000
+	RecursionLimit = 1_000
 	ErrorLimit = 100
 )
 
@@ -86,7 +84,6 @@ const (
 
 const (
 	// Parser Constants
-
 	nameError = "%error-id%"
 	nameNil = "nil"
 	nameNumber = "number"
@@ -155,9 +152,7 @@ var (
 		lex.MulAssign: BinaryOp_Mul,
 		lex.DivAssign: BinaryOp_Div,
 	}
-
 	// Lookups for Lexer
-
 	UnaryOpLookup = map[lex.LexemeType]UnaryOp{lex.ReservedNot: UnaryOp_Not, 45: UnaryOp_Minus, 35: UnaryOp_Len}
 	kAttributeEntries = map[string]AttributeEntry{
 		"checked": {
@@ -172,16 +167,14 @@ var (
 		},
 	}
 	pone = 1
-
 	// pzero and pone are immutable sentinel values returned by tableSeparator.
 	pzero int
-
 	// unaryOpNot is an immutable sentinel value returned by checkUnaryConfusables.
 	unaryOpNot = UnaryOp_Not
 )
 
-func (b BinaryOp) String() string {
-	switch b {
+func (o BinaryOp) String() string {
+	switch o {
 	case BinaryOp_Add:
 		return "Add"
 	case BinaryOp_Sub:
@@ -228,8 +221,8 @@ func ConstantLiteral(expr AstExpr) bool {
 	return false
 }
 
-func (c CstQuotes) String() string {
-	switch c {
+func (q CstQuotes) String() string {
+	switch q {
 	case CstQuotes_Single:
 		return "Single"
 	case CstQuotes_Double:
@@ -286,7 +279,6 @@ func (p *Parser) extractStringDetails() (style CstQuotes, depth int) {
 // honestly they're still better than function hoisting
 
 // Parser Interface
-
 func (p *Parser) fillNext() {
 	for {
 		next := p.lexer.Next0()
@@ -304,13 +296,13 @@ func (p *Parser) fillNext() {
 			comment := Comment{
 				Type: next.Type,
 				Content: nstr,
-				NodeLoc: &NodeLoc{next.Location},
+				NodeLoc: {next.Location},
 			}
 			p.commentLocations = append(p.commentLocations, comment)
 			p.pendingComments = append(p.pendingComments, comment)
 
 			if hot, ok := strings.CutPrefix(nstr, "!"); ok && next.Type == lex.Comment {
-				p.hotcomments = append(p.hotcomments, HotComment{
+				p.hotcomments = append(p.hotcomments, {
 					Header: p.hotcommentHeader,
 					Content: strings.TrimRight(hot, " \t\r\n\v\f"),
 					Location: next.Location,
@@ -354,14 +346,14 @@ func (p *Parser) getprev() lex.Location {
 func (p *Parser) missingName() Binding {
 	begin := p.token_location.Begin
 
-	return Binding{
-		NodeLoc: &NodeLoc{
-			lex.Location{
+	return {
+		NodeLoc: {
+			{
 				Begin: begin,
 				End: begin,
 			},
 		},
-		Name: lex.AstName{
+		Name: {
 			Value: nameError,
 		},
 	}
@@ -370,7 +362,6 @@ func (p *Parser) missingName() Binding {
 func (p *Parser) nextLexeme() {
 	// Save previous current to prev
 	p.prev_location = p.token_location
-
 	// Move NEXT to CURRENT
 	p.token_type = p.next_type
 	p.token_location = p.next_location
@@ -433,9 +424,9 @@ func (p *Parser) pushLocal(binding Binding) *AstLocal {
 // prepareFunctionArguments sets up self and regular args as locals
 func (p *Parser) prepareFunctionArguments(start lex.Location, hasself bool, args []Binding) (selfLocal *AstLocal, vars []*AstLocal) {
 	if hasself {
-		selfLocal = p.pushLocal(Binding{
-			NodeLoc: &NodeLoc{start},
-			Name: lex.AstName{
+		selfLocal = p.pushLocal({
+			NodeLoc: {start},
+			Name: {
 				Value: nameSelf,
 			},
 		})
@@ -451,7 +442,7 @@ func (p *Parser) prepareFunctionArguments(start lex.Location, hasself bool, args
 // Error reports
 
 // raise stops parsing with a fatal error, which Parse adds to the reported ones.
-func (p *Parser) raise(loc lex.Location, msg string) {
+func (*Parser) raise(loc lex.Location, msg string) {
 	panic(ParseError{
 		Location: loc,
 		Message: msg,
@@ -463,7 +454,7 @@ func (p *Parser) report(loc lex.Location, msg string) {
 		return
 	}
 
-	p.parseErrors = append(p.parseErrors, ParseError{
+	p.parseErrors = append(p.parseErrors, {
 		Location: loc,
 		Message: msg,
 	})
@@ -500,7 +491,7 @@ func (p *Parser) checkBinaryConfusables(limit int) *BinaryOp {
 	begin := p.token_location.Begin
 
 	p.nextLexeme()
-	p.report(lex.Location{
+	p.report({
 		Begin: begin,
 		End: p.token_location.End,
 	}, msg)
@@ -511,8 +502,8 @@ func (p *Parser) checkBinaryConfusables(limit int) *BinaryOp {
 func (p *Parser) reportExprError(location lex.Location, exprs []AstExpr, msg string) *AstExprError {
 	p.report(location, msg)
 
-	return &AstExprError{
-		NodeLoc: &NodeLoc{location},
+	return {
+		NodeLoc: {location},
 		Expressions: exprs,
 		MessageIndex: len(p.parseErrors) - 1,
 	}
@@ -521,19 +512,18 @@ func (p *Parser) reportExprError(location lex.Location, exprs []AstExpr, msg str
 // reportLValueError reports an error for an expression that cannot be assigned to, distinguishing constant locals from other non-lvalue expressions.
 func (p *Parser) reportLValueError(expr AstExpr) *AstExprError {
 	if e, ok := expr.(AstExprLocal); ok && e.Local.IsConst {
-		return p.reportExprError(expr.GetLocation(), []AstExpr{expr}, fmt.Sprintf("Variable '%s' is constant and may not be reassigned", e.Local.Name))
+		return p.reportExprError(expr.GetLocation(), {expr}, fmt.Sprintf("Variable '%s' is constant and may not be reassigned", e.Local.Name))
 	}
 
-	return p.reportExprError(expr.GetLocation(), []AstExpr{expr}, "Assigned expression must be a variable or a field")
+	return p.reportExprError(expr.GetLocation(), {expr}, "Assigned expression must be a variable or a field")
 }
 
 // Ast reports
-
 func (p *Parser) reportStatError(location lex.Location, exprs []AstExpr, stats []AstStat, msg string) *AstStatError {
 	p.report(location, msg)
 
-	return &AstStatError{
-		NodeLoc: &NodeLoc{location},
+	return {
+		NodeLoc: {location},
 		Expressions: exprs,
 		Statements: stats,
 		MessageIndex: len(p.parseErrors) - 1,
@@ -543,31 +533,30 @@ func (p *Parser) reportStatError(location lex.Location, exprs []AstExpr, stats [
 // continue
 func (p *Parser) parseContinue(start lex.Location) AstStatContinueOrError {
 	if p.functionStack[len(p.functionStack)-1].LoopDepth == 0 {
-		return p.reportStatError(start, nil, []AstStat{
+		return p.reportStatError(start, nil, {
 			&AstStatContinue{
-				NodeLoc: &NodeLoc{start},
+				NodeLoc: {start},
 			},
 		}, "continue statement must be inside a loop")
 	}
 
 	// note: the token is already parsed for us!
 	return &AstStatContinue{
-		NodeLoc: &NodeLoc{start},
+		NodeLoc: {start},
 	}
 }
 
 func (p *Parser) reportTypeError(location lex.Location, types []AstType, msg string) *AstTypeError {
 	p.report(location, msg)
 
-	return &AstTypeError{
-		NodeLoc: &NodeLoc{location},
+	return {
+		NodeLoc: {location},
 		Types: types,
 		MessageIndex: len(p.parseErrors) - 1,
 	}
 }
 
 // Locals helpers
-
 func (p *Parser) restoreLocals(offset int) {
 	for i := len(p.localStack) - 1; i >= offset; i-- {
 		l := p.localStack[i]
@@ -593,7 +582,6 @@ func (p *Parser) shouldParseTypePack() bool {
 }
 
 // Parser Commons
-
 func (p *Parser) snapshot() lex.Location {
 	return p.token_location
 }
@@ -624,15 +612,15 @@ func (p *Parser) parseBreak() AstStatBreakOrError {
 	p.nextLexeme()
 
 	if p.functionStack[len(p.functionStack)-1].LoopDepth == 0 {
-		return p.reportStatError(start, nil, []AstStat{
+		return p.reportStatError(start, nil, {
 			&AstStatBreak{
-				NodeLoc: &NodeLoc{start},
+				NodeLoc: {start},
 			},
 		}, "break statement must be inside a loop")
 	}
 
 	return &AstStatBreak{
-		NodeLoc: &NodeLoc{start},
+		NodeLoc: {start},
 	}
 }
 
@@ -683,7 +671,7 @@ func (p *Parser) parseString() AstExprConstantStringOrError {
 
 	if value := p.parseCharArray(); value != nil {
 		node := AstExprConstantString{
-			NodeLoc: &NodeLoc{location},
+			NodeLoc: {location},
 			Value: *value,
 			QuoteStyle: quoteStyle,
 		}
@@ -757,8 +745,8 @@ func (p *Parser) validateAttribute(loc lex.Location, name string, attributes Att
 	return entry.Type
 }
 
-func (q QuoteStyle) String() string {
-	switch q {
+func (s QuoteStyle) String() string {
+	switch s {
 	case QuoteStyle_QuotedSimple:
 		return "QuotedSimple"
 	case QuoteStyle_QuotedSingle:
@@ -772,8 +760,8 @@ func (q QuoteStyle) String() string {
 	return "<unknown>"
 }
 
-func (u UnaryOp) String() string {
-	switch u {
+func (o UnaryOp) String() string {
+	switch o {
 	case UnaryOp_Not:
 		return "Not"
 	case UnaryOp_Minus:
@@ -907,13 +895,13 @@ func (p *Parser) expectMatchEndAndConsume(type_, begin_type lex.LexemeType, posi
 // reportFunctionArgsError reports error for bad function call syntax
 func (p *Parser) reportFunctionArgsError(funcExpr AstExpr, selfCall bool) AstExpr {
 	if selfCall && p.token_location.Begin.Line != funcExpr.GetLocation().End.Line {
-		return p.reportExprError(funcExpr.GetLocation(), []AstExpr{funcExpr}, "Expected function call arguments after '('")
+		return p.reportExprError(funcExpr.GetLocation(), {funcExpr}, "Expected function call arguments after '('")
 	}
 
-	return p.reportExprError(lex.Location{
+	return p.reportExprError({
 		Begin: funcExpr.GetLocation().Begin,
 		End: p.token_location.Begin,
-	}, []AstExpr{funcExpr}, fmt.Sprintf("Expected '(', '{' or <string> when parsing function call, got %s", p.get_lexeme().String()))
+	}, {funcExpr}, fmt.Sprintf("Expected '(', '{' or <string> when parsing function call, got %s", p.get_lexeme().String()))
 }
 
 func (p *Parser) reportNameError(context string) {
@@ -938,10 +926,10 @@ func (p *Parser) parseNameOpt(context string) *Binding {
 	}
 
 	result := &Binding{
-		Name: lex.AstName{
+		Name: {
 			Value: value,
 		},
-		NodeLoc: &NodeLoc{p.snapshot()},
+		NodeLoc: {p.snapshot()},
 	}
 
 	p.nextLexeme()
@@ -963,10 +951,10 @@ func (p *Parser) parseIndexName(context string, prev lex.Position) Binding {
 		}
 
 		result := Binding{
-			Name: lex.AstName{
+			Name: {
 				Value: nameStr,
 			},
-			NodeLoc: &NodeLoc{p.snapshot()},
+			NodeLoc: {p.snapshot()},
 		}
 
 		p.nextLexeme()
@@ -991,7 +979,7 @@ func (p *Parser) parseNameExpr(context string) AstExprLocalOrGlobalOrError {
 	nameOpt := p.parseNameOpt(context)
 	if nameOpt == nil {
 		return AstExprError{
-			NodeLoc: &NodeLoc{p.snapshot()},
+			NodeLoc: {p.snapshot()},
 			Expressions: nil,
 			MessageIndex: len(p.parseErrors) - 1,
 		}
@@ -1005,14 +993,14 @@ func (p *Parser) parseNameExpr(context string) AstExprLocalOrGlobalOrError {
 		}
 
 		return AstExprLocal{
-			NodeLoc: &NodeLoc{name.Location},
+			NodeLoc: {name.Location},
 			Local: *local_,
 			Upvalue: local_.FunctionDepth != len(p.functionStack)-1,
 		}
 	}
 
 	return AstExprGlobal{
-		NodeLoc: &NodeLoc{name.Location},
+		NodeLoc: {name.Location},
 		Name: name.Name.Value,
 	}
 }
@@ -1033,12 +1021,11 @@ func (p *Parser) parseFunctionName(hasRef []bool, debugNameRef *[]*string) AstEx
 		p.nextLexeme()
 
 		name := p.parseName("field name")
-
 		// while we could concatenate the name chain, for now let's just write the short name
 		(*debugNameRef)[0] = &name.Name.Value
 		expr = AstExprIndexName{
-			NodeLoc: &NodeLoc{
-				lex.Location{
+			NodeLoc: {
+				{
 					Begin: expr.GetLocation().Begin,
 					End: name.Location.End,
 				},
@@ -1063,12 +1050,11 @@ func (p *Parser) parseFunctionName(hasRef []bool, debugNameRef *[]*string) AstEx
 		p.nextLexeme()
 
 		name := p.parseName("method name")
-
 		// while we could concatenate the name chain, for now let's just write the short name
 		(*debugNameRef)[0] = &name.Name.Value
 		expr = AstExprIndexName{
-			NodeLoc: &NodeLoc{
-				lex.Location{
+			NodeLoc: {
+				{
 					Begin: expr.GetLocation().Begin,
 					End: name.Location.End,
 				},
@@ -1100,14 +1086,13 @@ func cutBasePrefix(data string) (digits string, base int) {
 }
 
 // Attributes
-
 func deprecatedArgsValidator(attrLoc lex.Location, args []AstExpr) (errors []ParseError) {
 	if len(args) == 0 {
 		return errors
 	}
 
 	if len(args) > 1 {
-		errors = append(errors, ParseError{
+		errors = append(errors, {
 			Location: attrLoc,
 			Message: "@deprecated can be parametrized only by 1 argument",
 		})
@@ -1119,7 +1104,7 @@ func deprecatedArgsValidator(attrLoc lex.Location, args []AstExpr) (errors []Par
 	arg, ok := aarg.(AstExprTable)
 
 	if !ok {
-		errors = append(errors, ParseError{
+		errors = append(errors, {
 			Location: aarg.GetLocation(),
 			Message: "Unknown argument type for @deprecated",
 		})
@@ -1134,13 +1119,13 @@ func deprecatedArgsValidator(attrLoc lex.Location, args []AstExpr) (errors []Par
 
 				if _, ok := item.Value.(AstExprConstantString); ok {
 					if keyString != "use" && keyString != "reason" {
-						errors = append(errors, ParseError{
+						errors = append(errors, {
 							Location: itemKey.GetLocation(),
 							Message: fmt.Sprintf("Unknown argument '%s' for @deprecated. Only string constants for 'use' and 'reason' are allowed", keyString),
 						})
 					}
 				} else {
-					errors = append(errors, ParseError{
+					errors = append(errors, {
 						Location: item.Value.GetLocation(),
 						Message: fmt.Sprintf("Only constant string allowed as value for '%s'", keyString),
 					})
@@ -1150,7 +1135,7 @@ func deprecatedArgsValidator(attrLoc lex.Location, args []AstExpr) (errors []Par
 			}
 		}
 
-		errors = append(errors, ParseError{
+		errors = append(errors, {
 			Location: item.Value.GetLocation(),
 			Message: "Only constants keys 'use' and 'reason' are allowed for @deprecated attribute",
 		})
@@ -1188,7 +1173,6 @@ func isEnoughValues(values []AstExpr, expected int) bool {
 // nothing here
 
 // Parser helpers
-
 func isLiteralTable(aexpr AstExpr) bool {
 	// todo: check & change this to a pointer if it fux up
 	expr, ok := aexpr.(AstExprTable)
@@ -1279,7 +1263,7 @@ func (p *Parser) parseNumber() AstExprConstantNumberOrError {
 	}
 
 	node := AstExprConstantNumber{
-		NodeLoc: &NodeLoc{start},
+		NodeLoc: {start},
 		Value: value,
 		ParseResult: result,
 	}

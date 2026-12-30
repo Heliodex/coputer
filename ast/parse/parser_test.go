@@ -9,11 +9,11 @@ import (
 // state lives on *Parser, so independent parses can run concurrently.
 func TestConcurrentParse(t *testing.T) {
 	sources := []string{
-		`local x = 1 + 2`,
-		`if local y = 3 then print(y) end`,
-		`export const z = 4`,
-		`local n = 0xFF`,
-		`local s = ` + "`hello {1 + 1}`",
+		"local x = 1 + 2",
+		"if local y = 3 then print(y) end",
+		"export const z = 4",
+		"local n = 0xFF",
+		"local s = " + "`hello {1 + 1}`",
 	}
 
 	var wg sync.WaitGroup
@@ -22,7 +22,7 @@ func TestConcurrentParse(t *testing.T) {
 		src := sources[i%len(sources)]
 
 		wg.Go(func() {
-			if ok, res := Parse(src, Options{}); !ok {
+			if ok, res := Parse(src, {}); !ok {
 				t.Errorf("parse failed for %q: %v", src, res.Errors)
 			}
 		})

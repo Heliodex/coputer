@@ -9,7 +9,6 @@ import (
 	"sync/atomic"
 
 	// unsafe code paths removed... for now
-
 	"github.com/Heliodex/coputer/litecode/internal"
 	. "github.com/Heliodex/coputer/litecode/types"
 	"github.com/Heliodex/coputer/litecode/vm/compile"
@@ -19,7 +18,6 @@ import (
 type (
 	// var VectorSize = 4
 	// var AllowProxyErrors = false
-
 	upval struct {
 		Val
 
@@ -56,7 +54,7 @@ type (
 const (
 	luau_multret = -1
 	// maxDepth is the most function calls that can be active in a coroutine, the same as in the reference implementation. The error at the limit can be handled, unlike running out of stack in Go.
-	maxDepth = 19999
+	maxDepth = 19_999
 )
 
 var (
@@ -65,7 +63,6 @@ var (
 	errNaNIndex = errors.New("table index is NaN")
 	errCancelled = errors.New("program execution cancelled")
 	errStackOverflow = errors.New("stack overflow")
-
 	// The only global environment, never mutated (yes, it only stores string keys)
 	exts = map[string]Val{
 		"args": TableVal(std.Libargs), // custom
@@ -79,7 +76,6 @@ var (
 		"vector": TableVal(std.Libvector),
 		// fuck os
 		// and debug
-
 		"_VERSION": Str("Luau"), // todo: custom
 	}
 )
@@ -129,9 +125,8 @@ func fmul(a, b float64) float64 {
 }
 
 // Functions and Tables are used as pointers normally, as they need to be hashed
-
 func fn(f func(*Coroutine, ...Val) (r []Val, err error)) Function {
-	return Function{
+	return {
 		Run: &f,
 	}
 }
@@ -172,7 +167,7 @@ func gettable(k, v Val) (Val, error) {
 		case "Z", "z":
 			return Num(float64(t[2])), nil
 			// case "w", "W":
-			// 	return Num(float64(t[3])), nil
+			// return Num(float64(t[3])), nil
 		}
 	}
 
@@ -258,9 +253,8 @@ func forgloop(pc *int32, i *internal.Inst, stack *[]Val, openUpvals []*upval, co
 
 			return
 		}
-
 		// The slice literal's backing array stays on the stack (moveStack does not retain it), so this does not allocate or escape
-		moveStack(stack, openUpvals, []Val{nk, nv}, res, i.A+3)
+		moveStack(stack, openUpvals, {nk, nv}, res, i.A+3)
 	} else {
 		return invalidIter(std.TypeOf(v))
 	}
@@ -305,7 +299,7 @@ func namecall(pc, top *int32, i *internal.Inst, code []internal.Inst, stack *[]V
 		end = *top
 	}
 
-	f, err := std.Fmtstring(str, std.Args{
+	f, err := std.Fmtstring(str, {
 		Co: co,
 		List: (*stack)[callInst.A+2 : end],
 		Name: "format",
@@ -328,10 +322,10 @@ func namecall(pc, top *int32, i *internal.Inst, code []internal.Inst, stack *[]V
 }
 
 // end stops the goroutines of the coroutines which are still suspended after the main coroutine has finished.
-func (pr *program) end() {
-	pr.ended = true
+func (p *program) end() {
+	p.ended = true
 
-	for co := range pr.coroutines {
+	for co := range p.coroutines {
 		co.Status = internal.CoDead
 
 		// a suspended coroutine sees that it is dead when it is resumed
@@ -368,7 +362,7 @@ func enclose(pc *int32, A uint8, cl closure, code []internal.Inst, stack *[]Val,
 	for n := range nups {
 		switch pseudo := code[*pc+1]; pseudo.A {
 		case 0: // -- value
-			cl.upvals[n] = &upval{
+			cl.upvals[n] = {
 				Val: (*stack)[pseudo.B],
 			}
 		case 1: // -- reference
@@ -377,7 +371,7 @@ func enclose(pc *int32, A uint8, cl closure, code []internal.Inst, stack *[]Val,
 
 			// fmt.Println("index", idx, len(openUpvals))
 			// for si, sv := range *stack {
-			// 	fmt.Printf("  [%d] = %v\n", si, sv)
+			// fmt.Printf("  [%d] = %v\n", si, sv)
 			// }
 			var prev *upval
 
@@ -386,7 +380,7 @@ func enclose(pc *int32, A uint8, cl closure, code []internal.Inst, stack *[]Val,
 			}
 
 			if prev == nil {
-				prev = &upval{
+				prev = {
 					store: &(*stack)[idx],
 				}
 				l := int(idx) - len(*openUpvals) + 1
@@ -414,7 +408,6 @@ func handleRequire(pr *program, p compile.Program, co *Coroutine) (rets []Val, e
 	}
 
 	pr.requireCache[p.Filepath] = NilVal
-
 	// since environments only store global libraries etc, using the same env here should be fine??
 	c2 := loadmodule(p, co.Env, pr, co.ProgramArgs)
 
@@ -490,7 +483,6 @@ func call(top *int32, A int32, B, C uint8, pr *program, stack *[]Val, openUpvals
 	// fmt.Println("retlist", retList)
 	// fmt.Println("resultt", retList)
 	retCount := int32(len(retList))
-
 	// fmt.Println("COUNT", retCount)
 	if retCount == 1 { // require() calls should return only 1 value anyway
 		// by which I mean that compile.Program is the value type returned by the require() implementation. The script has been compiled and packaged as this value.
@@ -549,7 +541,7 @@ func execute(cl closure, stack, vargsList []Val, co *Coroutine) (r []Val, err er
 		// fmt.Println(top)
 
 		// if len(upvals) > 0 {
-		// 	fmt.Println("upval", upvals[0])
+		// fmt.Println("upval", upvals[0])
 		// }
 
 		// Take a pointer rather than copying the whole 48-byte instruction on every dispatch; the code slice is immutable during execution.
@@ -668,7 +660,6 @@ func execute(cl closure, stack, vargsList []Val, co *Coroutine) (r []Val, err er
 			if f, ok := AsNum(idx); ok && math.IsNaN(f) {
 				return nil, errNaNIndex
 			}
-
 			// fmt.Println("SETTABLE", idx, stack[i.A])
 			t.Set(idx, stack[i.A])
 
@@ -718,7 +709,6 @@ func execute(cl closure, stack, vargsList []Val, co *Coroutine) (r []Val, err er
 			if t.Readonly {
 				return nil, errReadonly
 			}
-
 			// fmt.Println("SETTABLEN", i.C+1, stack[i.A])
 			t.SetInt(idx, stack[i.A])
 
@@ -754,7 +744,6 @@ func execute(cl closure, stack, vargsList []Val, co *Coroutine) (r []Val, err er
 			pc++
 		case 22: // RETURN
 			b := int32(i.B) - 1
-
 			// nresults
 			if b == luau_multret {
 				b = top - i.A
@@ -1140,13 +1129,13 @@ func execute(cl closure, stack, vargsList []Val, co *Coroutine) (r []Val, err er
 
 			pc++
 		case 53: // NEWTABLE
-			stack[i.A] = TableVal(&Table{})
+			stack[i.A] = TableVal({})
 			pc += 2 // -- adjust for aux
 		case 54: // DUPTABLE
 			if tmpl, ok := AsTable(i.K); ok {
 				stack[i.A] = TableVal(tmpl.Clone())
 			} else {
-				stack[i.A] = TableVal(&Table{}) // doesn't really apply here...
+				stack[i.A] = TableVal({}) // doesn't really apply here...
 			}
 
 			pc++
@@ -1162,7 +1151,6 @@ func execute(cl closure, stack, vargsList []Val, co *Coroutine) (r []Val, err er
 			if s.Readonly {
 				return nil, errReadonly
 			}
-
 			// one-indexed lol
 			s.SetList(int(i.Aux), stack[B:min(B+c, int32(len(stack)))])
 
@@ -1228,13 +1216,11 @@ func execute(cl closure, stack, vargsList []Val, co *Coroutine) (r []Val, err er
 			pc += 2 // adjust for aux
 		case 63: // GETVARARGS
 			b := int32(i.B) - 1
-
 			// fmt.Println("MULTRET", b, vargsLen)
 			if b == luau_multret {
 				b = int32(len(vargsList))
 				top = i.A + b
 			}
-
 			// stack may get expanded here
 			// (MAX STACK SIZE IS A LIE!!!!!!!!!!!!!!!!!!!!!!!)
 			moveStack(&stack, openUpvals, vargsList, b, i.A)
@@ -1322,7 +1308,6 @@ func wrapclosure(cl closure) Function {
 
 		params := min(np, len(args))
 		list := args[params:]
-
 		// fmt.Println("MAX STACK SIZE", maxs)
 		stack := make([]Val, max(maxs, len(list))) // at least not have to resize *as* much when getting vargs
 
@@ -1333,7 +1318,7 @@ func wrapclosure(cl closure) Function {
 		co.Depth++
 
 		if initFile == nil {
-			cl.coroutines[co] = struct{}{}
+			cl.coroutines[co] = {}
 		}
 
 		// make sure any function is run with the paths of its own file
@@ -1387,9 +1372,9 @@ func loadmodule(p compile.Program, env Env, pr *program, args ProgramArgs) Corou
 		ProgramArgs: args,
 	}
 
-	return Coroutine{
-		Function: wrapclosure(closure{
-			module: &module{
+	return {
+		Function: wrapclosure({
+			module: {
 				program: pr,
 				file: file,
 				protoList: p.ProtoList,
@@ -1405,7 +1390,7 @@ func loadmodule(p compile.Program, env Env, pr *program, args ProgramArgs) Corou
 func Load(p compile.Program, env Env, args ProgramArgs) (co Coroutine, cancel func()) {
 	pr := &program{
 		requireCache: map[string]Val{p.Filepath: NilVal},
-		coroutines: map[*Coroutine]struct{}{},
+		coroutines: {},
 	}
 
 	pr.alive.Store(true)
@@ -1420,7 +1405,6 @@ func Load(p compile.Program, env Env, args ProgramArgs) (co Coroutine, cancel fu
 
 	return co, func() {
 		pr.alive.Store(false)
-
 		// the main coroutine may itself have yielded
 		select {
 		case resume <- nil:

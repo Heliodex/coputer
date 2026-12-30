@@ -11,7 +11,6 @@ import (
 )
 
 // matching yeyyy
-
 type formatSpec struct {
 	minus, plus, space, alt, zero bool
 	width, prec int // prec is -1 if there is none
@@ -25,7 +24,7 @@ const (
 	// maxcalls       = 200
 )
 
-var Libstring = NewLib([]Function{
+var Libstring = NewLib({
 	MakeFn("byte", string_byte),
 	MakeFn("char", string_char),
 	MakeFn("find", string_find),
@@ -45,13 +44,13 @@ var Libstring = NewLib([]Function{
 })
 
 // pad fills an item to the width of the format, putting zeros between the sign or base prefix and the rest.
-func (f formatSpec) pad(prefix, body string, zero bool) string {
-	n := f.width - len(prefix) - len(body)
+func (s formatSpec) pad(prefix, body string, zero bool) string {
+	n := s.width - len(prefix) - len(body)
 
 	switch {
 	case n <= 0:
 		return prefix + body
-	case f.minus:
+	case s.minus:
 		return prefix + body + strings.Repeat(" ", n)
 	case zero:
 		return prefix + strings.Repeat("0", n) + body
@@ -60,62 +59,62 @@ func (f formatSpec) pad(prefix, body string, zero bool) string {
 	return strings.Repeat(" ", n) + prefix + body
 }
 
-func (f formatSpec) integer(prefix string, v uint64, base int) string {
+func (s formatSpec) integer(prefix string, v uint64, base int) string {
 	digits := strconv.FormatUint(v, base)
 
-	if f.prec == 0 && v == 0 {
+	if s.prec == 0 && v == 0 {
 		digits = ""
 	}
 
-	if n := f.prec - len(digits); n > 0 {
+	if n := s.prec - len(digits); n > 0 {
 		digits = strings.Repeat("0", n) + digits
 	}
 
-	if f.alt && base == 8 && !strings.HasPrefix(digits, "0") {
+	if s.alt && base == 8 && !strings.HasPrefix(digits, "0") {
 		digits = "0" + digits
-	} else if f.alt && base == 16 && v != 0 {
+	} else if s.alt && base == 16 && v != 0 {
 		prefix = "0x"
 	}
 
-	return f.pad(prefix, digits, f.zero && f.prec < 0)
+	return s.pad(prefix, digits, s.zero && s.prec < 0)
 }
 
-func (f formatSpec) sign(negative bool) string {
+func (s formatSpec) sign(negative bool) string {
 	switch {
 	case negative:
 		return "-"
-	case f.plus:
+	case s.plus:
 		return "+"
-	case f.space:
+	case s.space:
 		return " "
 	}
 
 	return ""
 }
 
-func (f formatSpec) float(n float64, verb byte) string {
+func (s formatSpec) float(n float64, verb byte) string {
 	if math.IsNaN(n) {
 		// the sign of a nan depends on the architecture
-		return f.pad(f.sign(false), "nan", false)
+		return s.pad(s.sign(false), "nan", false)
 	}
 
-	sign := f.sign(math.Signbit(n))
+	sign := s.sign(math.Signbit(n))
 	n = math.Abs(n)
 
 	if math.IsInf(n, 0) {
-		return f.pad(sign, "inf", false)
+		return s.pad(sign, "inf", false)
 	}
 
-	prec := f.prec
+	prec := s.prec
 	if prec < 0 {
 		prec = 6
 	}
 
-	if f.alt {
-		return f.pad(sign, fmt.Sprintf("%#.*"+string(verb), prec, n), f.zero)
+	if s.alt {
+		return s.pad(sign, fmt.Sprintf("%#.*"+string(verb), prec, n), s.zero)
 	}
 
-	return f.pad(sign, strconv.FormatFloat(n, verb, prec, 64), f.zero)
+	return s.pad(sign, strconv.FormatFloat(n, verb, prec, 64), s.zero)
 }
 
 // stole from ctype
@@ -181,9 +180,9 @@ func quote(s string) string {
 			b.WriteByte('\\')
 			b.WriteByte(w)
 		case '\r':
-			b.WriteString("\\r")
+			b.WriteString(`\r`)
 		case 0:
-			b.WriteString("\\000")
+			b.WriteString(`\000`)
 		default:
 			b.WriteByte(w)
 		}
@@ -390,7 +389,7 @@ func string_split(args Args) (r []Val, err error) {
 		a[i] = Str(part)
 	}
 
-	return args.Rets(TableVal(&Table{
+	return args.Rets(TableVal({
 		List: a,
 	})), nil
 }

@@ -15,6 +15,7 @@ import (
 	"unicode"
 
 	"github.com/Heliodex/coputer/bundle"
+
 	. "github.com/Heliodex/coputer/litecode/types"
 	"github.com/Heliodex/coputer/litecode/vm/compile"
 )
@@ -33,7 +34,6 @@ type (
 	server struct {
 		compiler Compiler
 		namesMu sync.RWMutex // guards the files in NamesDir
-
 		resultsMu sync.Mutex // guards the below
 		results map[run]runResult
 	}
@@ -42,7 +42,7 @@ type (
 const NamesDir = bundle.DataDir + "/names"
 
 // 9-9-9-9-9, public key doesn't really need to be decoded so
-var pkPattern = regexp.MustCompile(`^[0-9a-z]{9}(-[0-9a-z]{9}){4}$`)
+var pkPattern = regexp.MustCompile("^[0-9a-z]{9}(-[0-9a-z]{9}){4}$")
 
 func checkPK(w http.ResponseWriter, pk string) bool {
 	if !pkPattern.MatchString(pk) {
@@ -69,7 +69,7 @@ func checkName(w http.ResponseWriter, r *http.Request) (path string, ok bool) {
 }
 
 func newServer() *server {
-	return &server{
+	return {
 		compiler: compile.MakeCompiler(1),
 		results: make(map[run]runResult),
 	}
@@ -121,7 +121,7 @@ func (s *server) findProgram(w http.ResponseWriter, r *http.Request) (hash [32]b
 	return [32]byte(b), true
 }
 
-func (s *server) profile(w http.ResponseWriter, r *http.Request) {
+func (*server) profile(w http.ResponseWriter, r *http.Request) {
 	pk := r.PathValue("pk")
 	if !checkPK(w, pk) {
 		return
@@ -152,7 +152,7 @@ func (s *server) result(k run, args ProgramArgs) (res runResult) {
 
 	output, err := Start(s.compiler, hex.EncodeToString(k.program[:]), args)
 	if errors.Is(err, errTimeout) {
-		return runResult{
+		return {
 			err: err,
 		} // depends on how busy this machine is, so it might work next time
 	}
@@ -191,7 +191,10 @@ func (s *server) runWeb(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	res := s.result(run{hash, sha3.Sum256(input)}, args) // let's hope it's canonical
+	res := s.result({
+		program: hash,
+		input: sha3.Sum256(input),
+	}, args) // let's hope it's canonical
 	if res.err != nil {
 		http.Error(w, res.err.Error(), http.StatusBadRequest)
 		return

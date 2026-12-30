@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	. "github.com/Heliodex/coputer/litecode/types"
+
 	"github.com/Heliodex/coputer/wallflower/keys"
 )
 
@@ -28,10 +29,34 @@ func TestGetProfile(t *testing.T) {
 		want []string
 		ok bool
 	}{
-		{"programs", "web1\nmy program\n", http.StatusOK, []string{"web1", "my program"}, true},
-		{"no programs", "", http.StatusOK, nil, true},
-		{"unknown key", "not found\n", http.StatusNotFound, nil, true},
-		{"error", "oh no\n", http.StatusInternalServerError, nil, false},
+		{
+			name: "programs",
+			body: "web1\nmy program\n",
+			status: http.StatusOK,
+			want: []string{"web1", "my program"},
+			ok: true,
+		},
+		{
+			name: "no programs",
+			body: "",
+			status: http.StatusOK,
+			want: nil,
+			ok: true,
+		},
+		{
+			name: "unknown key",
+			body: "not found\n",
+			status: http.StatusNotFound,
+			want: nil,
+			ok: true,
+		},
+		{
+			name: "error",
+			body: "oh no\n",
+			status: http.StatusInternalServerError,
+			want: nil,
+			ok: false,
+		},
 	}
 
 	for _, test := range tests {

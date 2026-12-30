@@ -40,8 +40,8 @@ func (p *Parser) parseTypeInstantiationExpr() ([]AstTypeOrPack, CstTypeInstantia
 func (p *Parser) parseExplicitTypeInstantiationExpr(start lex.Position, basedOnExpr AstExpr) AstExprInstantiate {
 	typesOrPacks, cstInstantiation, end := p.parseTypeInstantiationExpr()
 	expr := AstExprInstantiate{
-		NodeLoc: &NodeLoc{
-			lex.Location{
+		NodeLoc: {
+			{
 				Begin: start,
 				End: end.End,
 			},
@@ -80,8 +80,8 @@ func (p *Parser) parseExpr(limit int) (expr AstExpr) {
 
 		subexpr := p.parseExpr(8)
 		node := AstExprUnary{
-			NodeLoc: &NodeLoc{
-				lex.Location{
+			NodeLoc: {
+				{
 					Begin: start.Begin,
 					End: subexpr.GetLocation().End,
 				},
@@ -114,8 +114,8 @@ func (p *Parser) parseExpr(limit int) (expr AstExpr) {
 
 		nextExpr := p.parseExpr(BinaryPriority[op][1])
 		node := AstExprBinary{
-			NodeLoc: &NodeLoc{
-				lex.Location{
+			NodeLoc: {
+				{
 					Begin: start.Begin,
 					End: nextExpr.GetLocation().End,
 				},
@@ -174,8 +174,8 @@ func (p *Parser) parsePrefixExpr() AstExpr {
 		}
 
 		return AstExprGroup{
-			NodeLoc: &NodeLoc{
-				lex.Location{
+			NodeLoc: {
+				{
 					Begin: start,
 					End: end,
 				},
@@ -201,8 +201,8 @@ func (p *Parser) parsePrimaryExpr(asStatement bool) AstExpr {
 
 			index := p.parseIndexName("", opPosition)
 			expr = AstExprIndexName{
-				NodeLoc: &NodeLoc{
-					lex.Location{
+				NodeLoc: {
+					{
 						Begin: start,
 						End: index.Location.End,
 					},
@@ -226,8 +226,8 @@ func (p *Parser) parsePrimaryExpr(asStatement bool) AstExpr {
 			p.expectMatchAndConsume(']', bracketType, bracketBegin, nil)
 
 			e := AstExprIndexExpr{
-				NodeLoc: &NodeLoc{
-					lex.Location{
+				NodeLoc: {
+					{
 						Begin: start,
 						End: closeBracket.End,
 					},
@@ -249,8 +249,8 @@ func (p *Parser) parsePrimaryExpr(asStatement bool) AstExpr {
 
 			index := p.parseIndexName("method name", opPosition)
 			funcExpr := AstExprIndexName{
-				NodeLoc: &NodeLoc{
-					lex.Location{
+				NodeLoc: {
+					{
 						Begin: start,
 						End: index.Location.End,
 					},
@@ -332,8 +332,8 @@ func (p *Parser) parseAssertionExpr() AstExpr {
 		annotation := p.parseType()
 		annotLoc := annotation.GetLocation()
 		node := AstExprTypeAssertion{
-			NodeLoc: &NodeLoc{
-				lex.Location{
+			NodeLoc: {
+				{
 					Begin: start.Begin,
 					End: annotLoc.End,
 				},
@@ -371,20 +371,20 @@ func (p *Parser) parseSimpleExpr() AstExpr {
 		p.nextLexeme()
 
 		return AstExprConstantNil{
-			NodeLoc: &NodeLoc{start},
+			NodeLoc: {start},
 		}
 	case lex.ReservedTrue:
 		p.nextLexeme()
 
 		return AstExprConstantBool{
-			NodeLoc: &NodeLoc{start},
+			NodeLoc: {start},
 			Value: true,
 		}
 	case lex.ReservedFalse:
 		p.nextLexeme()
 
 		return AstExprConstantBool{
-			NodeLoc: &NodeLoc{start},
+			NodeLoc: {start},
 			Value: false,
 		}
 	case lex.ReservedFunction:
@@ -406,13 +406,13 @@ func (p *Parser) parseSimpleExpr() AstExpr {
 		return p.reportExprError(start, nil, "Malformed string; did you forget to finish it?")
 	case lex.BrokenInterpDoubleBrace:
 		p.nextLexeme()
-		return p.reportExprError(start, nil, "Double braces are not permitted within interpolated strings; did you mean '\\{'?")
+		return p.reportExprError(start, nil, `Double braces are not permitted within interpolated strings; did you mean '\{'?`)
 	case lex.Dot3:
 		if len(p.functionStack) > 0 && p.functionStack[len(p.functionStack)-1].Vararg {
 			p.nextLexeme()
 
 			return AstExprVarargs{
-				NodeLoc: &NodeLoc{start},
+				NodeLoc: {start},
 			}
 		}
 
@@ -457,8 +457,8 @@ func (p *Parser) parseFunctionArgs(funcExpr AstExpr, selfCall bool) AstExpr {
 		p.expectMatchAndConsume(')', parenType, parenBegin, nil)
 
 		result := AstExprCall{
-			NodeLoc: &NodeLoc{
-				lex.Location{
+			NodeLoc: {
+				{
 					Begin: funcExpr.GetLocation().Begin,
 					End: end.End,
 				},
@@ -466,7 +466,7 @@ func (p *Parser) parseFunctionArgs(funcExpr AstExpr, selfCall bool) AstExpr {
 			Func: funcExpr,
 			Args: args,
 			Self: selfCall,
-			ArgLocation: lex.Location{
+			ArgLocation: {
 				Begin: argStart,
 				End: end.End,
 			},
@@ -484,23 +484,23 @@ func (p *Parser) parseFunctionArgs(funcExpr AstExpr, selfCall bool) AstExpr {
 		tableExpr := p.parseTableConstructor()
 		argEnd := p.prev_location.End
 		result := AstExprCall{
-			NodeLoc: &NodeLoc{
-				lex.Location{
+			NodeLoc: {
+				{
 					Begin: funcExpr.GetLocation().Begin,
 					End: tableExpr.GetLocation().End,
 				},
 			},
 			Func: funcExpr,
-			Args: []AstExpr{tableExpr},
+			Args: {tableExpr},
 			Self: selfCall,
-			ArgLocation: lex.Location{
+			ArgLocation: {
 				Begin: argStart,
 				End: argEnd,
 			},
 		}
 
 		p.storeCst(result, CstExprCall{
-			CommaPositions: []lex.Position{},
+			CommaPositions: {},
 		})
 
 		return result
@@ -508,20 +508,20 @@ func (p *Parser) parseFunctionArgs(funcExpr AstExpr, selfCall bool) AstExpr {
 		argLocation := p.snapshot()
 		strExpr := p.parseString()
 		result := AstExprCall{
-			NodeLoc: &NodeLoc{
-				lex.Location{
+			NodeLoc: {
+				{
 					Begin: funcExpr.GetLocation().Begin,
 					End: strExpr.GetLocation().End,
 				},
 			},
 			Func: funcExpr,
-			Args: []AstExpr{strExpr},
+			Args: {strExpr},
 			Self: selfCall,
 			ArgLocation: argLocation,
 		}
 
 		p.storeCst(result, CstExprCall{
-			CommaPositions: []lex.Position{},
+			CommaPositions: {},
 		})
 
 		return result
@@ -560,8 +560,8 @@ func (p *Parser) parseTableConstructor() AstExprTable {
 			p.expectAndConsume('=', "table field")
 
 			value := p.parseExpr(0)
-			items = append(items, AstExprTableItem{
-				NodeLoc: &NodeLoc{lex.Location{}},
+			items = append(items, {
+				NodeLoc: {{}},
 				Kind: General,
 				Key: &key,
 				Value: value,
@@ -569,7 +569,7 @@ func (p *Parser) parseTableConstructor() AstExprTable {
 
 			if p.storeCstData {
 				sepPos := p.token_location.Begin
-				cstItems = append(cstItems, CstExprTableItem{
+				cstItems = append(cstItems, {
 					Kind: General,
 					IndexerOpenPosition: &indexerOpenPos,
 					IndexerClosePosition: &indexerClosePos,
@@ -585,7 +585,7 @@ func (p *Parser) parseTableConstructor() AstExprTable {
 			p.expectAndConsume('=', "table field")
 
 			keyExpr := AstExpr(AstExprConstantString{
-				NodeLoc: &NodeLoc{name.Location},
+				NodeLoc: {name.Location},
 				Value: name.Name.Value,
 			})
 			value := p.parseExpr(0)
@@ -595,8 +595,8 @@ func (p *Parser) parseTableConstructor() AstExprTable {
 				value = fe
 			}
 
-			items = append(items, AstExprTableItem{
-				NodeLoc: &NodeLoc{lex.Location{}},
+			items = append(items, {
+				NodeLoc: {{}},
 				Kind: Record,
 				Key: &keyExpr,
 				Value: value,
@@ -604,7 +604,7 @@ func (p *Parser) parseTableConstructor() AstExprTable {
 
 			if p.storeCstData {
 				sepPos := p.token_location.Begin
-				cstItems = append(cstItems, CstExprTableItem{
+				cstItems = append(cstItems, {
 					Kind: Record,
 					EqualsPosition: &equalsPos,
 					Separator: p.tableSeparator(),
@@ -613,15 +613,15 @@ func (p *Parser) parseTableConstructor() AstExprTable {
 			}
 		} else {
 			expr := p.parseExpr(0)
-			items = append(items, AstExprTableItem{
-				NodeLoc: &NodeLoc{lex.Location{}},
+			items = append(items, {
+				NodeLoc: {{}},
 				Kind: List,
 				Value: expr,
 			})
 
 			if p.storeCstData {
 				sepPos := p.token_location.Begin
-				cstItems = append(cstItems, CstExprTableItem{
+				cstItems = append(cstItems, {
 					Kind: List,
 					Separator: p.tableSeparator(),
 					SeparatorPosition: sepPos,
@@ -657,8 +657,8 @@ func (p *Parser) parseTableConstructor() AstExprTable {
 	}
 
 	node := AstExprTable{
-		NodeLoc: &NodeLoc{
-			lex.Location{
+		NodeLoc: {
+			{
 				Begin: start.Begin,
 				End: end.End,
 			},
@@ -702,8 +702,8 @@ func (p *Parser) parseIfElseExpr() AstExprIfElse {
 	}
 
 	node := AstExprIfElse{
-		NodeLoc: &NodeLoc{
-			lex.Location{
+		NodeLoc: {
+			{
 				Begin: start.Begin,
 				End: falseEnd,
 			},
@@ -750,7 +750,6 @@ func (p *Parser) parseIfElseExprLocalCondition(start lex.Location) AstExprIfElse
 	condition := p.parseExpr(0)
 	thenPosition := p.token_location.Begin
 	hasThen := p.expectAndConsume(lex.ReservedThen, "if then else expression")
-
 	// Push the binding after the condition so the condition cannot reference it,
 	// and restore after the true expression so it isn't visible in else/elseif.
 	localsBegin := len(p.localStack)
@@ -769,8 +768,8 @@ func (p *Parser) parseIfElseExprLocalCondition(start lex.Location) AstExprIfElse
 	}
 
 	node := AstExprIfElse{
-		NodeLoc: &NodeLoc{
-			lex.Location{
+		NodeLoc: {
+			{
 				Begin: start.Begin,
 				End: falseEnd,
 			},
@@ -846,7 +845,7 @@ func (p *Parser) parseInterpString() AstExprInterpStringOrError {
 		if !ok {
 			p.nextLexeme()
 
-			return p.reportExprError(lex.Location{
+			return p.reportExprError({
 				Begin: startLocation.Begin,
 				End: endLocation.End,
 			}, nil, "Interpolated string literal contains malformed escape sequence")
@@ -882,15 +881,15 @@ func (p *Parser) parseInterpString() AstExprInterpStringOrError {
 			// continue reading
 		case lex.BrokenInterpDoubleBrace:
 			p.nextLexeme()
-			return p.reportExprError(endLocation, nil, "Double braces are not permitted within interpolated strings; did you mean '\\{'?")
+			return p.reportExprError(endLocation, nil, `Double braces are not permitted within interpolated strings; did you mean '\{'?`)
 		case lex.BrokenString, lex.Eof:
 			if t == lex.BrokenString {
 				p.nextLexeme()
 			}
 
 			node := AstExprInterpString{
-				NodeLoc: &NodeLoc{
-					lex.Location{
+				NodeLoc: {
+					{
 						Begin: startLocation.Begin,
 						End: p.prev_location.End,
 					},
@@ -918,8 +917,8 @@ func (p *Parser) parseInterpString() AstExprInterpStringOrError {
 	}
 
 	node := AstExprInterpString{
-		NodeLoc: &NodeLoc{
-			lex.Location{
+		NodeLoc: {
+			{
 				Begin: startLocation.Begin,
 				End: endLocation.End,
 			},
@@ -956,10 +955,10 @@ func (p *Parser) parseCallList() (args []AstExpr, argLocation lex.Location) {
 		p.expectMatchAndConsume(')', paren.Type, paren.Location.Begin, nil)
 	case '{':
 		argLocation.Begin = argLocation.End
-		args = []AstExpr{p.parseTableConstructor()}
+		args = {p.parseTableConstructor()}
 		argLocation.End = p.prev_location.End
 	default:
-		args = []AstExpr{p.parseString()}
+		args = {p.parseString()}
 	}
 
 	return

@@ -38,7 +38,7 @@ func formatSource(src string) (string, error) {
 		return "", errors.New("source is not valid UTF-8")
 	}
 
-	ok, res := Parse(src, Options{
+	ok, res := Parse(src, {
 		SemicolonsOnOneLine: semicolonsOnOneLine,
 	})
 	if !ok {

@@ -48,98 +48,457 @@ var (
 	//		6 = AUX number low 24 bits
 	//		7 = B
 	// HasAux boolean specifies whether the instruction is followed up with an AUX word, which may be used to execute the instruction.
-
 	opList = [90]opInfo{
-		{0, 0, false}, // NOP
-		{0, 0, false}, // BREAK
-		{1, 0, false}, // LOADNIL
-		{3, 0, false}, // LOADB
-		{4, 0, false}, // LOADN
-		{4, 3, false}, // LOADK
-		{2, 0, false}, // MOVE
-		{1, 1, true}, // GETGLOBAL
-		{1, 1, true}, // SETGLOBAL
-		{2, 0, false}, // GETUPVAL
-		{2, 0, false}, // SETUPVAL
-		{1, 0, false}, // CLOSEUPVALS
-		{4, 4, true}, // GETIMPORT
-		{3, 0, false}, // GETTABLE
-		{3, 0, false}, // SETTABLE
-		{3, 1, true}, // GETTABLEKS
-		{3, 1, true}, // SETTABLEKS
-		{3, 0, false}, // GETTABLEN
-		{3, 0, false}, // SETTABLEN
-		{4, 0, false}, // NEWCLOSURE
-		{3, 1, true}, // NAMECALL
-		{3, 0, false}, // CALL
-		{2, 0, false}, // RETURN
-		{4, 0, false}, // JUMP
-		{4, 0, false}, // JUMPBACK
-		{4, 0, false}, // JUMPIF
-		{4, 0, false}, // JUMPIFNOT
-		{4, 0, true}, // JUMPIFEQ
-		{4, 0, true}, // JUMPIFLE
-		{4, 0, true}, // JUMPIFLT
-		{4, 0, true}, // JUMPIFNOTEQ
-		{4, 0, true}, // JUMPIFNOTLE
-		{4, 0, true}, // JUMPIFNOTLT
-		{3, 0, false}, // ADD
-		{3, 0, false}, // SUB
-		{3, 0, false}, // MUL
-		{3, 0, false}, // DIV
-		{3, 0, false}, // MOD
-		{3, 0, false}, // POW
-		{3, 2, false}, // ADDK
-		{3, 2, false}, // SUBK
-		{3, 2, false}, // MULK
-		{3, 2, false}, // DIVK
-		{3, 2, false}, // MODK
-		{3, 2, false}, // POWK
-		{3, 0, false}, // AND
-		{3, 0, false}, // OR
-		{3, 2, false}, // ANDK
-		{3, 2, false}, // ORK
-		{3, 0, false}, // CONCAT
-		{2, 0, false}, // NOT
-		{2, 0, false}, // MINUS
-		{2, 0, false}, // LENGTH
-		{2, 0, true}, // NEWTABLE
-		{4, 3, false}, // DUPTABLE
-		{3, 0, true}, // SETLIST
-		{4, 0, false}, // FORNPREP
-		{4, 0, false}, // FORNLOOP
-		{4, 0, true}, // FORGLOOP
-		{4, 0, false}, // FORGPREP_INEXT
-		{3, 1, true}, // FASTCALL3
-		{4, 0, false}, // FORGPREP_NEXT
-		{0, 0, false}, // FORGLOOP_NEXT (deprecated)
-		{2, 0, false}, // GETVARARGS
-		{4, 3, false}, // DUPCLOSURE
-		{1, 0, false}, // PREPVARARGS
-		{1, 1, true}, // LOADKX
-		{5, 0, false}, // JUMPX
-		{3, 0, false}, // FASTCALL
-		{5, 0, false}, // COVERAGE
-		{2, 0, false}, // CAPTURE
-		{3, 7, false}, // SUBRK
-		{3, 7, false}, // DIVRK
-		{3, 0, false}, // FASTCALL1
-		{3, 0, true}, // FASTCALL2
-		{3, 1, true}, // FASTCALL2K
-		{4, 0, false}, // FORGPREP
-		{4, 5, true}, // JUMPXEQKNIL
-		{4, 5, true}, // JUMPXEQKB
-		{4, 6, true}, // JUMPXEQKN
-		{4, 6, true}, // JUMPXEQKS
-		{3, 0, false}, // IDIV
-		{3, 2, false}, // IDIVK
-		{3, 1, true}, // GETUDATAKS
-		{3, 1, true}, // SETUDATAKS
-		{3, 1, true}, // NAMECALLUDATA
-		{3, 1, true}, // NEWCLASSMEMBER
-		{3, 0, true}, // CALLFB
-		{4, 0, true}, // CMPPROTO
-		{3, 0, false}, // FASTPCALL
+		{
+			mode: 0,
+			kMode: 0,
+			hasAux: false,
+		}, // NOP
+		{
+			mode: 0,
+			kMode: 0,
+			hasAux: false,
+		}, // BREAK
+		{
+			mode: 1,
+			kMode: 0,
+			hasAux: false,
+		}, // LOADNIL
+		{
+			mode: 3,
+			kMode: 0,
+			hasAux: false,
+		}, // LOADB
+		{
+			mode: 4,
+			kMode: 0,
+			hasAux: false,
+		}, // LOADN
+		{
+			mode: 4,
+			kMode: 3,
+			hasAux: false,
+		}, // LOADK
+		{
+			mode: 2,
+			kMode: 0,
+			hasAux: false,
+		}, // MOVE
+		{
+			mode: 1,
+			kMode: 1,
+			hasAux: true,
+		}, // GETGLOBAL
+		{
+			mode: 1,
+			kMode: 1,
+			hasAux: true,
+		}, // SETGLOBAL
+		{
+			mode: 2,
+			kMode: 0,
+			hasAux: false,
+		}, // GETUPVAL
+		{
+			mode: 2,
+			kMode: 0,
+			hasAux: false,
+		}, // SETUPVAL
+		{
+			mode: 1,
+			kMode: 0,
+			hasAux: false,
+		}, // CLOSEUPVALS
+		{
+			mode: 4,
+			kMode: 4,
+			hasAux: true,
+		}, // GETIMPORT
+		{
+			mode: 3,
+			kMode: 0,
+			hasAux: false,
+		}, // GETTABLE
+		{
+			mode: 3,
+			kMode: 0,
+			hasAux: false,
+		}, // SETTABLE
+		{
+			mode: 3,
+			kMode: 1,
+			hasAux: true,
+		}, // GETTABLEKS
+		{
+			mode: 3,
+			kMode: 1,
+			hasAux: true,
+		}, // SETTABLEKS
+		{
+			mode: 3,
+			kMode: 0,
+			hasAux: false,
+		}, // GETTABLEN
+		{
+			mode: 3,
+			kMode: 0,
+			hasAux: false,
+		}, // SETTABLEN
+		{
+			mode: 4,
+			kMode: 0,
+			hasAux: false,
+		}, // NEWCLOSURE
+		{
+			mode: 3,
+			kMode: 1,
+			hasAux: true,
+		}, // NAMECALL
+		{
+			mode: 3,
+			kMode: 0,
+			hasAux: false,
+		}, // CALL
+		{
+			mode: 2,
+			kMode: 0,
+			hasAux: false,
+		}, // RETURN
+		{
+			mode: 4,
+			kMode: 0,
+			hasAux: false,
+		}, // JUMP
+		{
+			mode: 4,
+			kMode: 0,
+			hasAux: false,
+		}, // JUMPBACK
+		{
+			mode: 4,
+			kMode: 0,
+			hasAux: false,
+		}, // JUMPIF
+		{
+			mode: 4,
+			kMode: 0,
+			hasAux: false,
+		}, // JUMPIFNOT
+		{
+			mode: 4,
+			kMode: 0,
+			hasAux: true,
+		}, // JUMPIFEQ
+		{
+			mode: 4,
+			kMode: 0,
+			hasAux: true,
+		}, // JUMPIFLE
+		{
+			mode: 4,
+			kMode: 0,
+			hasAux: true,
+		}, // JUMPIFLT
+		{
+			mode: 4,
+			kMode: 0,
+			hasAux: true,
+		}, // JUMPIFNOTEQ
+		{
+			mode: 4,
+			kMode: 0,
+			hasAux: true,
+		}, // JUMPIFNOTLE
+		{
+			mode: 4,
+			kMode: 0,
+			hasAux: true,
+		}, // JUMPIFNOTLT
+		{
+			mode: 3,
+			kMode: 0,
+			hasAux: false,
+		}, // ADD
+		{
+			mode: 3,
+			kMode: 0,
+			hasAux: false,
+		}, // SUB
+		{
+			mode: 3,
+			kMode: 0,
+			hasAux: false,
+		}, // MUL
+		{
+			mode: 3,
+			kMode: 0,
+			hasAux: false,
+		}, // DIV
+		{
+			mode: 3,
+			kMode: 0,
+			hasAux: false,
+		}, // MOD
+		{
+			mode: 3,
+			kMode: 0,
+			hasAux: false,
+		}, // POW
+		{
+			mode: 3,
+			kMode: 2,
+			hasAux: false,
+		}, // ADDK
+		{
+			mode: 3,
+			kMode: 2,
+			hasAux: false,
+		}, // SUBK
+		{
+			mode: 3,
+			kMode: 2,
+			hasAux: false,
+		}, // MULK
+		{
+			mode: 3,
+			kMode: 2,
+			hasAux: false,
+		}, // DIVK
+		{
+			mode: 3,
+			kMode: 2,
+			hasAux: false,
+		}, // MODK
+		{
+			mode: 3,
+			kMode: 2,
+			hasAux: false,
+		}, // POWK
+		{
+			mode: 3,
+			kMode: 0,
+			hasAux: false,
+		}, // AND
+		{
+			mode: 3,
+			kMode: 0,
+			hasAux: false,
+		}, // OR
+		{
+			mode: 3,
+			kMode: 2,
+			hasAux: false,
+		}, // ANDK
+		{
+			mode: 3,
+			kMode: 2,
+			hasAux: false,
+		}, // ORK
+		{
+			mode: 3,
+			kMode: 0,
+			hasAux: false,
+		}, // CONCAT
+		{
+			mode: 2,
+			kMode: 0,
+			hasAux: false,
+		}, // NOT
+		{
+			mode: 2,
+			kMode: 0,
+			hasAux: false,
+		}, // MINUS
+		{
+			mode: 2,
+			kMode: 0,
+			hasAux: false,
+		}, // LENGTH
+		{
+			mode: 2,
+			kMode: 0,
+			hasAux: true,
+		}, // NEWTABLE
+		{
+			mode: 4,
+			kMode: 3,
+			hasAux: false,
+		}, // DUPTABLE
+		{
+			mode: 3,
+			kMode: 0,
+			hasAux: true,
+		}, // SETLIST
+		{
+			mode: 4,
+			kMode: 0,
+			hasAux: false,
+		}, // FORNPREP
+		{
+			mode: 4,
+			kMode: 0,
+			hasAux: false,
+		}, // FORNLOOP
+		{
+			mode: 4,
+			kMode: 0,
+			hasAux: true,
+		}, // FORGLOOP
+		{
+			mode: 4,
+			kMode: 0,
+			hasAux: false,
+		}, // FORGPREP_INEXT
+		{
+			mode: 3,
+			kMode: 1,
+			hasAux: true,
+		}, // FASTCALL3
+		{
+			mode: 4,
+			kMode: 0,
+			hasAux: false,
+		}, // FORGPREP_NEXT
+		{
+			mode: 0,
+			kMode: 0,
+			hasAux: false,
+		}, // FORGLOOP_NEXT (deprecated)
+		{
+			mode: 2,
+			kMode: 0,
+			hasAux: false,
+		}, // GETVARARGS
+		{
+			mode: 4,
+			kMode: 3,
+			hasAux: false,
+		}, // DUPCLOSURE
+		{
+			mode: 1,
+			kMode: 0,
+			hasAux: false,
+		}, // PREPVARARGS
+		{
+			mode: 1,
+			kMode: 1,
+			hasAux: true,
+		}, // LOADKX
+		{
+			mode: 5,
+			kMode: 0,
+			hasAux: false,
+		}, // JUMPX
+		{
+			mode: 3,
+			kMode: 0,
+			hasAux: false,
+		}, // FASTCALL
+		{
+			mode: 5,
+			kMode: 0,
+			hasAux: false,
+		}, // COVERAGE
+		{
+			mode: 2,
+			kMode: 0,
+			hasAux: false,
+		}, // CAPTURE
+		{
+			mode: 3,
+			kMode: 7,
+			hasAux: false,
+		}, // SUBRK
+		{
+			mode: 3,
+			kMode: 7,
+			hasAux: false,
+		}, // DIVRK
+		{
+			mode: 3,
+			kMode: 0,
+			hasAux: false,
+		}, // FASTCALL1
+		{
+			mode: 3,
+			kMode: 0,
+			hasAux: true,
+		}, // FASTCALL2
+		{
+			mode: 3,
+			kMode: 1,
+			hasAux: true,
+		}, // FASTCALL2K
+		{
+			mode: 4,
+			kMode: 0,
+			hasAux: false,
+		}, // FORGPREP
+		{
+			mode: 4,
+			kMode: 5,
+			hasAux: true,
+		}, // JUMPXEQKNIL
+		{
+			mode: 4,
+			kMode: 5,
+			hasAux: true,
+		}, // JUMPXEQKB
+		{
+			mode: 4,
+			kMode: 6,
+			hasAux: true,
+		}, // JUMPXEQKN
+		{
+			mode: 4,
+			kMode: 6,
+			hasAux: true,
+		}, // JUMPXEQKS
+		{
+			mode: 3,
+			kMode: 0,
+			hasAux: false,
+		}, // IDIV
+		{
+			mode: 3,
+			kMode: 2,
+			hasAux: false,
+		}, // IDIVK
+		{
+			mode: 3,
+			kMode: 1,
+			hasAux: true,
+		}, // GETUDATAKS
+		{
+			mode: 3,
+			kMode: 1,
+			hasAux: true,
+		}, // SETUDATAKS
+		{
+			mode: 3,
+			kMode: 1,
+			hasAux: true,
+		}, // NAMECALLUDATA
+		{
+			mode: 3,
+			kMode: 1,
+			hasAux: true,
+		}, // NEWCLASSMEMBER
+		{
+			mode: 3,
+			kMode: 0,
+			hasAux: true,
+		}, // CALLFB
+		{
+			mode: 4,
+			kMode: 0,
+			hasAux: true,
+		}, // CMPPROTO
+		{
+			mode: 3,
+			kMode: 0,
+			hasAux: false,
+		}, // FASTPCALL
 	}
 	errUnsupportedVersion = errors.New("bytecode version mismatch")
 	errUnsupportedTypesVersion = errors.New("bytecode type version mismatch")
@@ -303,8 +662,8 @@ func (s *stream) readInst(code *[]internal.Inst) (bool, error) {
 	// value >>= 8 // uint24 I guess
 	switch opinfo.mode {
 	case 5: // other A lol
-		if i.A = int32(value >> 8); i.A >= 0x800_000 { // why no arbitrary width integers, go
-			i.A -= 0x1000_000
+		if i.A = int32(value >> 8); i.A >= 0x80_0000 { // why no arbitrary width integers, go
+			i.A -= 0x100_0000
 		}
 	case 4: // AD
 		i.A = int32(uint8(value >> 8))
@@ -330,9 +689,8 @@ func (s *stream) readInst(code *[]internal.Inst) (bool, error) {
 	}
 
 	i.Aux = s.rUint32()
-
 	// the following slot is the instruction's auxiliary word placeholder
-	*code = append(*code, i, internal.Inst{})
+	*code = append(*code, i, {})
 
 	return true, nil
 }
@@ -415,7 +773,7 @@ func (s *stream) readProto(stringList []string) (p *internal.Proto, err error) {
 		protoStart = s.pos
 	}
 
-	p = &internal.Proto{
+	p = {
 		MaxStackSize: s.rByte(),
 		NumParams: s.rByte(),
 		Nups: s.rByte(),
@@ -425,7 +783,7 @@ func (s *stream) readProto(stringList []string) (p *internal.Proto, err error) {
 	// s.rBool()            // isvararg
 	// native := s.rByte() // -- flags
 	// if (native&1) != 0 || (native&4) != 0 {
-	// 	return nil, fmt.Errorf("native function not supported")
+	// return nil, fmt.Errorf("native function not supported")
 	// }
 	s.pos += 2
 	s.pos += s.rVarInt() // typesize
@@ -548,7 +906,6 @@ func (s *stream) readProto(stringList []string) (p *internal.Proto, err error) {
 		p.Protos[i] = s.rVarInt()
 		// fmt.Println("p", i, p.Protos[i])
 	}
-
 	// p.LineDefined = s.rVarInt()
 	s.skipVarInt()
 
@@ -585,7 +942,6 @@ func (s *stream) readProto(stringList []string) (p *internal.Proto, err error) {
 		if slottype := s.rByte(); slottype != 0 {
 			return nil, fmt.Errorf("unexpected feedback slot %d type %d", i, slottype)
 		}
-
 		// pc := s.rVarInt()
 		s.skipVarInt()
 	}
@@ -635,9 +991,9 @@ func Deserialise(b []byte) (d internal.Deserialised, err error) {
 	// userdata type remapping table
 	// for unknown userdata types, the entry will remap to common 'userdata' type
 	// for idx := s.rByte(); idx != 0; idx = s.rByte() {
-	// 	name := stringList[s.rVarInt()]
+	// name := stringList[s.rVarInt()]
 
-	// 	if idx-1 < userdataTypeLimit {}
+	// if idx-1 < userdataTypeLimit {}
 	// }
 
 	// (not used in VM, left unused)
@@ -662,7 +1018,7 @@ func Deserialise(b []byte) (d internal.Deserialised, err error) {
 	mainProto := protoList[s.rVarInt()]
 	mainProto.Dbgname = "(main)"
 
-	return internal.Deserialised{
+	return {
 		MainProto: mainProto,
 		ProtoList: protoList,
 	}, s.checkEnd()

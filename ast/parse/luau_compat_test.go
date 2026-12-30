@@ -15,110 +15,153 @@ func TestErrorsMatchLuau(t *testing.T) {
 		errors []string
 	}{
 		// the token found
-		{"x = 1 end", []string{"0,6 - 0,9 Expected <eof>, got 'end'"}},
 		{
-			"type x 1",
-			[]string{
+			src: "x = 1 end",
+			errors: {"0,6 - 0,9 Expected <eof>, got 'end'"},
+		},
+		{
+			src: "type x 1",
+			errors: {
 				"0,7 - 0,8 Expected '=' when parsing type alias, got '1'",
 				"0,6 - 0,8 Expected type, got '1'",
 				"0,7 - 0,8 Expected identifier when parsing expression, got '1'",
 			},
 		},
 		{
-			"x = é",
-			[]string{"0,4 - 0,6 Expected identifier when parsing expression, got Unicode character U+e9"},
+			src: "x = é",
+			errors: {"0,4 - 0,6 Expected identifier when parsing expression, got Unicode character U+e9"},
 		},
 		// where the unclosed token is
 		{
-			"(f",
-			[]string{
+			src: "(f",
+			errors: {
 				"0,2 - 0,2 Expected ')' (to close '(' at column 1), got <eof>",
 				"0,0 - 0,2 Incomplete statement: expected assignment or a function call",
 			},
 		},
-		{"x = (\nf", []string{"1,1 - 1,1 Expected ')' (to close '(' at line 1), got <eof>"}},
-		{"if a then\n", []string{"1,0 - 1,0 Expected 'end' (to close 'then' at line 1), got <eof>"}},
 		{
-			"while a do\n\tdo\nend\n",
-			[]string{
+			src: "x = (\nf",
+			errors: {"1,1 - 1,1 Expected ')' (to close '(' at line 1), got <eof>"},
+		},
+		{
+			src: "if a then\n",
+			errors: {"1,0 - 1,0 Expected 'end' (to close 'then' at line 1), got <eof>"},
+		},
+		{
+			src: "while a do\n\tdo\nend\n",
+			errors: {
 				"3,0 - 3,0 Expected 'end' (to close 'do' at line 1), got <eof>; did you forget to close 'do' at line 2?",
 			},
 		},
 		// what was being parsed
-		{"if a", []string{"0,4 - 0,4 Expected 'then' when parsing if statement, got <eof>"}},
 		{
-			"x = if a b",
-			[]string{
+			src: "if a",
+			errors: {"0,4 - 0,4 Expected 'then' when parsing if statement, got <eof>"},
+		},
+		{
+			src: "x = if a b",
+			errors: {
 				"0,9 - 0,10 Expected 'then' when parsing if then else expression, got 'b'",
 				"0,10 - 0,10 Expected 'else' when parsing if then else expression, got <eof>",
 			},
 		},
 		// operators from other languages
 		{
-			"x = a && b || c != d",
-			[]string{
+			src: "x = a && b || c != d",
+			errors: {
 				"0,6 - 0,8 Unexpected '&&'; did you mean 'and'?",
 				"0,11 - 0,13 Unexpected '||'; did you mean 'or'?",
 				"0,16 - 0,18 Unexpected '!='; did you mean '~='?",
 			},
 		},
-		{"x = {1 2}", []string{"0,7 - 0,8 Expected '}' (to close '{' at column 5), got '2'"}},
-		{"x = {a = 1\n  b = 2}", []string{"1,2 - 1,3 Expected ',' after table constructor element"}},
+		{
+			src: "x = {1 2}",
+			errors: {"0,7 - 0,8 Expected '}' (to close '{' at column 5), got '2'"},
+		},
+		{
+			src: "x = {a = 1\n  b = 2}",
+			errors: {"1,2 - 1,3 Expected ',' after table constructor element"},
+		},
 		// interpolated strings
-		{"x = `a{b", []string{"0,7 - 0,8 Malformed interpolated string; did you forget to add a '}'?"}},
+		{
+			src: "x = `a{b",
+			errors: {"0,7 - 0,8 Malformed interpolated string; did you forget to add a '}'?"},
+		},
 		// numbers
-		{"x = 0x1ffffffffffffffffg", []string{"0,4 - 0,24 Malformed number"}},
+		{
+			src: "x = 0x1ffffffffffffffffg",
+			errors: {"0,4 - 0,24 Malformed number"},
+		},
 		// there is no integer type, so no suffix for one
-		{"x = 1i", []string{"0,4 - 0,6 Malformed number"}},
-		{"x = 0xFFi", []string{"0,4 - 0,9 Malformed number"}},
+		{
+			src: "x = 1i",
+			errors: {"0,4 - 0,6 Malformed number"},
+		},
+		{
+			src: "x = 0xFFi",
+			errors: {"0,4 - 0,9 Malformed number"},
+		},
 		// types
 		{
-			"type A = b | c & d",
-			[]string{
-				"0,9 - 0,18 Mixing union and intersection types is not allowed; consider wrapping in parentheses.",
-			},
+			src: "type A = b | c & d",
+			errors: {"0,9 - 0,18 Mixing union and intersection types is not allowed; consider wrapping in parentheses."},
 		},
-		{"local x: = 1", []string{"0,8 - 0,10 Expected type, got '='"}},
 		{
-			"type A = @native",
-			[]string{
+			src: "local x: = 1",
+			errors: {"0,8 - 0,10 Expected type, got '='"},
+		},
+		{
+			src: "type A = @native",
+			errors: {
 				"0,9 - 0,16 attributes are not allowed in declaration context",
 				"0,16 - 0,16 Expected 'function', 'local function', 'const function', 'declare function' or a function type declaration after attribute, but got <eof> instead",
 			},
 		},
 		// constants
 		{
-			"const f = 1 function f() end",
-			[]string{"0,21 - 0,22 Variable 'f' is constant and may not be reassigned"},
+			src: "const f = 1 function f() end",
+			errors: {"0,21 - 0,22 Variable 'f' is constant and may not be reassigned"},
 		},
-		{"const f = {} function f.a() end", nil},
-		// attributes
-		{"@[native, checked()] function f() end", nil},
-		{"@native @[native] function f() end", []string{"0,10 - 0,16 Cannot duplicate attribute '@native'"}},
-		{"@[] function f() end", []string{"0,0 - 0,3 Attribute list cannot be empty"}},
 		{
-			"@1 function f() end",
-			[]string{
+			src: "const f = {} function f.a() end",
+			errors: nil,
+		},
+		// attributes
+		{
+			src: "@[native, checked()] function f() end",
+			errors: nil,
+		},
+		{
+			src: "@native @[native] function f() end",
+			errors: {"0,10 - 0,16 Cannot duplicate attribute '@native'"},
+		},
+		{
+			src: "@[] function f() end",
+			errors: {"0,0 - 0,3 Attribute list cannot be empty"},
+		},
+		{
+			src: "@1 function f() end",
+			errors: {
 				"0,0 - 0,1 Attribute name is missing",
 				"0,1 - 0,2 Expected 'function', 'local function', 'const function', 'declare function' or a function type declaration after attribute, but got '1' instead",
 			},
 		},
 		{
-			"@[deprecated{a = \"b\"}] function f() end",
-			[]string{
+			src: `@[deprecated{a = "b"}] function f() end`,
+			errors: {
 				"0,13 - 0,14 Unknown argument 'a' for @deprecated. Only string constants for 'use' and 'reason' are allowed",
 			},
 		},
 		{
-			"@[deprecated \"a\"] function f() end",
-			[]string{"0,13 - 0,16 Unknown argument type for @deprecated"},
+			src: `@[deprecated "a"] function f() end`,
+			errors: {"0,13 - 0,16 Unknown argument type for @deprecated"},
 		},
 		{
-			"do @native export function f() end end",
-			[]string{"0,3 - 0,10 'export' may only be applied to top-level statements"},
+			src: "do @native export function f() end end",
+			errors: {"0,3 - 0,10 'export' may only be applied to top-level statements"},
 		},
 	} {
-		_, res := Parse(test.src, Options{})
+		_, res := Parse(test.src, {})
 
 		var errors []string
 
@@ -133,7 +176,7 @@ func TestErrorsMatchLuau(t *testing.T) {
 }
 
 func TestFatalErrors(t *testing.T) {
-	ok, res := Parse("x = "+strings.Repeat("(", RecursionLimit+1), Options{})
+	ok, res := Parse("x = "+strings.Repeat("(", RecursionLimit+1), {})
 	if ok || len(res.Errors) != 1 || !strings.HasPrefix(res.Errors[0].Message, "Exceeded allowed recursion depth; simplify your expression") {
 		t.Errorf("expected only a recursion depth error, got %v", res.Errors)
 	}
@@ -143,11 +186,11 @@ func TestFatalErrors(t *testing.T) {
 		t.Error("expected a printable result")
 	}
 
-	if ok, res = Parse(strings.Repeat("do ", RecursionLimit+1), Options{}); ok || !strings.HasPrefix(res.Errors[0].Message, "Exceeded allowed recursion depth; simplify your block") {
+	if ok, res = Parse(strings.Repeat("do ", RecursionLimit+1), {}); ok || !strings.HasPrefix(res.Errors[0].Message, "Exceeded allowed recursion depth; simplify your block") {
 		t.Errorf("expected a recursion depth error for nested blocks, got %v", res.Errors)
 	}
 
-	_, res = Parse(strings.Repeat("local\n1\n", ErrorLimit), Options{})
+	_, res = Parse(strings.Repeat("local\n1\n", ErrorLimit), {})
 
 	if last := res.Errors[len(res.Errors)-1]; len(res.Errors) != ErrorLimit+1 || last.Message != fmt.Sprintf("Reached error limit (%d)", ErrorLimit) {
 		t.Errorf("expected the last error to report the error limit, got %d errors ending in %q", len(res.Errors), last.Message)
@@ -155,7 +198,7 @@ func TestFatalErrors(t *testing.T) {
 }
 
 func TestHotComments(t *testing.T) {
-	_, res := Parse("--!strict \nlocal x --!native\n", Options{})
+	_, res := Parse("--!strict \nlocal x --!native\n", {})
 	if len(res.HotComments) != 2 {
 		t.Fatalf("expected 2 hot comments, got %v", res.HotComments)
 	}
@@ -176,18 +219,17 @@ func TestLongTypes(t *testing.T) {
 		"type A = (" + strings.Repeat("(a), ", RecursionLimit) + "b) -> ()",
 		"type A = B<" + strings.Repeat("{a}, ", RecursionLimit) + "b>",
 	} {
-		if ok, res := Parse(src, Options{}); !ok {
+		if ok, res := Parse(src, {}); !ok {
 			t.Errorf("%.20q...: %v", src, res.Errors)
 		}
 	}
 }
 
 // The expected errors, locations and nodes in this file come from Luau 0.745's luau-ast.
-
 func parseOne[T any](t *testing.T, src string) (T, Result) {
 	t.Helper()
 
-	_, res := Parse(src, Options{
+	_, res := Parse(src, {
 		StoreCstData: true,
 	})
 	if len(res.Root.Body) == 0 {
@@ -221,7 +263,7 @@ func TestCstPositions(t *testing.T) {
 		t.Errorf("expected value commas at %v, got %v", want, cst.(CstStatForIn).ValuesCommaPositions)
 	}
 
-	for src, style := range map[string]CstQuotes{"x = \"a\"": CstQuotes_Double, "x = 'a'": CstQuotes_Single} {
+	for src, style := range map[string]CstQuotes{`x = "a"`: CstQuotes_Double, "x = 'a'": CstQuotes_Single} {
 		assign, res := parseOne[*AstStatAssign](t, src)
 		cst, _ := res.Cst(assign.Values[0])
 

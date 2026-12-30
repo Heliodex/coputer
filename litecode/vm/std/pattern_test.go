@@ -25,15 +25,51 @@ func TestPatternErrors(t *testing.T) {
 	cases := []struct {
 		s, p, want string
 	}{
-		{"abc", "[", "malformed pattern (missing ']')"},
-		{"abc", "%", "malformed pattern (ends with '%')"},
-		{"abc", "(a", "unfinished capture"},
-		{"abc", "%2", "invalid capture index %2"},
-		{"abc", "(", "unfinished capture"},
-		{"abc", "[%a", "malformed pattern (missing ']')"},
-		{"abc", "[^", "malformed pattern (missing ']')"},
-		{strings.Repeat("a", 200), strings.Repeat("a?", 200), "pattern too complex"},
-		{strings.Repeat("a", 200), strings.Repeat("[a]?", 200), "pattern too complex"},
+		{
+			s: "abc",
+			p: "[",
+			want: "malformed pattern (missing ']')",
+		},
+		{
+			s: "abc",
+			p: "%",
+			want: "malformed pattern (ends with '%')",
+		},
+		{
+			s: "abc",
+			p: "(a",
+			want: "unfinished capture",
+		},
+		{
+			s: "abc",
+			p: "%2",
+			want: "invalid capture index %2",
+		},
+		{
+			s: "abc",
+			p: "(",
+			want: "unfinished capture",
+		},
+		{
+			s: "abc",
+			p: "[%a",
+			want: "malformed pattern (missing ']')",
+		},
+		{
+			s: "abc",
+			p: "[^",
+			want: "malformed pattern (missing ']')",
+		},
+		{
+			s: strings.Repeat("a", 200),
+			p: strings.Repeat("a?", 200),
+			want: "pattern too complex",
+		},
+		{
+			s: strings.Repeat("a", 200),
+			p: strings.Repeat("[a]?", 200),
+			want: "pattern too complex",
+		},
 	}
 
 	for _, c := range cases {
@@ -110,59 +146,259 @@ func TestPatternFindUnit(t *testing.T) {
 	cases := []struct {
 		s, p, want string
 	}{
-		{"hello world", "o w", "5 7"},
-		{"hello", "l+", "3 4"},
-		{"hello", "(l+)", "3 4 ll"},
-		{"hello", "()ll()", "3 4 3 5"},
-		{"abc123", "%d+", "4 6"},
-		{"abc", "^b", "nil"},
-		{"abc", "c$", "3 3"},
-		{"abc", "b$", "nil"},
-		{"abc", "[a-c]+", "1 3"},
-		{"abc", "a.c", "1 3"},
-		{"(abc)", "%(abc%)", "1 5"},
-		{"a%b", "%%", "2 2"},
-		{"(nested (x))", "%b()", "1 12"},
-		{"hello world", "%f[%w]world", "7 11"},
-		{"abcabc", "(abc)%1", "1 6 abc"},
-		{"hello", ".", "1 1"},
-		{"a.b", "%.", "2 2"},
-		{"abc", "", "1 0"},
-		{"", "", "1 0"},
-		{"aaa", "^a*$", "1 3"},
-		{"aaa", "b*", "1 0"},
-		{"aaab", "a*", "1 3"},
-		{"aaab", "a-", "1 0"},
-		{"abc", "%a+", "1 3"},
-		{"abc", "%A+", "nil"},
-		{"a b", "%s", "2 2"},
-		{"Hello", "%u", "1 1"},
-		{"Hello", "%l", "2 2"},
-		{"abc", "[^b]+", "1 1"},
-		{"abc", "b-", "1 0"},
+		{
+			s: "hello world",
+			p: "o w",
+			want: "5 7",
+		},
+		{
+			s: "hello",
+			p: "l+",
+			want: "3 4",
+		},
+		{
+			s: "hello",
+			p: "(l+)",
+			want: "3 4 ll",
+		},
+		{
+			s: "hello",
+			p: "()ll()",
+			want: "3 4 3 5",
+		},
+		{
+			s: "abc123",
+			p: "%d+",
+			want: "4 6",
+		},
+		{
+			s: "abc",
+			p: "^b",
+			want: "nil",
+		},
+		{
+			s: "abc",
+			p: "c$",
+			want: "3 3",
+		},
+		{
+			s: "abc",
+			p: "b$",
+			want: "nil",
+		},
+		{
+			s: "abc",
+			p: "[a-c]+",
+			want: "1 3",
+		},
+		{
+			s: "abc",
+			p: "a.c",
+			want: "1 3",
+		},
+		{
+			s: "(abc)",
+			p: "%(abc%)",
+			want: "1 5",
+		},
+		{
+			s: "a%b",
+			p: "%%",
+			want: "2 2",
+		},
+		{
+			s: "(nested (x))",
+			p: "%b()",
+			want: "1 12",
+		},
+		{
+			s: "hello world",
+			p: "%f[%w]world",
+			want: "7 11",
+		},
+		{
+			s: "abcabc",
+			p: "(abc)%1",
+			want: "1 6 abc",
+		},
+		{
+			s: "hello",
+			p: ".",
+			want: "1 1",
+		},
+		{
+			s: "a.b",
+			p: "%.",
+			want: "2 2",
+		},
+		{
+			s: "abc",
+			p: "",
+			want: "1 0",
+		},
+		{
+			s: "",
+			p: "",
+			want: "1 0",
+		},
+		{
+			s: "aaa",
+			p: "^a*$",
+			want: "1 3",
+		},
+		{
+			s: "aaa",
+			p: "b*",
+			want: "1 0",
+		},
+		{
+			s: "aaab",
+			p: "a*",
+			want: "1 3",
+		},
+		{
+			s: "aaab",
+			p: "a-",
+			want: "1 0",
+		},
+		{
+			s: "abc",
+			p: "%a+",
+			want: "1 3",
+		},
+		{
+			s: "abc",
+			p: "%A+",
+			want: "nil",
+		},
+		{
+			s: "a b",
+			p: "%s",
+			want: "2 2",
+		},
+		{
+			s: "Hello",
+			p: "%u",
+			want: "1 1",
+		},
+		{
+			s: "Hello",
+			p: "%l",
+			want: "2 2",
+		},
+		{
+			s: "abc",
+			p: "[^b]+",
+			want: "1 1",
+		},
+		{
+			s: "abc",
+			p: "b-",
+			want: "1 0",
+		},
 		// '?' on a literal, both the taken and skipped paths of the inlined optional
-		{"a", "a?", "1 1"},
-		{"b", "a?", "1 0"},
-		{"ab", "^a?b$", "1 2"},
-		{"b", "^a?b$", "1 1"},
-		{"abc", "^a?b?c$", "1 3"},
-		{"ac", "^a?b?c$", "1 2"},
-		{"bc", "^a?b?c$", "1 2"},
-		{"xbc", "^a?b?c$", "nil"},
+		{
+			s: "a",
+			p: "a?",
+			want: "1 1",
+		},
+		{
+			s: "b",
+			p: "a?",
+			want: "1 0",
+		},
+		{
+			s: "ab",
+			p: "^a?b$",
+			want: "1 2",
+		},
+		{
+			s: "b",
+			p: "^a?b$",
+			want: "1 1",
+		},
+		{
+			s: "abc",
+			p: "^a?b?c$",
+			want: "1 3",
+		},
+		{
+			s: "ac",
+			p: "^a?b?c$",
+			want: "1 2",
+		},
+		{
+			s: "bc",
+			p: "^a?b?c$",
+			want: "1 2",
+		},
+		{
+			s: "xbc",
+			p: "^a?b?c$",
+			want: "nil",
+		},
 		// '$' as a literal rather than an anchor, and as the end anchor
-		{"a$b", "a$", "nil"},
-		{"a$a", "$", "4 3"},
-		{"a$a", ".$", "3 3"},
-		{"a$a", ".%$", "1 2"},
-		{"a$a", ".$.", "1 3"},
-		{"a$a", "$$", "nil"},
+		{
+			s: "a$b",
+			p: "a$",
+			want: "nil",
+		},
+		{
+			s: "a$a",
+			p: "$",
+			want: "4 3",
+		},
+		{
+			s: "a$a",
+			p: ".$",
+			want: "3 3",
+		},
+		{
+			s: "a$a",
+			p: ".%$",
+			want: "1 2",
+		},
+		{
+			s: "a$a",
+			p: ".$.",
+			want: "1 3",
+		},
+		{
+			s: "a$a",
+			p: "$$",
+			want: "nil",
+		},
 		// balanced match against an empty subject, which used to index out of range
-		{"", "a*%b()", "nil"},
-		{"()", "%b()", "1 2"},
-		{"a(b)c", "a%b()c", "1 5"},
-		{"deadbeef", "%x+", "1 8"},
-		{"hello", "%z", "nil"},
-		{"12345712301-helloworld8yeah", "([0-7%l%-]+)", "1 22 12345712301-helloworld"},
+		{
+			s: "",
+			p: "a*%b()",
+			want: "nil",
+		},
+		{
+			s: "()",
+			p: "%b()",
+			want: "1 2",
+		},
+		{
+			s: "a(b)c",
+			p: "a%b()c",
+			want: "1 5",
+		},
+		{
+			s: "deadbeef",
+			p: "%x+",
+			want: "1 8",
+		},
+		{
+			s: "hello",
+			p: "%z",
+			want: "nil",
+		},
+		{
+			s: "12345712301-helloworld8yeah",
+			p: "([0-7%l%-]+)",
+			want: "1 22 12345712301-helloworld",
+		},
 	}
 
 	for _, c := range cases {
@@ -179,10 +415,10 @@ func TestPatternFindUnit(t *testing.T) {
 }
 
 func gsubResults(s, p, repl string) (string, error) {
-	r, err := string_gsub(Args{
-		Co: &Coroutine{},
+	r, err := string_gsub({
+		Co: {},
 		Name: "gsub",
-		List: []Val{Str(s), Str(p), Str(repl)},
+		List: {Str(s), Str(p), Str(repl)},
 	})
 	if err != nil {
 		return "", err
@@ -195,11 +431,36 @@ func TestPatternGsubUnit(t *testing.T) {
 	cases := []struct {
 		s, p, repl, want string
 	}{
-		{"hello", "l+", "L", "heLo 1"},
-		{"hello", "l", "L", "heLLo 2"},
-		{"abc", "%a", "x", "xxx 3"},
-		{"hello world", "(%w+)", "<%1>", "<hello> <world> 2"},
-		{"abc", ".", "%0%0", "aabbcc 3"},
+		{
+			s: "hello",
+			p: "l+",
+			repl: "L",
+			want: "heLo 1",
+		},
+		{
+			s: "hello",
+			p: "l",
+			repl: "L",
+			want: "heLLo 2",
+		},
+		{
+			s: "abc",
+			p: "%a",
+			repl: "x",
+			want: "xxx 3",
+		},
+		{
+			s: "hello world",
+			p: "(%w+)",
+			repl: "<%1>",
+			want: "<hello> <world> 2",
+		},
+		{
+			s: "abc",
+			p: ".",
+			repl: "%0%0",
+			want: "aabbcc 3",
+		},
 	}
 
 	for _, c := range cases {

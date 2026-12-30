@@ -26,66 +26,64 @@ var (
 	ipairs = MakeFn("ipairs", ipairs_iter)
 	pairsNext = MakeFn("next", global_next)
 	kPow10Table = [39][3]uint64{
-		{0xff77b1fcbebcdc4f, 0x25e8e89c13bb0f7b, 0x333443443333443b},
-		{0x8dd01fad907ffc3b, 0xae3da7d97f6792e4, 0xbbb3ab3cb3ba3cbc},
-		{0x9d71ac8fada6c9b5, 0x6f773fc3603db4aa, 0x4ba4bc4bb4bb4bcc},
-		{0xaecc49914078536d, 0x58fae9f773886e19, 0x3ba3bc33b43b43bb},
-		{0xc21094364dfb5636, 0x985915fc12f542e5, 0x33b43b43a33b33cb},
-		{0xd77485cb25823ac7, 0x7d633293366b828c, 0x34b44c444343443c},
-		{0xef340a98172aace4, 0x86fb897116c87c35, 0x333343333343334b},
-		{0x84c8d4dfd2c63f3b, 0x29ecd9f40041e074, 0xccaccbbcbcbb4bbc},
-		{0x936b9fcebb25c995, 0xcab10dd900beec35, 0x3ab3ab3ab3bb3bbb},
-		{0xa3ab66580d5fdaf5, 0xc13e60d0d2e0ebbb, 0x4cc3dc4db4db4dbb},
-		{0xb5b5ada8aaff80b8, 0x0d819992132456bb, 0x33b33a34c33b34ab},
-		{0xc9bcff6034c13052, 0xfc89b393dd02f0b6, 0x33c33b44b43c34bc},
-		{0xdff9772470297ebd, 0x59787e2b93bc56f8, 0x43b444444443434c},
-		{0xf8a95fcf88747d94, 0x75a44c6397ce912b, 0x443334343443343b},
-		{0x8a08f0f8bf0f156b, 0x1b8e9ecb641b5900, 0xbbabab3aa3ab4ccc},
-		{0x993fe2c6d07b7fab, 0xe546a8038efe402a, 0x4cb4bc4db4db4bcc},
-		{0xaa242499697392d2, 0xdde50bd1d5d0b9ea, 0x3ba3ba3bb33b33bc},
-		{0xbce5086492111aea, 0x88f4bb1ca6bcf585, 0x44b44c44c44c43cb},
-		{0xd1b71758e219652b, 0xd3c36113404ea4a9, 0x44c44c44c444443b},
-		{0xe8d4a51000000000, 0x0000000000000000, 0x444444444444444c},
-		{0x813f3978f8940984, 0x4000000000000000, 0xcccccccccccccccc},
-		{0x8f7e32ce7bea5c6f, 0xe4820023a2000000, 0xbba3bc4cc4cc4ccc},
-		{0x9f4f2726179a2245, 0x01d762422c946591, 0x4aa3bb3aa3ba3bab},
-		{0xb0de65388cc8ada8, 0x3b25a55f43294bcc, 0x3ca33b33b44b43bc},
-		{0xc45d1df942711d9a, 0x3ba5d0bd324f8395, 0x44c44c34c44b44cb},
-		{0xda01ee641a708de9, 0xe80e6f4820cc9496, 0x33b33b343333333c},
-		{0xf209787bb47d6b84, 0xc0678c5dbd23a49b, 0x443444444443443b},
-		{0x865b86925b9bc5c2, 0x0b8a2392ba45a9b3, 0xdbccbcccb4cb3bbb},
-		{0x952ab45cfa97a0b2, 0xdd945a747bf26184, 0x3bc4bb4ab3ca3cbc},
-		{0xa59bc234db398c25, 0x43fab9837e699096, 0x3bb3ac3ab3bb33ac},
-		{0xb7dcbf5354e9bece, 0x0c11ed6d538aeb30, 0x33b43b43b34c34dc},
-		{0xcc20ce9bd35c78a5, 0x31ec038df7b441f5, 0x34c44c43c44b44cb},
-		{0xe2a0b5dc971f303a, 0x2e44ae64840fd61e, 0x333333333333333c},
-		{0xfb9b7cd9a4a7443c, 0x169840ef017da3b2, 0x433344443333344c},
-		{0x8bab8eefb6409c1a, 0x1ad089b6c2f7548f, 0xdcbdcc3cc4cc4bcb},
-		{0x9b10a4e5e9913128, 0xca7cf2b4191c8327, 0x3ab3cb3bc3bb4bbb},
-		{0xac2820d9623bf429, 0x546345fa9fbdcd45, 0x3bb3cc43c43c43cb},
-		{0xbf21e44003acdd2c, 0xe0470a63e6bd56c4, 0x44b34a43b44c44bc},
-		{0xd433179d9c8cb841, 0x5fa60692a46151ec, 0x43a33a33a333333c},
+		{0xff77_b1fc_bebc_dc4f, 0x25e8_e89c_13bb_0f7b, 0x3334_4344_3333_443b},
+		{0x8dd0_1fad_907f_fc3b, 0xae3d_a7d9_7f67_92e4, 0xbbb3_ab3c_b3ba_3cbc},
+		{0x9d71_ac8f_ada6_c9b5, 0x6f77_3fc3_603d_b4aa, 0x4ba4_bc4b_b4bb_4bcc},
+		{0xaecc_4991_4078_536d, 0x58fa_e9f7_7388_6e19, 0x3ba3_bc33_b43b_43bb},
+		{0xc210_9436_4dfb_5636, 0x9859_15fc_12f5_42e5, 0x33b4_3b43_a33b_33cb},
+		{0xd774_85cb_2582_3ac7, 0x7d63_3293_366b_828c, 0x34b4_4c44_4343_443c},
+		{0xef34_0a98_172a_ace4, 0x86fb_8971_16c8_7c35, 0x3333_4333_3343_334b},
+		{0x84c8_d4df_d2c6_3f3b, 0x29ec_d9f4_0041_e074, 0xccac_cbbc_bcbb_4bbc},
+		{0x936b_9fce_bb25_c995, 0xcab1_0dd9_00be_ec35, 0x3ab3_ab3a_b3bb_3bbb},
+		{0xa3ab_6658_0d5f_daf5, 0xc13e_60d0_d2e0_ebbb, 0x4cc3_dc4d_b4db_4dbb},
+		{0xb5b5_ada8_aaff_80b8, 0x0d81_9992_1324_56bb, 0x33b3_3a34_c33b_34ab},
+		{0xc9bc_ff60_34c1_3052, 0xfc89_b393_dd02_f0b6, 0x33c3_3b44_b43c_34bc},
+		{0xdff9_7724_7029_7ebd, 0x5978_7e2b_93bc_56f8, 0x43b4_4444_4443_434c},
+		{0xf8a9_5fcf_8874_7d94, 0x75a4_4c63_97ce_912b, 0x4433_3434_3443_343b},
+		{0x8a08_f0f8_bf0f_156b, 0x1b8e_9ecb_641b_5900, 0xbbab_ab3a_a3ab_4ccc},
+		{0x993f_e2c6_d07b_7fab, 0xe546_a803_8efe_402a, 0x4cb4_bc4d_b4db_4bcc},
+		{0xaa24_2499_6973_92d2, 0xdde5_0bd1_d5d0_b9ea, 0x3ba3_ba3b_b33b_33bc},
+		{0xbce5_0864_9211_1aea, 0x88f4_bb1c_a6bc_f585, 0x44b4_4c44_c44c_43cb},
+		{0xd1b7_1758_e219_652b, 0xd3c3_6113_404e_a4a9, 0x44c4_4c44_c444_443b},
+		{0xe8d4_a510_0000_0000, 0x0000_0000_0000_0000, 0x4444_4444_4444_444c},
+		{0x813f_3978_f894_0984, 0x4000_0000_0000_0000, 0xcccc_cccc_cccc_cccc},
+		{0x8f7e_32ce_7bea_5c6f, 0xe482_0023_a200_0000, 0xbba3_bc4c_c4cc_4ccc},
+		{0x9f4f_2726_179a_2245, 0x01d7_6242_2c94_6591, 0x4aa3_bb3a_a3ba_3bab},
+		{0xb0de_6538_8cc8_ada8, 0x3b25_a55f_4329_4bcc, 0x3ca3_3b33_b44b_43bc},
+		{0xc45d_1df9_4271_1d9a, 0x3ba5_d0bd_324f_8395, 0x44c4_4c34_c44b_44cb},
+		{0xda01_ee64_1a70_8de9, 0xe80e_6f48_20cc_9496, 0x33b3_3b34_3333_333c},
+		{0xf209_787b_b47d_6b84, 0xc067_8c5d_bd23_a49b, 0x4434_4444_4443_443b},
+		{0x865b_8692_5b9b_c5c2, 0x0b8a_2392_ba45_a9b3, 0xdbcc_bccc_b4cb_3bbb},
+		{0x952a_b45c_fa97_a0b2, 0xdd94_5a74_7bf2_6184, 0x3bc4_bb4a_b3ca_3cbc},
+		{0xa59b_c234_db39_8c25, 0x43fa_b983_7e69_9096, 0x3bb3_ac3a_b3bb_33ac},
+		{0xb7dc_bf53_54e9_bece, 0x0c11_ed6d_538a_eb30, 0x33b4_3b43_b34c_34dc},
+		{0xcc20_ce9b_d35c_78a5, 0x31ec_038d_f7b4_41f5, 0x34c4_4c43_c44b_44cb},
+		{0xe2a0_b5dc_971f_303a, 0x2e44_ae64_840f_d61e, 0x3333_3333_3333_333c},
+		{0xfb9b_7cd9_a4a7_443c, 0x1698_40ef_017d_a3b2, 0x4333_4444_3333_344c},
+		{0x8bab_8eef_b640_9c1a, 0x1ad0_89b6_c2f7_548f, 0xdcbd_cc3c_c4cc_4bcb},
+		{0x9b10_a4e5_e991_3128, 0xca7c_f2b4_191c_8327, 0x3ab3_cb3b_c3bb_4bbb},
+		{0xac28_20d9_623b_f429, 0x5463_45fa_9fbd_cd45, 0x3bb3_cc43_c43c_43cb},
+		{0xbf21_e440_03ac_dd2c, 0xe047_0a63_e6bd_56c4, 0x44b3_4a43_b44c_44bc},
+		{0xd433_179d_9c8c_b841, 0x5fa6_0692_a461_51ec, 0x43a3_3a33_a333_333c},
 	}
-
 	// const kPow10TableMax = 324
-
 	kPow5Table = [16]uint64{
-		0x8000000000000000,
-		0xa000000000000000,
-		0xc800000000000000,
-		0xfa00000000000000,
-		0x9c40000000000000,
-		0xc350000000000000,
-		0xf424000000000000,
-		0x9896800000000000,
-		0xbebc200000000000,
-		0xee6b280000000000,
-		0x9502f90000000000,
-		0xba43b74000000000,
-		0xe8d4a51000000000,
-		0x9184e72a00000000,
-		0xb5e620f480000000,
-		0xe35fa931a0000000,
+		0x8000_0000_0000_0000,
+		0xa000_0000_0000_0000,
+		0xc800_0000_0000_0000,
+		0xfa00_0000_0000_0000,
+		0x9c40_0000_0000_0000,
+		0xc350_0000_0000_0000,
+		0xf424_0000_0000_0000,
+		0x9896_8000_0000_0000,
+		0xbebc_2000_0000_0000,
+		0xee6b_2800_0000_0000,
+		0x9502_f900_0000_0000,
+		0xba43_b740_0000_0000,
+		0xe8d4_a510_0000_0000,
+		0x9184_e72a_0000_0000,
+		0xb5e6_20f4_8000_0000,
+		0xe35f_a931_a000_0000,
 	}
 	kDigitTable = [200]byte([]byte("00010203040506070809101112131415161718192021222324252627282930313233343536373839404142434445464748495051525354555657585960616263646566676869707172737475767778798081828384858687888990919293949596979899"))
 	Globals = []Function{
@@ -108,24 +106,24 @@ func b2i(b bool) uint64 {
 	return 0 // nock moment #1
 }
 
-func (b *bufPos) Get(i int) byte {
-	return b.buf[b.pos+i]
+func (p *bufPos) Get(i int) byte {
+	return p.buf[p.pos+i]
 }
 
-func (b *bufPos) Get0() byte {
-	return b.buf[b.pos]
+func (p *bufPos) Get0() byte {
+	return p.buf[p.pos]
 }
 
-func (b *bufPos) Set(i int, v byte) {
-	b.buf[b.pos+i] = v
+func (p *bufPos) Set(i int, v byte) {
+	p.buf[p.pos+i] = v
 }
 
-func (b *bufPos) Set0(v byte) {
-	b.buf[b.pos] = v
+func (p *bufPos) Set0(v byte) {
+	p.buf[p.pos] = v
 }
 
-func (b *bufPos) String() string {
-	return string(b.buf[:b.pos])
+func (p *bufPos) String() string {
+	return string(p.buf[:p.pos])
 }
 
 func global_ipairs(args Args) (r []Val, err error) {
@@ -175,7 +173,7 @@ func hasValidPrefix(path string) bool {
 
 func global_require(args Args) (r []Val, err error) {
 	name := args.GetString()
-	name = strings.ReplaceAll(name, "\\", "/")
+	name = strings.ReplaceAll(name, `\`, "/")
 
 	if !hasValidPrefix(name) {
 		return nil, errors.New("require path must start with a valid prefix: ./ or ../")
@@ -188,7 +186,7 @@ func global_require(args Args) (r []Val, err error) {
 	// combine filepath and name to get the new path
 	fp := args.Co.Filepath
 	path := filepath.Join(filepath.Dir(args.Co.Dbgpath), name)
-	path = strings.ReplaceAll(path, "\\", "/")
+	path = strings.ReplaceAll(path, `\`, "/")
 
 	// fmt.Println("REQUIRING", path)
 	if path == fp {
@@ -362,8 +360,8 @@ func printexp(buf *bufPos, v int) string {
 }
 
 func printunsignedrev(end *bufPos, num uint64) {
-	for num >= 10000 {
-		tail := num % 10000
+	for num >= 10_000 {
+		tail := num % 10_000
 		dt1, dt2 := tail/100*2, tail%100*2
 
 		end.Set(-4, kDigitTable[dt1])
@@ -371,7 +369,7 @@ func printunsignedrev(end *bufPos, num uint64) {
 		end.Set(-2, kDigitTable[dt2])
 		end.Set(-1, kDigitTable[dt2+1])
 
-		num /= 10000
+		num /= 10_000
 		end.pos -= 4
 	}
 
@@ -405,13 +403,13 @@ func schubfach(exponent int, c uint64) (uint64, int) {
 	// 9.1. Computing k and h
 	const (
 		Q = 20
-		C = 315652 // floor(2^Q * log10(2))
-		A = -131008 // floor(2^Q * log10(3/4))
-		C2 = 3483294 // floor(2^Q * log2(10))
+		C = 315_652 // floor(2^Q * log10(2))
+		A = -131_008 // floor(2^Q * log10(3/4))
+		C2 = 3_483_294 // floor(2^Q * log2(10))
 	)
 
 	// Extract c & q such that c*2^q == |v|
-	q := exponent - 1023 - 51
+	q := exponent - 1_023 - 51
 
 	if exponent != 0 { // normal numbers have implicit leading 1
 		c |= 1 << 52
@@ -424,9 +422,8 @@ func schubfach(exponent int, c uint64) (uint64, int) {
 	}
 
 	// 5. Rounding interval
-	irr := c == 1<<52 && q != -1074 // Qmin
+	irr := c == 1<<52 && q != -1_074 // Qmin
 	out := uint64(int(c & 1))
-
 	// 9.8.1. Boundaries for c
 	cbl := 4*c - 2 + b2i(irr)
 	cb := 4 * c
@@ -448,7 +445,6 @@ func schubfach(exponent int, c uint64) (uint64, int) {
 	gt := kPow10Table[gtoff>>4]
 	h := q + -k*C2>>Q + 1 // see (9) in 9.9
 	ghi, glo := mul192hi(gt[0], gt[1], kPow5Table[g15])
-
 	// Apply 1-bit scale + 3-bit offset; note, offset is intentionally applied without carry, numutils.py validates that this is sufficient
 	gterr := gt[2] >> (g15 * 4) & 15
 	gtscale := gterr >> 3
@@ -456,12 +452,10 @@ func schubfach(exponent int, c uint64) (uint64, int) {
 	ghi += glo >> 63 & gtscale
 	glo <<= gtscale
 	glo -= gterr&7 - 4
-
 	// 9.9. Boundaries for v
 	vbl := roundodd(ghi, glo, cbl<<h)
 	vb := roundodd(ghi, glo, cb<<h)
 	vbr := roundodd(ghi, glo, cbr<<h)
-
 	// Main algorithm; see figure 7 + figure 9
 	s := vb / 4
 	if s >= 10 {
@@ -497,13 +491,15 @@ func num2str2(exponent int, fraction uint64, buf *bufPos) string {
 	// fmt.Print("Schubfach: ", exponent, fraction, "\n")
 
 	s, k := schubfach(exponent, fraction)
-	dec := &bufPos{[48]byte{}, decend}
+	dec := &bufPos{
+		buf: {},
+		pos: decend,
+	}
 
 	printunsignedrev(dec, s)
 
 	declen := decend - dec.pos
 	dot := declen + k
-
 	// the limits are somewhat not arbitrary
 	if dot < -5 || dot > 21 {
 		// scientific format
@@ -560,7 +556,6 @@ func num2str2(exponent int, fraction uint64, buf *bufPos) string {
 
 		return string(buf.buf[:buf.pos+dot])
 	}
-
 	// dot in the middle
 	copy(buf.buf[buf.pos:][:dot], dec.buf[dec.pos:][:dot])
 	buf.Set(dot, '.')
@@ -602,7 +597,7 @@ func num2str(n float64) string {
 		return "-0"
 	}
 
-	s := num2str2(exponent, fraction, &bufPos{})
+	s := num2str2(exponent, fraction, {})
 
 	// sign bit
 	if sign {

@@ -56,7 +56,7 @@ func (p *Parser) parseGenericTypeList(withDefaultValues bool, openPosRef *lex.Po
 					}
 
 					node := AstGenericTypePack{
-						NodeLoc: &NodeLoc{nameLoc},
+						NodeLoc: {nameLoc},
 						Name: name,
 						DefaultValue: &typePack,
 					}
@@ -69,7 +69,7 @@ func (p *Parser) parseGenericTypeList(withDefaultValues bool, openPosRef *lex.Po
 					}
 
 					node := AstGenericTypePack{
-						NodeLoc: &NodeLoc{nameLoc},
+						NodeLoc: {nameLoc},
 						Name: name,
 						DefaultValue: nil,
 					}
@@ -85,7 +85,7 @@ func (p *Parser) parseGenericTypeList(withDefaultValues bool, openPosRef *lex.Po
 
 					defaultType := p.parseType()
 					node := AstGenericType{
-						NodeLoc: &NodeLoc{nameLoc},
+						NodeLoc: {nameLoc},
 						Name: name,
 						DefaultValue: &defaultType,
 					}
@@ -97,7 +97,7 @@ func (p *Parser) parseGenericTypeList(withDefaultValues bool, openPosRef *lex.Po
 					}
 
 					node := AstGenericType{
-						NodeLoc: &NodeLoc{nameLoc},
+						NodeLoc: {nameLoc},
 						Name: name,
 						DefaultValue: nil,
 					}
@@ -218,9 +218,9 @@ func (p *Parser) parseReturnType() AstTypePack {
 		var openPos, closePos *lex.Position
 
 		node := AstTypePackExplicit{
-			NodeLoc: &NodeLoc{typeLoc},
-			Types: AstTypeList{
-				Types: []AstType{type_},
+			NodeLoc: {typeLoc},
+			Types: {
+				Types: {type_},
 			},
 		}
 
@@ -267,8 +267,8 @@ func (p *Parser) parseReturnType() AstTypePack {
 			// unlike Luau, the group is kept when nothing follows it, so that the formatter can write its parentheses
 			if varargAnnotation == nil {
 				inner = AstTypeGroup{
-					NodeLoc: &NodeLoc{
-						lex.Location{
+					NodeLoc: {
+						{
 							Begin: begin.Location.Begin,
 							End: closeParen.End,
 						},
@@ -288,14 +288,14 @@ func (p *Parser) parseReturnType() AstTypePack {
 			}
 
 			node := AstTypePackExplicit{
-				NodeLoc: &NodeLoc{
-					lex.Location{
+				NodeLoc: {
+					{
 						Begin: begin.Location.Begin,
 						End: closeParen.End,
 					},
 				},
-				Types: AstTypeList{
-					Types: []AstType{returnType},
+				Types: {
+					Types: {returnType},
 					TailType: tailTypePtr,
 				},
 			}
@@ -319,13 +319,13 @@ func (p *Parser) parseReturnType() AstTypePack {
 		}
 
 		node := AstTypePackExplicit{
-			NodeLoc: &NodeLoc{
-				lex.Location{
+			NodeLoc: {
+				{
 					Begin: begin.Location.Begin,
 					End: closeParen.End,
 				},
 			},
-			Types: AstTypeList{
+			Types: {
 				Types: result,
 				TailType: tailPtr,
 			},
@@ -355,14 +355,14 @@ func (p *Parser) parseReturnType() AstTypePack {
 	tail := p.parseFunctionTypeTail(begin, nil, nil, result, resultNames, tailPtr)
 	tailLoc := tail.GetLocation()
 	node := AstTypePackExplicit{
-		NodeLoc: &NodeLoc{
-			lex.Location{
+		NodeLoc: {
+			{
 				Begin: begin.Location.Begin,
 				End: tailLoc.End,
 			},
 		},
-		Types: AstTypeList{
-			Types: []AstType{tail},
+		Types: {
+			Types: {tail},
 		},
 	}
 	openPos := begin.Location.Begin
@@ -374,7 +374,6 @@ func (p *Parser) parseReturnType() AstTypePack {
 			CloseParenthesesPosition: &closeParenPos,
 			CommaPositions: &cp,
 		}
-
 		// Override function type CST with return-type position info
 		p.cstNodes[cstKeyOf(tail)] = CstTypeFunction{
 			OpenArgsPosition: begin.Location.Begin,
@@ -402,7 +401,7 @@ func (p *Parser) parseTableIndexer(access string, accessLoc *lex.Location, begin
 	result := p.parseType()
 	resultLoc := result.GetLocation()
 	node := AstTableIndexer{
-		Location: lex.Location{
+		Location: {
 			Begin: begin.Location.Begin,
 			End: resultLoc.End,
 		},
@@ -412,7 +411,7 @@ func (p *Parser) parseTableIndexer(access string, accessLoc *lex.Location, begin
 		AccessLocation: accessLoc,
 	}
 
-	return parseTableIndexerResult{
+	return {
 		node: node,
 		indexerOpenPosition: begin.Location.Begin,
 		indexerClosePosition: indexerClosePos,
@@ -473,7 +472,7 @@ func (p *Parser) parseTableType() AstTypeTable {
 					style, depth := p.extractStringDetails()
 					sp := p.snapshot()
 					stringPos = &sp
-					cstStr = &CstExprConstantString{
+					cstStr = {
 						SourceString: p.token_string,
 						QuoteStyle: int(style),
 						BlockDepth: depth,
@@ -492,11 +491,11 @@ func (p *Parser) parseTableType() AstTypeTable {
 				type_ := p.parseType()
 
 				if typeLoc := type_.GetLocation(); chars != nil {
-					props = append(props, AstTableProp{
-						Name: lex.AstName{
+					props = append(props, {
+						Name: {
 							Value: *chars,
 						},
-						NodeLoc: &NodeLoc{begin.Location},
+						NodeLoc: {begin.Location},
 						Type: type_,
 						Access: access,
 						AccessLocation: accessLoc,
@@ -506,7 +505,7 @@ func (p *Parser) parseTableType() AstTypeTable {
 						closePos := indexerClosePos
 						openPos := begin.Location.Begin
 						sepPos := p.token_location.Begin
-						cstItems = append(cstItems, CstTypeTableItem{
+						cstItems = append(cstItems, {
 							Kind: "StringProperty",
 							IndexerOpenPosition: &openPos,
 							IndexerClosePosition: &closePos,
@@ -520,7 +519,7 @@ func (p *Parser) parseTableType() AstTypeTable {
 
 					_ = typeLoc
 				} else {
-					p.report(begin.Location, "String literal contains malformed escape sequence or \\0")
+					p.report(begin.Location, `String literal contains malformed escape sequence or \0`)
 				}
 			} else {
 				if indexer != nil {
@@ -536,7 +535,7 @@ func (p *Parser) parseTableType() AstTypeTable {
 						colonPos := idxRes.colonPosition
 						openPos := idxRes.indexerOpenPosition
 						sepPos := p.token_location.Begin
-						cstItems = append(cstItems, CstTypeTableItem{
+						cstItems = append(cstItems, {
 							Kind: "Indexer",
 							IndexerOpenPosition: &openPos,
 							IndexerClosePosition: &closePos,
@@ -554,14 +553,14 @@ func (p *Parser) parseTableType() AstTypeTable {
 			indexLocation := typeLoc
 
 			if DesugaredArrayTypeReferenceIsEmpty {
-				indexLocation = lex.Location{
+				indexLocation = {
 					Begin: start.Begin,
 					End: start.Begin,
 				}
 			}
 
 			index := AstTypeReference{
-				NodeLoc: &NodeLoc{indexLocation},
+				NodeLoc: {indexLocation},
 				HasParameterList: false,
 				Name: nameNumber,
 				NameLocation: indexLocation,
@@ -590,7 +589,7 @@ func (p *Parser) parseTableType() AstTypeTable {
 			typeLoc := type_.GetLocation()
 			_ = typeLoc
 
-			props = append(props, AstTableProp{
+			props = append(props, {
 				Name: nameOpt.Name,
 				NodeLoc: nameOpt.NodeLoc,
 				Type: type_,
@@ -600,7 +599,7 @@ func (p *Parser) parseTableType() AstTypeTable {
 
 			if p.storeCstData {
 				sepPos := p.token_location.Begin
-				cstItems = append(cstItems, CstTypeTableItem{
+				cstItems = append(cstItems, {
 					Kind: "Property",
 					ColonPosition: &colonPos,
 					Separator: p.tableSeparator(),
@@ -639,8 +638,8 @@ func (p *Parser) parseTableType() AstTypeTable {
 	}
 
 	node := AstTypeTable{
-		NodeLoc: &NodeLoc{
-			lex.Location{
+		NodeLoc: {
+			{
 				Begin: start.Begin,
 				End: endLoc.End,
 			},
@@ -717,8 +716,8 @@ func (p *Parser) parseFunctionType(allowPack bool) (AstType, AstTypePack) {
 		if allowPack {
 			cp := argCommaPos
 			node := AstTypePackExplicit{
-				NodeLoc: &NodeLoc{paramStart.Location},
-				Types: AstTypeList{
+				NodeLoc: {paramStart.Location},
+				Types: {
 					Types: params,
 				},
 			}
@@ -735,8 +734,8 @@ func (p *Parser) parseFunctionType(allowPack bool) (AstType, AstTypePack) {
 		}
 
 		return AstTypeGroup{
-			NodeLoc: &NodeLoc{
-				lex.Location{
+			NodeLoc: {
+				{
 					Begin: paramStart.Location.Begin,
 					End: closeArgs.End,
 				},
@@ -754,8 +753,8 @@ func (p *Parser) parseFunctionType(allowPack bool) (AstType, AstTypePack) {
 
 		cp := argCommaPos
 		node := AstTypePackExplicit{
-			NodeLoc: &NodeLoc{paramStart.Location},
-			Types: AstTypeList{
+			NodeLoc: {paramStart.Location},
+			Types: {
 				Types: params,
 				TailType: tailPtr,
 			},
@@ -804,13 +803,13 @@ func (p *Parser) parseFunctionTypeTail(begin lex.Lexeme, generics []AstGenericTy
 		p.report(p.snapshot(), "Return types in function type annotations are written after '->' instead of ':'")
 		p.nextLexeme()
 	} else if p.token_type != lex.SkinnyArrow && len(generics) == 0 && len(genericPacks) == 0 && len(params) == 0 {
-		p.report(lex.Location{
+		p.report({
 			Begin: begin.Location.Begin,
 			End: p.prev_location.End,
 		}, "Expected '->' after '()' when parsing function type; did you mean 'nil'?")
 
 		return AstTypeReference{
-			NodeLoc: &NodeLoc{begin.Location},
+			NodeLoc: {begin.Location},
 			HasParameterList: false,
 			Name: nameNil,
 			NameLocation: begin.Location,
@@ -823,15 +822,15 @@ func (p *Parser) parseFunctionTypeTail(begin lex.Lexeme, generics []AstGenericTy
 	retTypeLoc := returnType.GetLocation()
 
 	return AstTypeFunction{
-		NodeLoc: &NodeLoc{
-			lex.Location{
+		NodeLoc: {
+			{
 				Begin: begin.Location.Begin,
 				End: retTypeLoc.End,
 			},
 		},
 		Generics: generics,
 		GenericPacks: genericPacks,
-		ArgTypes: AstTypeList{
+		ArgTypes: {
 			Types: params,
 			TailType: varargAnnotation,
 		},
@@ -887,7 +886,7 @@ loop:
 			p.nextLexeme()
 
 			parts = append(parts, AstTypeOptional{
-				NodeLoc: &NodeLoc{loc},
+				NodeLoc: {loc},
 			})
 			optionalCount++
 			isUnion = true
@@ -927,7 +926,7 @@ loop:
 	}
 
 	if isUnion && isIntersection {
-		return p.reportTypeError(lex.Location{
+		return p.reportTypeError({
 			Begin: begin.Begin,
 			End: parts[len(parts)-1].GetLocation().End,
 		}, parts, "Mixing union and intersection types is not allowed; consider wrapping in parentheses.")
@@ -935,7 +934,7 @@ loop:
 
 	if len(parts) == 0 {
 		return AstTypeError{
-			NodeLoc: &NodeLoc{begin},
+			NodeLoc: {begin},
 			IsMissing: true,
 			MessageIndex: len(p.parseErrors) - 1,
 		}
@@ -948,7 +947,7 @@ loop:
 
 	if isUnion {
 		node := AstTypeUnion{
-			NodeLoc: &NodeLoc{loc},
+			NodeLoc: {loc},
 			Types: parts,
 			LeadingSymbol: leadingPosition != nil,
 		}
@@ -962,7 +961,7 @@ loop:
 	}
 
 	node := AstTypeIntersection{
-		NodeLoc: &NodeLoc{loc},
+		NodeLoc: {loc},
 		Types: parts,
 		LeadingSymbol: leadingPosition != nil,
 	}
@@ -1022,7 +1021,7 @@ func (p *Parser) parseSimpleType(allowPack bool) (AstType, AstTypePack) {
 		p.nextLexeme()
 
 		return AstTypeReference{
-			NodeLoc: &NodeLoc{start},
+			NodeLoc: {start},
 			HasParameterList: false,
 			Name: nameNil,
 			NameLocation: start,
@@ -1031,20 +1030,20 @@ func (p *Parser) parseSimpleType(allowPack bool) (AstType, AstTypePack) {
 		p.nextLexeme()
 
 		return AstTypeSingletonBool{
-			NodeLoc: &NodeLoc{start},
+			NodeLoc: {start},
 			Value: true,
 		}, nil
 	case lex.ReservedFalse:
 		p.nextLexeme()
 
 		return AstTypeSingletonBool{
-			NodeLoc: &NodeLoc{start},
+			NodeLoc: {start},
 			Value: false,
 		}, nil
 	case lex.RawString, lex.QuotedString:
 		if chars := p.parseCharArray(); chars != nil {
 			return AstTypeSingletonString{
-				NodeLoc: &NodeLoc{start},
+				NodeLoc: {start},
 				Value: *chars,
 			}, nil
 		}
@@ -1090,8 +1089,8 @@ func (p *Parser) parseSimpleType(allowPack bool) (AstType, AstTypePack) {
 			p.expectMatchAndConsume(')', typeofBegin.Type, typeofBegin.Location.Begin, nil)
 
 			node := AstTypeTypeof{
-				NodeLoc: &NodeLoc{
-					lex.Location{
+				NodeLoc: {
+					{
 						Begin: start.Begin,
 						End: endLoc.End,
 					},
@@ -1127,8 +1126,8 @@ func (p *Parser) parseSimpleType(allowPack bool) (AstType, AstTypePack) {
 		}
 
 		node := AstTypeReference{
-			NodeLoc: &NodeLoc{
-				lex.Location{
+			NodeLoc: {
+				{
 					Begin: start.Begin,
 					End: p.prev_location.End,
 				},
@@ -1157,16 +1156,15 @@ func (p *Parser) parseSimpleType(allowPack bool) (AstType, AstTypePack) {
 		p.nextLexeme()
 		return p.reportTypeError(start, nil, "Using 'function' as a type annotation is not supported, consider replacing with a function type annotation e.g. '(...any) -> ...any'"), nil
 	}
-
 	// the error covers the gap since the previous token, where the type was expected, and the token found instead. The node only covers the gap.
-	p.report(lex.Location{
+	p.report({
 		Begin: p.prev_location.End,
 		End: start.End,
 	}, fmt.Sprintf("Expected type, got %s", p.get_lexeme().String()))
 
 	return AstTypeError{
-		NodeLoc: &NodeLoc{
-			lex.Location{
+		NodeLoc: {
+			{
 				Begin: p.prev_location.End,
 				End: start.Begin,
 			},
@@ -1188,8 +1186,8 @@ func (p *Parser) parseTypePack() AstTypePackVariadicOrGeneric {
 		varLoc := varTy.GetLocation()
 
 		return AstTypePackVariadic{
-			NodeLoc: &NodeLoc{
-				lex.Location{
+			NodeLoc: {
+				{
 					Begin: start.Begin,
 					End: varLoc.End,
 				},
@@ -1203,8 +1201,8 @@ func (p *Parser) parseTypePack() AstTypePackVariadicOrGeneric {
 		p.nextLexeme() // consume ...
 
 		node := AstTypePackGeneric{
-			NodeLoc: &NodeLoc{
-				lex.Location{
+			NodeLoc: {
+				{
 					Begin: name.Location.Begin,
 					End: p.prev_location.End,
 				},
@@ -1237,7 +1235,7 @@ func (p *Parser) parseTypeParams(openingPosRef *lex.Position, commaPosRef *[]lex
 			if p.shouldParseTypePack() {
 				pack := p.parseTypePack()
 				typePack := AstTypePack(pack)
-				params = append(params, AstTypeOrPack{
+				params = append(params, {
 					Pack: &typePack,
 				})
 			} else if p.token_type == '(' {
@@ -1247,21 +1245,21 @@ func (p *Parser) parseTypeParams(openingPosRef *lex.Position, commaPosRef *[]lex
 					if explicit, ok := typePack.(AstTypePackExplicit); ok && len(explicit.Types.Types) == 1 && explicit.Types.TailType == nil && (p.token_type == '|' || p.token_type == '?' || p.token_type == '&') {
 						parenTy := explicit.Types.Types[0]
 						inner := AstTypeGroup{
-							NodeLoc: &NodeLoc{parenTy.GetLocation()},
+							NodeLoc: {parenTy.GetLocation()},
 							Type: parenTy,
 						}
 						t2 := p.parseTypeSuffix(inner, beginParen)
-						params = append(params, AstTypeOrPack{
+						params = append(params, {
 							Type: &t2,
 						})
 					} else {
-						params = append(params, AstTypeOrPack{
+						params = append(params, {
 							Pack: &typePack,
 						})
 					}
 				} else {
 					t2 := p.parseTypeSuffix(type_, beginParen)
-					params = append(params, AstTypeOrPack{
+					params = append(params, {
 						Type: &t2,
 					})
 				}
@@ -1269,7 +1267,7 @@ func (p *Parser) parseTypeParams(openingPosRef *lex.Position, commaPosRef *[]lex
 				break
 			} else {
 				t := p.parseType()
-				params = append(params, AstTypeOrPack{
+				params = append(params, {
 					Type: &t,
 				})
 			}
@@ -1342,8 +1340,8 @@ func (p *Parser) parseVariadicArgumentTypePack() AstTypePackVariadicOrGeneric {
 		p.nextLexeme() // consume ...
 
 		node := AstTypePackGeneric{
-			NodeLoc: &NodeLoc{
-				lex.Location{
+			NodeLoc: {
+				{
 					Begin: name.Location.Begin,
 					End: p.prev_location.End,
 				},
@@ -1362,7 +1360,7 @@ func (p *Parser) parseVariadicArgumentTypePack() AstTypePackVariadicOrGeneric {
 	varLoc := varTy.GetLocation()
 
 	return AstTypePackVariadic{
-		NodeLoc: &NodeLoc{varLoc},
+		NodeLoc: {varLoc},
 		VariadicType: varTy,
 	}
 }

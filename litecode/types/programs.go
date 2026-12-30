@@ -13,15 +13,15 @@ type (
 
 	// ProgramArgs represents the arguments passed to a program.
 	ProgramArgs interface {
-		Type() ProgramType
 		Encode() []byte
+		Type() ProgramType
 	}
 
 	// ProgramRets represents the response returned from a program.
 	ProgramRets interface {
+		Encode() []byte
 		// Equal(ProgramRets) error
 		Type() ProgramType
-		Encode() []byte
 	}
 )
 
@@ -34,37 +34,35 @@ const (
 )
 
 // type EncodedArgs[T ProgramArgs] struct {
-// 	Args    T
-// 	Encoded []byte
+// Args    T
+// Encoded []byte
 // }
 
 // func DecodeArgs[T ProgramArgs](encoded []byte) (args EncodedArgs[T], err error) {
-// 	var rargs T
-// 	if err = json.Unmarshal(encoded, &rargs); err != nil {
-// 		return
-// 	}
-
-// 	return EncodedArgs[T]{rargs, encoded}, nil
+// var rargs T
+// if err = json.Unmarshal(encoded, &rargs); err != nil {
+// return
 // }
 
+// return EncodedArgs[T]{rargs, encoded}, nil
+// }
 func DecodeArgs[T ProgramArgs](encoded []byte) (args T, err error) {
 	return args, json.Unmarshal(encoded, &args)
 }
 
 // type EncodedRets[T ProgramRets] struct {
-// 	Rets    T
-// 	Encoded []byte
+// Rets    T
+// Encoded []byte
 // }
 
 // func DecodeRets[T ProgramRets](encoded []byte) (rets EncodedRets[T], err error) {
-// 	var rrets T
-// 	if err = json.Unmarshal(encoded, &rrets); err != nil {
-// 		return
-// 	}
-
-// 	return EncodedRets[T]{rrets, encoded}, nil
+// var rrets T
+// if err = json.Unmarshal(encoded, &rrets); err != nil {
+// return
 // }
 
+// return EncodedRets[T]{rrets, encoded}, nil
+// }
 func DecodeRets[T ProgramRets](encoded []byte) (args T, err error) {
 	return args, json.Unmarshal(encoded, &args)
 }

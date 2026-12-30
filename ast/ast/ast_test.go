@@ -27,26 +27,83 @@ const (
 
 // Numbers in AST will never be negative (they'll be a positive number with a unary minus operator)
 var numberTests = []NumberTest{
-	{0, "0"},
-	{math.Copysign(0, -1), "-0"}, // luau does have support for -0 but it's equal (==) to 0 (unless stringified or written in a buffer)
-	{1, "1"},
-	{1 / float64(3), "0.3333333333333333"},
-	{1 / float64(7), "0.14285714285714285"},
-	{4e7, "4e7"},
-	{4e99, "4e99"},
-	{0.1 + 0.2, "0.3"},
-	{0.5, "0.5"},
-	{1e308, "1e308"},
-	{1e-308, "1e-308"},
-	{3e-308, "3e-308"},
-	{5e-324, "5e-324"},
-	{3e-324, "5e-324"}, // precision
-	{2e-324, "0"},
+	{
+		In: 0,
+		Out: "0",
+	},
+	{
+		In: math.Copysign(0, -1),
+		Out: "-0",
+	}, // luau does have support for -0 but it's equal (==) to 0 (unless stringified or written in a buffer)
+	{
+		In: 1,
+		Out: "1",
+	},
+	{
+		In: 1 / float64(3),
+		Out: "0.3333333333333333",
+	},
+	{
+		In: 1 / float64(7),
+		Out: "0.14285714285714285",
+	},
+	{
+		In: 4e7,
+		Out: "4e7",
+	},
+	{
+		In: 4e99,
+		Out: "4e99",
+	},
+	{
+		In: 0.1 + 0.2,
+		Out: "0.3",
+	},
+	{
+		In: 0.5,
+		Out: "0.5",
+	},
+	{
+		In: 1e308,
+		Out: "1e308",
+	},
+	{
+		In: 1e-308,
+		Out: "1e-308",
+	},
+	{
+		In: 3e-308,
+		Out: "3e-308",
+	},
+	{
+		In: 5e-324,
+		Out: "5e-324",
+	},
+	{
+		In: 3e-324,
+		Out: "5e-324",
+	}, // precision
+	{
+		In: 2e-324,
+		Out: "0",
+	},
 	// {1<<20, "1048576"},
-	{math.Inf(1), "math.huge"},
-	{math.Inf(-1), "-math.huge"},
-	{600851475143, "600851475143"},
-	{6008514751430, "6.00851475143e12"},
+	{
+		In: math.Inf(1),
+		Out: "math.huge",
+	},
+	{
+		In: math.Inf(-1),
+		Out: "-math.huge",
+	},
+	{
+		In: 600_851_475_143,
+		Out: "600851475143",
+	},
+	{
+		In: 6_008_514_751_430,
+		Out: "6.00851475143e12",
+	},
 }
 
 func TestNumberToSource(t *testing.T) {
@@ -73,7 +130,7 @@ func decodeFile(t *testing.T, path string) (AST, bool) {
 	if _, ok := errors.AsType[*json.SyntaxError](err); ok {
 		// luau-ast leaves out the commas around the types of an explicit type instantiation
 		t.Logf("skipping %s, luau-ast wrote invalid JSON: %v", path, err)
-		return AST{}, false
+		return {}, false
 	}
 
 	if err != nil {
@@ -190,13 +247,13 @@ func sourceFiles(t *testing.T, dir string) {
 
 		// yk the deal, this one takes forever
 		// if name == "abomination" {
-		// 	continue
+		// continue
 		// }
 		t.Log(" -- Testing", name, "--")
 
 		filename := fmt.Sprintf("../%s/%s", dir, name)
-		content, err := os.ReadFile(filename + Ext)
 
+		content, err := os.ReadFile(filename + Ext)
 		if err != nil {
 			t.Fatal("error reading test file:", err)
 		}

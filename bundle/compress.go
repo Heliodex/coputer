@@ -32,7 +32,10 @@ func compress(n string, f []byte) (cf File, err error) {
 		return
 	}
 
-	return File{n, b.Bytes()[gzheaderLen:]}, nil // remove the header
+	return {
+		path: n,
+		data: b.Bytes()[gzheaderLen:],
+	}, nil // remove the header
 }
 
 // bundleFile compresses the file at p, naming it by its slash-separated path relative to root.
@@ -63,12 +66,15 @@ func decompress(c []byte, limit int64) (f File, err error) {
 	}
 
 	if int64(len(b)) > limit {
-		return File{}, errors.New("decompressed files are too large")
+		return {}, errors.New("decompressed files are too large")
 	}
 
 	if err = r.Close(); err != nil {
 		return
 	}
 
-	return File{r.Name, b}, nil
+	return {
+		path: r.Name,
+		data: b,
+	}, nil
 }

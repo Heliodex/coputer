@@ -180,7 +180,7 @@ func TestRunPaths(t *testing.T) {
 	dir := t.TempDir()
 	path := writeTestFile(t, dir, "a.luau", "local x=1\n", 0o644)
 
-	if err := run([]string{path}, true); err != nil {
+	if err := run({path}, true); err != nil {
 		t.Fatal("error formatting a file in place:", err)
 	}
 
@@ -188,7 +188,7 @@ func TestRunPaths(t *testing.T) {
 		t.Errorf("unexpected formatted file, expected %q, got %q", want, got)
 	}
 
-	if err := run([]string{"a.luau", "b.luau"}, true); err == nil {
+	if err := run({"a.luau", "b.luau"}, true); err == nil {
 		t.Error("expected an error for more than one path")
 	}
 
@@ -196,7 +196,7 @@ func TestRunPaths(t *testing.T) {
 		t.Error("expected an error for -w without a path")
 	}
 
-	if err := run([]string{dir}, false); err == nil {
+	if err := run({dir}, false); err == nil {
 		t.Error("expected an error for printing a directory")
 	}
 }

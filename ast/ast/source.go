@@ -27,7 +27,6 @@ var (
 		'\v': `\v`,
 		// idk about \z
 	}
-
 	// jsonEscapes gives the characters of the JSON escapes that aren't the character after the backslash.
 	jsonEscapes = map[byte]byte{'b': '\b', 'f': '\f', 'n': '\n', 'r': '\r', 't': '\t'}
 )
@@ -221,9 +220,9 @@ func escapeString(str, special string) string {
 				b.WriteString(esc)
 			} else if i+1 < len(str) && '0' <= str[i+1] && str[i+1] <= '9' {
 				// all three digits are needed, so that the digit after them isn't taken as part of the escape
-				fmt.Fprintf(&b, "\\%03d", c)
+				fmt.Fprintf(&b, `\%03d`, c)
 			} else {
-				fmt.Fprintf(&b, "\\%d", c)
+				fmt.Fprintf(&b, `\%d`, c)
 			}
 		case c == '\\' || strings.IndexByte(special, c) >= 0:
 			b.WriteByte('\\')
@@ -261,9 +260,9 @@ func StringToSource(str string) string {
 	}
 
 	// prefer double quotes, unless they would need more escapes
-	quote := "\""
+	quote := `"`
 
-	if strings.Count(str, "\"") > strings.Count(str, "'") {
+	if strings.Count(str, `"`) > strings.Count(str, "'") {
 		quote = "'"
 	}
 

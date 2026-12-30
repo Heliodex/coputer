@@ -53,62 +53,82 @@ func checkSources(t *testing.T, cases []sourceCase) {
 
 // TestSourceKeepsMeaning checks the parts of a program that a careless conversion loses or breaks.
 func TestSourceKeepsMeaning(t *testing.T) {
-	checkSources(t, []sourceCase{
+	checkSources(t, {
 		{
-			"declared types",
-			"const x: number = 1\nlocal function f(a: b.C, ...: string): ...any\n\treturn a\nend",
-			"const x: number = 1\nlocal function f(a: b.C, ...: string): ...any\n\treturn a\nend",
-		},
-		{"an exported type", `export type T<U> = A & (B | U)`, `export type T<U> = A & (B | U)`},
-		{
-			"type table keys",
-			`type T = { ["a b"]: number, ["end"]: string, c: any }`,
-			`type T = { ["a b"]: number, ["end"]: string, c: any }`,
+			name: "declared types",
+			src: "const x: number = 1\nlocal function f(a: b.C, ...: string): ...any\n\treturn a\nend",
+			want: "const x: number = 1\nlocal function f(a: b.C, ...: string): ...any\n\treturn a\nend",
 		},
 		{
-			"an attribute on an anonymous function",
-			"local f = @native function()\n\treturn 1\nend",
-			"local f = @native function()\n\treturn 1\nend",
+			name: "an exported type",
+			src: "export type T<U> = A & (B | U)",
+			want: "export type T<U> = A & (B | U)",
 		},
 		{
-			"a condition with a local",
-			"if local x = f() then\n\tg(if const y = x then y else 1)\nend",
-			"if local x = f() then\n\tg(if const y = x then y else 1)\nend",
+			name: "type table keys",
+			src: `type T = { ["a b"]: number, ["end"]: string, c: any }`,
+			want: `type T = { ["a b"]: number, ["end"]: string, c: any }`,
 		},
 		{
-			"a nested elseif",
-			"do\n\tif a then\n\t\tb()\n\telse\n\t\tif c then\n\t\t\td()\n\t\tend\n\tend\nend",
-			"do\n\tif a then\n\t\tb()\n\telseif c then\n\t\td()\n\tend\nend",
+			name: "an attribute on an anonymous function",
+			src: "local f = @native function()\n\treturn 1\nend",
+			want: "local f = @native function()\n\treturn 1\nend",
 		},
 		{
-			"an else with a comment",
-			"if a then\n\tb()\nelse\n\t-- why\n\tif c then\n\t\td()\n\tend\nend",
-			"if a then\n\tb()\nelse\n\t-- why\n\tif c then\n\t\td()\n\tend\nend",
+			name: "a condition with a local",
+			src: "if local x = f() then\n\tg(if const y = x then y else 1)\nend",
+			want: "if local x = f() then\n\tg(if const y = x then y else 1)\nend",
 		},
 		{
-			"statements starting with parentheses",
-			"local x = f;\n(g or h)()\ndo\n\t-- why\n\t(g or h)()\nend",
-			"local x = f\n;(g or h)()\ndo\n\t-- why\n\t(g or h)()\nend",
+			name: "a nested elseif",
+			src: "do\n\tif a then\n\t\tb()\n\telse\n\t\tif c then\n\t\t\td()\n\t\tend\n\tend\nend",
+			want: "do\n\tif a then\n\t\tb()\n\telseif c then\n\t\td()\n\tend\nend",
 		},
-		{"comments at the edges", "-- first\nf()\n-- last", "-- first\nf()\n-- last"},
+		{
+			name: "an else with a comment",
+			src: "if a then\n\tb()\nelse\n\t-- why\n\tif c then\n\t\td()\n\tend\nend",
+			want: "if a then\n\tb()\nelse\n\t-- why\n\tif c then\n\t\td()\n\tend\nend",
+		},
+		{
+			name: "statements starting with parentheses",
+			src: "local x = f;\n(g or h)()\ndo\n\t-- why\n\t(g or h)()\nend",
+			want: "local x = f\n;(g or h)()\ndo\n\t-- why\n\t(g or h)()\nend",
+		},
+		{
+			name: "comments at the edges",
+			src: "-- first\nf()\n-- last",
+			want: "-- first\nf()\n-- last",
+		},
 	})
 }
 
 // TestSourceStrings checks that strings keep their value through luau-ast's JSON and back to source.
 func TestSourceStrings(t *testing.T) {
-	checkSources(t, []sourceCase{
-		{"escapes", `local x = "a\tb\n\\n\"\0\0001\127\255é"`, `local x = 'a\tb\n\\n"\0\0001\127\255é'`},
-		{"a backslash before a u", `local x = "\\u0041"`, `local x = "\\u0041"`},
+	checkSources(t, {
 		{
-			"a multi-line string starting with a newline and ending in a bracket",
-			"local x = \"\\na]\"",
-			"local x = [=[\n\na]]=]",
+			name: "escapes",
+			src: `local x = "a\tb\n\\n\"\0\0001\127\255é"`,
+			want: `local x = 'a\tb\n\\n"\0\0001\127\255é'`,
 		},
 		{
-			"an interpolated string",
-			"local x = `a\\n\\{\\`{ {1} }\\0011`",
-			"local x = `a\\n\\{\\`{ { 1 }}\\0011`",
+			name: "a backslash before a u",
+			src: `local x = "\\u0041"`,
+			want: `local x = "\\u0041"`,
 		},
-		{"a string type", `type T = "a\nb"`, "type T = [[a\nb]]"},
+		{
+			name: "a multi-line string starting with a newline and ending in a bracket",
+			src: `local x = "\na]"`,
+			want: "local x = [=[\n\na]]=]",
+		},
+		{
+			name: "an interpolated string",
+			src: "local x = `a\\n\\{\\`{ {1} }\\0011`",
+			want: "local x = `a\\n\\{\\`{ { 1 }}\\0011`",
+		},
+		{
+			name: "a string type",
+			src: `type T = "a\nb"`,
+			want: "type T = [[a\nb]]",
+		},
 	})
 }

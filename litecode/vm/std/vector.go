@@ -9,7 +9,7 @@ import (
 
 const wide4 = false
 
-var Libvector = NewLib([]Function{
+var Libvector = NewLib({
 	MakeFn("create", vector_create),
 	MakeFn("magnitude", vector_magnitude),
 	MakeFn("normalize", vector_normalize),
@@ -23,9 +23,9 @@ var Libvector = NewLib([]Function{
 	MakeFn("clamp", vector_clamp),
 	MakeFn("max", vector_max),
 	MakeFn("min", vector_min),
-}, map[string]Val{
-	"one": VecVal(Vector{1, 1, 1, 0}), // 3-wide otherwise it breaks
-	"zero": VecVal(Vector{0, 0, 0, 0}),
+}, {
+	"one": VecVal({1, 1, 1, 0}), // 3-wide otherwise it breaks
+	"zero": VecVal({0, 0, 0, 0}),
 })
 
 func clamp(v, minv, maxv float32) float32 {
@@ -41,7 +41,7 @@ func clamp(v, minv, maxv float32) float32 {
 }
 
 func cross(a, b Vector) Vector {
-	return Vector{a[1]*b[2] - a[2]*b[1], a[2]*b[0] - a[0]*b[2], a[0]*b[1] - a[1]*b[0]}
+	return {a[1]*b[2] - a[2]*b[1], a[2]*b[0] - a[0]*b[2], a[0]*b[1] - a[1]*b[0]}
 }
 
 func dot(a, b Vector) float32 {
@@ -82,12 +82,12 @@ func sign(v float32) float32 {
 func vector_abs(args Args) (r []Val, err error) {
 	v := args.GetVector()
 
-	return args.Rets(VecVal(Vector{f32Abs(v[0]), f32Abs(v[1]), f32Abs(v[2]), f32Abs(v[3])})), nil
+	return args.Rets(VecVal({f32Abs(v[0]), f32Abs(v[1]), f32Abs(v[2]), f32Abs(v[3])})), nil
 }
 
 func vector_angle(args Args) (r []Val, err error) {
 	a, b := args.GetVector(), args.GetVector()
-	axis := args.GetVector(Vector{})
+	axis := args.GetVector({})
 
 	return args.Rets(Num(angle(a, b, axis))), nil
 }
@@ -95,7 +95,7 @@ func vector_angle(args Args) (r []Val, err error) {
 func vector_ceil(args Args) (r []Val, err error) {
 	v := args.GetVector()
 
-	return args.Rets(VecVal(Vector{f32Ceil(v[0]), f32Ceil(v[1]), f32Ceil(v[2]), f32Ceil(v[3])})), nil
+	return args.Rets(VecVal({f32Ceil(v[0]), f32Ceil(v[1]), f32Ceil(v[2]), f32Ceil(v[3])})), nil
 }
 
 func vector_clamp(args Args) (r []Val, err error) {
@@ -108,7 +108,7 @@ func vector_clamp(args Args) (r []Val, err error) {
 		}
 	}
 
-	return args.Rets(VecVal(Vector{
+	return args.Rets(VecVal({
 		clamp(v[0], vmin[0], vmax[0]),
 		clamp(v[1], vmin[1], vmax[1]),
 		clamp(v[2], vmin[2], vmax[2]),
@@ -127,7 +127,7 @@ func vector_create(args Args) (r []Val, err error) {
 		w = float32(args.GetNumber())
 	}
 
-	return args.Rets(VecVal(Vector{x, y, z, w})), nil
+	return args.Rets(VecVal({x, y, z, w})), nil
 }
 
 func vector_cross(args Args) (r []Val, err error) {
@@ -145,7 +145,7 @@ func vector_dot(args Args) (r []Val, err error) {
 func vector_floor(args Args) (r []Val, err error) {
 	v := args.GetVector()
 
-	return args.Rets(VecVal(Vector{f32Floor(v[0]), f32Floor(v[1]), f32Floor(v[2]), f32Floor(v[3])})), nil
+	return args.Rets(VecVal({f32Floor(v[0]), f32Floor(v[1]), f32Floor(v[2]), f32Floor(v[3])})), nil
 }
 
 func vector_magnitude(args Args) (r []Val, err error) {
@@ -190,11 +190,11 @@ func vector_normalize(args Args) (r []Val, err error) {
 	v := args.GetVector()
 	invSqrt := 1 / mag(v)
 
-	return args.Rets(VecVal(Vector{v[0] * invSqrt, v[1] * invSqrt, v[2] * invSqrt, v[3] * invSqrt})), nil
+	return args.Rets(VecVal({v[0] * invSqrt, v[1] * invSqrt, v[2] * invSqrt, v[3] * invSqrt})), nil
 }
 
 func vector_sign(args Args) (r []Val, err error) {
 	v := args.GetVector()
 
-	return args.Rets(VecVal(Vector{sign(v[0]), sign(v[1]), sign(v[2]), sign(v[3])})), nil
+	return args.Rets(VecVal({sign(v[0]), sign(v[1]), sign(v[2]), sign(v[3])})), nil
 }

@@ -4,8 +4,6 @@ import (
 	"os"
 	"strings"
 	"testing"
-
-	"github.com/Heliodex/coputer/ast/lex"
 )
 
 // TestSourceComments checks that comments are rendered near their original positions: leading comments stay above the statement they precede, trailing comments stay on the same line, and comments inside a block stay inside it.
@@ -15,7 +13,7 @@ func TestSourceComments(t *testing.T) {
 		src string = "-- leading comment\n" + "local x = 1 -- trailing comment\n" + "--[[ block comment ]]\n" + "local function f()\n" + "\t-- inner comment\n" + "\treturn x -- return comment\n" + "end\n" + "do\n" + "\t--[[ multi\n" + "\tline ]]\n" + "end\n"
 	)
 
-	ok, res := Parse(src, Options{})
+	ok, res := Parse(src, {})
 	if !ok {
 		t.Fatal("error parsing source:", res.Errors)
 	}
@@ -29,7 +27,7 @@ func TestSourceComments(t *testing.T) {
 func TestSourceCommentsOption(t *testing.T) {
 	const src string = "-- comment\nlocal x = 1\n"
 
-	_, res := Parse(src, Options{})
+	_, res := Parse(src, {})
 	if len(res.CommentLocations) != 0 {
 		t.Errorf("expected no comment locations without CaptureComments, got %d", len(res.CommentLocations))
 	}
@@ -38,7 +36,7 @@ func TestSourceCommentsOption(t *testing.T) {
 		t.Errorf("expected Source() to include comments without CaptureComments")
 	}
 
-	_, res = Parse(src, Options{
+	_, res = Parse(src, {
 		CaptureComments: true,
 	})
 
@@ -54,8 +52,8 @@ func TestSourceCommentsOption(t *testing.T) {
 // TestSourceDeclareNodes checks Source() for declaration nodes, which are part of the AST but aren't produced by this parser.
 func TestSourceDeclareNodes(t *testing.T) {
 	ref := func(name string) AstTypeReference {
-		return AstTypeReference{
-			NodeLoc: &NodeLoc{},
+		return {
+			NodeLoc: {},
 			Name: name,
 		}
 	}
@@ -67,31 +65,31 @@ func TestSourceDeclareNodes(t *testing.T) {
 		const expected string = "declare function foo<T>(a: number, ...: string): (string, number)"
 
 		node := AstStatDeclareFunction{
-			NodeLoc: &NodeLoc{},
+			NodeLoc: {},
 			Name: "foo",
-			Generics: []AstGenericType{
+			Generics: {
 				{
-					NodeLoc: &NodeLoc{},
+					NodeLoc: {},
 					Name: "T",
 				},
 			},
-			Params: AstTypeList{
-				Types: []AstType{ref("number")},
+			Params: {
+				Types: {ref("number")},
 				TailType: pack(AstTypePackVariadic{
-					NodeLoc: &NodeLoc{},
+					NodeLoc: {},
 					VariadicType: ref("string"),
 				}),
 			},
-			ParamNames: []AstArgumentName{
+			ParamNames: {
 				{
 					Name: "a",
 				},
 			},
 			Vararg: true,
 			RetTypes: AstTypePackExplicit{
-				NodeLoc: &NodeLoc{},
-				Types: AstTypeList{
-					Types: []AstType{ref("string"), ref("number")},
+				NodeLoc: {},
+				Types: {
+					Types: {ref("string"), ref("number")},
 				},
 			},
 		}
@@ -105,41 +103,41 @@ func TestSourceDeclareNodes(t *testing.T) {
 
 		super := "Bar"
 		node := AstStatDeclareExternType{
-			NodeLoc: &NodeLoc{},
+			NodeLoc: {},
 			Name: "Foo",
 			SuperName: &super,
-			Props: []AstDeclaredExternTypeProperty{
+			Props: {
 				{
-					Name: lex.AstName{
+					Name: {
 						Value: "prop",
 					},
 					Ty: ref("number"),
 				},
 				{
-					Name: lex.AstName{
+					Name: {
 						Value: "method",
 					},
 					IsMethod: true,
 					Ty: AstTypeFunction{
-						NodeLoc: &NodeLoc{},
-						ArgTypes: AstTypeList{
-							Types: []AstType{ref("number")},
+						NodeLoc: {},
+						ArgTypes: {
+							Types: {ref("number")},
 						},
-						ArgNames: []*AstArgumentName{
+						ArgNames: {
 							{
 								Name: "foo",
 							},
 						},
 						ReturnTypes: AstTypePackExplicit{
-							NodeLoc: &NodeLoc{},
-							Types: AstTypeList{
-								Types: []AstType{ref("string")},
+							NodeLoc: {},
+							Types: {
+								Types: {ref("string")},
 							},
 						},
 					},
 				},
 			},
-			Indexer: &AstTableIndexer{
+			Indexer: {
 				IndexType: ref("string"),
 				ResultType: ref("number"),
 				Access: "ReadWrite",
@@ -154,7 +152,7 @@ func TestSourceDeclareNodes(t *testing.T) {
 		const expected string = "declare x: number"
 
 		node := AstStatDeclareGlobal{
-			NodeLoc: &NodeLoc{},
+			NodeLoc: {},
 			Name: "x",
 			Type: ref("number"),
 		}
@@ -168,10 +166,10 @@ func TestSourceDeclareNodes(t *testing.T) {
 
 		name := "deprecated"
 		node := AstAttr{
-			NodeLoc: &NodeLoc{},
-			Args: []AstExpr{
+			NodeLoc: {},
+			Args: {
 				AstExprConstantString{
-					NodeLoc: &NodeLoc{},
+					NodeLoc: {},
 					Value: "use",
 				},
 			},
@@ -238,7 +236,7 @@ func TestSourceDirectiveSorting(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			ok, res := Parse(tc.src, Options{})
+			ok, res := Parse(tc.src, {})
 			if !ok {
 				t.Fatal("error parsing source:", res.Errors)
 			}
@@ -248,7 +246,7 @@ func TestSourceDirectiveSorting(t *testing.T) {
 				t.Errorf("unexpected source:\n-- Expected\n%s\n-- Got\n%s\n", tc.want, got)
 			}
 
-			ok, res2 := Parse(got, Options{})
+			ok, res2 := Parse(got, {})
 			if !ok {
 				t.Fatal("error parsing generated source:", res2.Errors)
 			}
@@ -304,7 +302,7 @@ func TestSourceEmptyDoBlocks(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			ok, res := Parse(tc.src, Options{})
+			ok, res := Parse(tc.src, {})
 			if !ok {
 				t.Fatal("error parsing source:", res.Errors)
 			}
@@ -318,7 +316,7 @@ func TestSourceEmptyDoBlocks(t *testing.T) {
 				return
 			}
 
-			ok, res2 := Parse(got, Options{})
+			ok, res2 := Parse(got, {})
 			if !ok {
 				t.Fatal("error parsing generated source:", res2.Errors)
 			}
@@ -381,7 +379,7 @@ end
 `
 	)
 
-	ok, res := Parse(src, Options{})
+	ok, res := Parse(src, {})
 	if !ok {
 		t.Fatal("error parsing source:", res.Errors)
 	}
@@ -435,7 +433,7 @@ func TestSourceFunctionSpacing(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			ok, res := Parse(tc.src, Options{})
+			ok, res := Parse(tc.src, {})
 			if !ok {
 				t.Fatal("error parsing source:", res.Errors)
 			}
@@ -445,7 +443,7 @@ func TestSourceFunctionSpacing(t *testing.T) {
 				t.Errorf("unexpected source:\n-- Expected\n%s\n-- Got\n%s\n", tc.want, got)
 			}
 
-			ok, res2 := Parse(got, Options{})
+			ok, res2 := Parse(got, {})
 			if !ok {
 				t.Fatal("error parsing generated source:", res2.Errors)
 			}
@@ -474,8 +472,8 @@ func TestSourceMethodCalls(t *testing.T) {
 		},
 		{
 			name: "sugar is preserved for a single string argument",
-			src: "x.func(x, \"str\")",
-			want: "x:func \"str\"",
+			src: `x.func(x, "str")`,
+			want: `x:func "str"`,
 		},
 		{
 			name: "sugar is preserved for a single table argument",
@@ -541,7 +539,7 @@ func TestSourceMethodCalls(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			ok, res := Parse(tc.src, Options{})
+			ok, res := Parse(tc.src, {})
 			if !ok {
 				t.Fatal("error parsing source:", res.Errors)
 			}
@@ -551,7 +549,7 @@ func TestSourceMethodCalls(t *testing.T) {
 				t.Errorf("unexpected source:\n-- Expected\n%s\n-- Got\n%s\n", tc.want, got)
 			}
 
-			ok, res2 := Parse(got, Options{})
+			ok, res2 := Parse(got, {})
 			if !ok {
 				t.Fatal("error parsing generated source:", res2.Errors)
 			}
@@ -618,7 +616,6 @@ func TestSourceNumberLiterals(t *testing.T) {
 			lit: "1e400",
 			want: "math.huge",
 		},
-
 		// clean values are re-rendered as hexadecimal regardless of the input format
 		{
 			name: "power of 16",
@@ -680,7 +677,7 @@ func TestSourceNumberLiterals(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			src := "local n = " + tc.lit
-			ok, res := Parse(src, Options{})
+			ok, res := Parse(src, {})
 
 			if !ok {
 				t.Fatal("error parsing source:", res.Errors)
@@ -693,7 +690,7 @@ func TestSourceNumberLiterals(t *testing.T) {
 				t.Errorf("unexpected source:\n-- Expected\n%s\n-- Got\n%s\n", want, got)
 			}
 
-			ok, res2 := Parse(got, Options{})
+			ok, res2 := Parse(got, {})
 			if !ok {
 				t.Fatal("error parsing generated source:", res2.Errors)
 			}
@@ -749,7 +746,7 @@ func TestSourceRequireSorting(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			ok, res := Parse(tc.src, Options{})
+			ok, res := Parse(tc.src, {})
 			if !ok {
 				t.Fatal("error parsing source:", res.Errors)
 			}
@@ -759,7 +756,7 @@ func TestSourceRequireSorting(t *testing.T) {
 				t.Errorf("unexpected source:\n-- Expected\n%s\n-- Got\n%s\n", tc.want, got)
 			}
 
-			ok, res2 := Parse(got, Options{})
+			ok, res2 := Parse(got, {})
 			if !ok {
 				t.Fatal("error parsing generated source:", res2.Errors)
 			}
@@ -830,7 +827,7 @@ func TestSourceServiceSorting(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			ok, res := Parse(tc.src, Options{})
+			ok, res := Parse(tc.src, {})
 			if !ok {
 				t.Fatal("error parsing source:", res.Errors)
 			}
@@ -841,7 +838,7 @@ func TestSourceServiceSorting(t *testing.T) {
 			}
 
 			// the rewritten source must be stable
-			ok, res2 := Parse(got, Options{})
+			ok, res2 := Parse(got, {})
 			if !ok {
 				t.Fatal("error parsing generated source:", res2.Errors)
 			}
@@ -866,20 +863,20 @@ func sourceFiles(t *testing.T, dir string) {
 		}
 
 		name := trimext(fn)
-		content, err := os.ReadFile("../" + dir + "/" + name + Ext)
 
+		content, err := os.ReadFile("../" + dir + "/" + name + Ext)
 		if err != nil {
 			t.Fatal("error reading file:", err)
 		}
 
-		ok, res := Parse(string(content), Options{})
+		ok, res := Parse(string(content), {})
 		if !ok {
 			t.Errorf("%s/%s: source failed to parse: %v", dir, name, res.Errors)
 			continue
 		}
 
 		source := res.Root.Source()
-		ok, res2 := Parse(source, Options{})
+		ok, res2 := Parse(source, {})
 
 		if !ok {
 			t.Errorf("%s/%s: generated source failed to parse: %v\n--- source\n%s", dir, name, res2.Errors, source)

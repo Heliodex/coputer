@@ -5,8 +5,6 @@ import (
 	"os"
 	"strings"
 	"testing"
-
-	"github.com/Heliodex/coputer/ast/lex"
 )
 
 // MinifiedOutSuffix is appended to a formatting test's name to get the file containing its expected minified output.
@@ -31,13 +29,13 @@ func TestMinification(t *testing.T) {
 		t.Log(" -- Testing", name, "--")
 
 		filename := fmt.Sprintf("../%s/%s", FormattingDir, name)
-		content, err := os.ReadFile(filename + Ext)
 
+		content, err := os.ReadFile(filename + Ext)
 		if err != nil {
 			t.Fatal("error reading test file:", err)
 		}
 
-		ok, res := Parse(string(content), Options{})
+		ok, res := Parse(string(content), {})
 		if !ok {
 			t.Errorf("%s: error parsing file: %v", name, res.Errors)
 			continue
@@ -45,8 +43,8 @@ func TestMinification(t *testing.T) {
 
 		// minified files are expected to end with a newline
 		got := formatAST(res).Root.Minify() + "\n"
-		expectedBytes, err := os.ReadFile(filename + MinifiedOutSuffix + Ext)
 
+		expectedBytes, err := os.ReadFile(filename + MinifiedOutSuffix + Ext)
 		if err != nil {
 			t.Fatal("error reading expected output:", err)
 		}
@@ -56,7 +54,7 @@ func TestMinification(t *testing.T) {
 		}
 
 		// the expected output should itself be valid Luau
-		if ok, res := Parse(got, Options{}); !ok {
+		if ok, res := Parse(got, {}); !ok {
 			t.Errorf("%s: minified output failed to parse: %v", name, res.Errors)
 		}
 	}
@@ -80,14 +78,14 @@ func TestMinificationIdempotent(t *testing.T) {
 		t.Log(" -- Testing", name, "--")
 
 		filename := fmt.Sprintf("../%s/%s%s", FormattingDir, name, MinifiedOutSuffix)
-		content, err := os.ReadFile(filename + Ext)
 
+		content, err := os.ReadFile(filename + Ext)
 		if err != nil {
 			t.Fatal("error reading minified file:", err)
 		}
 
 		expected := strings.ReplaceAll(string(content), "\r\n", "\n")
-		ok, res := Parse(expected, Options{})
+		ok, res := Parse(expected, {})
 
 		if !ok {
 			t.Errorf("%s: error parsing minified file: %v", name, res.Errors)
@@ -101,8 +99,8 @@ func TestMinificationIdempotent(t *testing.T) {
 // TestMinifyDeclareNodes checks Minify() for declaration nodes, which are part of the AST but aren't produced by this parser, mirroring TestSourceDeclareNodes.
 func TestMinifyDeclareNodes(t *testing.T) {
 	ref := func(name string) AstTypeReference {
-		return AstTypeReference{
-			NodeLoc: &NodeLoc{},
+		return {
+			NodeLoc: {},
 			Name: name,
 		}
 	}
@@ -114,31 +112,31 @@ func TestMinifyDeclareNodes(t *testing.T) {
 		const expected string = "declare function foo<T>(a:number,...:string):(string,number)"
 
 		node := AstStatDeclareFunction{
-			NodeLoc: &NodeLoc{},
+			NodeLoc: {},
 			Name: "foo",
-			Generics: []AstGenericType{
+			Generics: {
 				{
-					NodeLoc: &NodeLoc{},
+					NodeLoc: {},
 					Name: "T",
 				},
 			},
-			Params: AstTypeList{
-				Types: []AstType{ref("number")},
+			Params: {
+				Types: {ref("number")},
 				TailType: pack(AstTypePackVariadic{
-					NodeLoc: &NodeLoc{},
+					NodeLoc: {},
 					VariadicType: ref("string"),
 				}),
 			},
-			ParamNames: []AstArgumentName{
+			ParamNames: {
 				{
 					Name: "a",
 				},
 			},
 			Vararg: true,
 			RetTypes: AstTypePackExplicit{
-				NodeLoc: &NodeLoc{},
-				Types: AstTypeList{
-					Types: []AstType{ref("string"), ref("number")},
+				NodeLoc: {},
+				Types: {
+					Types: {ref("string"), ref("number")},
 				},
 			},
 		}
@@ -152,41 +150,41 @@ func TestMinifyDeclareNodes(t *testing.T) {
 
 		super := "Bar"
 		node := AstStatDeclareExternType{
-			NodeLoc: &NodeLoc{},
+			NodeLoc: {},
 			Name: "Foo",
 			SuperName: &super,
-			Props: []AstDeclaredExternTypeProperty{
+			Props: {
 				{
-					Name: lex.AstName{
+					Name: {
 						Value: "prop",
 					},
 					Ty: ref("number"),
 				},
 				{
-					Name: lex.AstName{
+					Name: {
 						Value: "method",
 					},
 					IsMethod: true,
 					Ty: AstTypeFunction{
-						NodeLoc: &NodeLoc{},
-						ArgTypes: AstTypeList{
-							Types: []AstType{ref("number")},
+						NodeLoc: {},
+						ArgTypes: {
+							Types: {ref("number")},
 						},
-						ArgNames: []*AstArgumentName{
+						ArgNames: {
 							{
 								Name: "foo",
 							},
 						},
 						ReturnTypes: AstTypePackExplicit{
-							NodeLoc: &NodeLoc{},
-							Types: AstTypeList{
-								Types: []AstType{ref("string")},
+							NodeLoc: {},
+							Types: {
+								Types: {ref("string")},
 							},
 						},
 					},
 				},
 			},
-			Indexer: &AstTableIndexer{
+			Indexer: {
 				IndexType: ref("string"),
 				ResultType: ref("number"),
 				Access: "ReadWrite",
@@ -201,7 +199,7 @@ func TestMinifyDeclareNodes(t *testing.T) {
 		const expected string = "declare x:number"
 
 		node := AstStatDeclareGlobal{
-			NodeLoc: &NodeLoc{},
+			NodeLoc: {},
 			Name: "x",
 			Type: ref("number"),
 		}
@@ -215,10 +213,10 @@ func TestMinifyDeclareNodes(t *testing.T) {
 
 		name := "deprecated"
 		node := AstAttr{
-			NodeLoc: &NodeLoc{},
-			Args: []AstExpr{
+			NodeLoc: {},
+			Args: {
 				AstExprConstantString{
-					NodeLoc: &NodeLoc{},
+					NodeLoc: {},
 					Value: "use",
 				},
 			},
@@ -235,7 +233,7 @@ func TestMinifyDeclareNodes(t *testing.T) {
 func TestMinifyDirectives(t *testing.T) {
 	const src string = "--!strict\n-- ordinary\nlocal x = 1\nlocal function f()\n\t--!native\n\treturn 2\nend\n"
 
-	ok, res := Parse(src, Options{})
+	ok, res := Parse(src, {})
 	if !ok {
 		t.Fatal("error parsing source:", res.Errors)
 	}
@@ -252,7 +250,7 @@ func TestMinifyDirectives(t *testing.T) {
 		t.Errorf("minified output kept an ordinary comment:\n%s", got)
 	}
 
-	ok, res2 := Parse(got, Options{})
+	ok, res2 := Parse(got, {})
 	if !ok {
 		t.Fatal("error parsing minified output:", res2.Errors)
 	}
@@ -306,7 +304,7 @@ func TestMinifyRemovesEmptyDoBlocks(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			ok, res := Parse(tc.src, Options{})
+			ok, res := Parse(tc.src, {})
 			if !ok {
 				t.Fatal("error parsing source:", res.Errors)
 			}
@@ -320,7 +318,7 @@ func TestMinifyRemovesEmptyDoBlocks(t *testing.T) {
 				return
 			}
 
-			ok, res2 := Parse(tc.want+"\n", Options{})
+			ok, res2 := Parse(tc.want+"\n", {})
 			if !ok {
 				t.Fatal("error parsing expected output:", res2.Errors)
 			}
@@ -350,7 +348,7 @@ func TestMinifyStatementSeparators(t *testing.T) {
 		{
 			name: "a string value concatenates directly with the next statement",
 			src: "local s = \"x\"\nlocal b = 1\n",
-			want: "local s=\"x\"local b=1",
+			want: `local s="x"local b=1`,
 		},
 		{
 			name: "word tokens are split by a newline",
@@ -376,7 +374,7 @@ func TestMinifyStatementSeparators(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			ok, res := Parse(tc.src, Options{})
+			ok, res := Parse(tc.src, {})
 			if !ok {
 				t.Fatal("error parsing source:", res.Errors)
 			}
@@ -386,7 +384,7 @@ func TestMinifyStatementSeparators(t *testing.T) {
 				t.Errorf("unexpected minified output:\n-- Expected\n%s\n-- Got\n%s\n", tc.want, got)
 			}
 
-			ok, res2 := Parse(got, Options{})
+			ok, res2 := Parse(got, {})
 			if !ok {
 				t.Fatal("error parsing minified output:", res2.Errors)
 			}
@@ -417,20 +415,20 @@ func minifyFiles(t *testing.T, dir string) {
 		}
 
 		name := trimext(fn)
-		content, err := os.ReadFile("../" + dir + "/" + name + Ext)
 
+		content, err := os.ReadFile("../" + dir + "/" + name + Ext)
 		if err != nil {
 			t.Fatal("error reading file:", err)
 		}
 
-		ok, res := Parse(string(content), Options{})
+		ok, res := Parse(string(content), {})
 		if !ok {
 			t.Errorf("%s/%s: minify failed to parse: %v", dir, name, res.Errors)
 			continue
 		}
 
 		minified := formatAST(res).Root.Minify()
-		ok, res2 := Parse(minified, Options{})
+		ok, res2 := Parse(minified, {})
 
 		if !ok {
 			t.Errorf("%s/%s: generated minified code failed to parse: %v\n--- minified\n%s", dir, name, res2.Errors, minified)

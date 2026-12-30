@@ -7,23 +7,23 @@ import (
 	"github.com/Heliodex/coputer/ast/lex"
 )
 
-func (n AstTypeIntersection) Source() string {
-	return sourceUnionIntersection(n.Types, "&", sourceSplitsOperands(n.LeadingSymbol, n.NodeLoc))
+func (i AstTypeIntersection) Source() string {
+	return sourceUnionIntersection(i.Types, "&", sourceSplitsOperands(i.LeadingSymbol, i.NodeLoc))
 }
 
-func (n AstTypeReference) Source() string {
+func (r AstTypeReference) Source() string {
 	var b strings.Builder
 
-	if n.Prefix != nil {
-		b.WriteString(*n.Prefix)
+	if r.Prefix != nil {
+		b.WriteString(*r.Prefix)
 		b.WriteByte('.')
 	}
 
-	b.WriteString(n.Name)
+	b.WriteString(r.Name)
 
-	if n.HasParameterList || len(n.Parameters) > 0 {
+	if r.HasParameterList || len(r.Parameters) > 0 {
 		b.WriteString("<")
-		b.WriteString(sourceTypeOrPackList(n.Parameters))
+		b.WriteString(sourceTypeOrPackList(r.Parameters))
 		b.WriteString(">")
 	}
 
@@ -31,22 +31,22 @@ func (n AstTypeReference) Source() string {
 }
 
 // isArray reports whether a type table can be written in the array form, e.g. { number }. An indexer that can only be read or written keeps its keyword, so it is written in full.
-func (n AstTypeTable) isArray() bool {
-	if len(n.Props) > 0 || n.Indexer == nil || n.Indexer.Access == "Read" || n.Indexer.Access == "Write" {
+func (t AstTypeTable) isArray() bool {
+	if len(t.Props) > 0 || t.Indexer == nil || t.Indexer.Access == "Read" || t.Indexer.Access == "Write" {
 		return false
 	}
 
-	ref, ok := n.Indexer.IndexType.(AstTypeReference)
+	ref, ok := t.Indexer.IndexType.(AstTypeReference)
 
 	return ok && ref.Prefix == nil && ref.Name == "number" && len(ref.Parameters) == 0
 }
 
-func (n AstTypeTypeof) Source() string {
-	return "typeof(" + sourceExprPrec(n.Expr, 0) + ")"
+func (t AstTypeTypeof) Source() string {
+	return "typeof(" + sourceExprPrec(t.Expr, 0) + ")"
 }
 
-func (n AstTypeUnion) Source() string {
-	return sourceUnionIntersection(n.Types, "|", sourceSplitsOperands(n.LeadingSymbol, n.NodeLoc))
+func (u AstTypeUnion) Source() string {
+	return sourceUnionIntersection(u.Types, "|", sourceSplitsOperands(u.LeadingSymbol, u.NodeLoc))
 }
 
 // -------------------------------------------------------------------------------- -- HELPERS FOR VALUE/POINTER UNION CASES --------------------------------------------------------------------------------
@@ -60,28 +60,27 @@ func sourceTypeKey(name string) string {
 	return "[" + sourceString(name, QuoteStyle_QuotedSimple) + "]"
 }
 
-func (n AstTableProp) Source() string {
+func (p AstTableProp) Source() string {
 	var b strings.Builder
 
-	switch n.Access {
+	switch p.Access {
 	case "Read":
 		b.WriteString("read ")
 	case "Write":
 		b.WriteString("write ")
 	}
 
-	b.WriteString(sourceTypeKey(n.Name.Value))
-	writeTypeAnnotation(&b, n.Type)
+	b.WriteString(sourceTypeKey(p.Name.Value))
+	writeTypeAnnotation(&b, p.Type)
 
 	return b.String()
 }
 
 // -------------------------------------------------------------------------------- -- TYPES --------------------------------------------------------------------------------
-
-func (n AstTableIndexer) Source() string {
+func (i AstTableIndexer) Source() string {
 	var b strings.Builder
 
-	switch n.Access {
+	switch i.Access {
 	case "Read":
 		b.WriteString("read ")
 	case "Write":
@@ -90,7 +89,7 @@ func (n AstTableIndexer) Source() string {
 
 	b.WriteString("[")
 
-	if index := n.IndexType.Source(); strings.Contains(index, "\n") {
+	if index := i.IndexType.Source(); strings.Contains(index, "\n") {
 		b.WriteString("\n")
 		b.WriteString(sourceIndent(index, 1))
 		b.WriteString("\n]")
@@ -99,25 +98,25 @@ func (n AstTableIndexer) Source() string {
 		b.WriteString("]")
 	}
 
-	writeTypeAnnotation(&b, n.ResultType)
+	writeTypeAnnotation(&b, i.ResultType)
 
 	return b.String()
 }
 
-func (n AstTypeError) Source() string {
-	if len(n.Types) > 0 {
-		return n.Types[0].Source()
+func (e AstTypeError) Source() string {
+	if len(e.Types) > 0 {
+		return e.Types[0].Source()
 	}
 
 	return "any"
 }
 
-func (n AstTypeFunction) Source() string {
-	params, ret := n.sourceParamsAndReturn()
+func (f AstTypeFunction) Source() string {
+	params, ret := f.sourceParamsAndReturn()
 
 	var b strings.Builder
 
-	if generics := sourceGenerics(n.Generics, n.GenericPacks); generics != "" {
+	if generics := sourceGenerics(f.Generics, f.GenericPacks); generics != "" {
 		b.WriteString("<")
 		b.WriteString(generics)
 		b.WriteString(">")
@@ -139,28 +138,28 @@ func (n AstTypeFunction) Source() string {
 }
 
 // sourceParamsAndReturn renders the parameter list and return type of a function type, so callers (e.g. declared methods) can splice a name in.
-func (n AstTypeFunction) sourceParamsAndReturn() (params, ret string) {
-	parts := make([]string, 0, len(n.ArgTypes.Types)+1)
+func (f AstTypeFunction) sourceParamsAndReturn() (params, ret string) {
+	parts := make([]string, 0, len(f.ArgTypes.Types)+1)
 
-	for i, argType := range n.ArgTypes.Types {
+	for i, argType := range f.ArgTypes.Types {
 		p := argType.Source()
 
-		if i < len(n.ArgNames) && n.ArgNames[i] != nil && n.ArgNames[i].Name != "" {
-			p = n.ArgNames[i].Name + ": " + p
+		if i < len(f.ArgNames) && f.ArgNames[i] != nil && f.ArgNames[i].Name != "" {
+			p = f.ArgNames[i].Name + ": " + p
 		}
 
 		parts = append(parts, p)
 	}
 
-	if n.ArgTypes.TailType != nil {
-		parts = append(parts, (*n.ArgTypes.TailType).Source())
+	if f.ArgTypes.TailType != nil {
+		parts = append(parts, (*f.ArgTypes.TailType).Source())
 	}
 
-	return strings.Join(parts, ", "), n.ReturnTypes.Source()
+	return strings.Join(parts, ", "), f.ReturnTypes.Source()
 }
 
-func (n AstTypeGroup) Source() string {
-	inner := n.Type.Source()
+func (g AstTypeGroup) Source() string {
+	inner := g.Type.Source()
 	if strings.Contains(inner, "\n") {
 		return "(\n" + sourceIndent(inner, 1) + "\n)"
 	}
@@ -168,52 +167,52 @@ func (n AstTypeGroup) Source() string {
 	return "(" + inner + ")"
 }
 
-func (n AstTypeList) Source() string {
-	parts := make([]string, 0, len(n.Types)+1)
+func (l AstTypeList) Source() string {
+	parts := make([]string, 0, len(l.Types)+1)
 
-	for _, typ := range n.Types {
+	for _, typ := range l.Types {
 		parts = append(parts, typ.Source())
 	}
 
-	if n.TailType != nil {
-		parts = append(parts, (*n.TailType).Source())
+	if l.TailType != nil {
+		parts = append(parts, (*l.TailType).Source())
 	}
 
 	return strings.Join(parts, ", ")
 }
 
-func (n AstTypeOrPack) Source() string {
-	if n.Type != nil {
-		return (*n.Type).Source()
+func (p AstTypeOrPack) Source() string {
+	if p.Type != nil {
+		return (*p.Type).Source()
 	}
 
-	if n.Pack != nil {
-		return (*n.Pack).Source()
+	if p.Pack != nil {
+		return (*p.Pack).Source()
 	}
 
 	return ""
 }
 
-func (n AstTypePackExplicit) Source() string {
-	list := n.Types.Source()
+func (e AstTypePackExplicit) Source() string {
+	list := e.Types.Source()
 
-	if n.TailType != nil {
+	if e.TailType != nil {
 		if list != "" {
 			list += ", "
 		}
 
-		list += (*n.TailType).Source()
+		list += (*e.TailType).Source()
 	}
 
-	if single := len(n.Types.Types) == 1 && n.Types.TailType == nil && n.TailType == nil; single {
+	if single := len(e.Types.Types) == 1 && e.Types.TailType == nil && e.TailType == nil; single {
 		return list
 	}
 
 	return "(" + list + ")"
 }
 
-func (n AstTypePackVariadic) Source() string {
-	return "..." + n.VariadicType.Source()
+func (v AstTypePackVariadic) Source() string {
+	return "..." + v.VariadicType.Source()
 }
 
 // sourceTypeTableInline renders a type table's entries on one line, the indexer first. Each entry keeps the separator written after it, and the last entry has none.
@@ -226,11 +225,17 @@ func sourceTypeTableInline(indexer *AstTableIndexer, props []AstTableProp) strin
 	var entries []entry
 
 	if indexer != nil {
-		entries = append(entries, entry{indexer.Source(), indexer.Separator})
+		entries = append(entries, {
+			src: indexer.Source(),
+			sep: indexer.Separator,
+		})
 	}
 
 	for i := range props {
-		entries = append(entries, entry{props[i].Source(), props[i].Separator})
+		entries = append(entries, {
+			src: props[i].Source(),
+			sep: props[i].Separator,
+		})
 	}
 
 	parts := make([]string, len(entries))
@@ -246,18 +251,18 @@ func sourceTypeTableInline(indexer *AstTableIndexer, props []AstTableProp) strin
 	return strings.Join(parts, " ")
 }
 
-func (n AstTypeTable) Source() string {
+func (t AstTypeTable) Source() string {
 	// array-style tables, e.g. { number }
-	if n.isArray() && len(n.Comments) == 0 {
-		return "{ " + n.Indexer.ResultType.Source() + " }"
+	if t.isArray() && len(t.Comments) == 0 {
+		return "{ " + t.Indexer.ResultType.Source() + " }"
 	}
 
 	// a table with an entry over several lines is split, whatever its separators
-	if inline := sourceTypeTableInline(n.Indexer, n.Props); sourceOneLineTypeTable(n.Indexer, n.Props, n.Comments) && !strings.Contains(inline, "\n") {
+	if inline := sourceTypeTableInline(t.Indexer, t.Props); sourceOneLineTypeTable(t.Indexer, t.Props, t.Comments) && !strings.Contains(inline, "\n") {
 		return "{ " + inline + " }"
 	}
 
-	body := sourceTypeTableItems(n.Indexer, n.Props, n.Comments)
+	body := sourceTypeTableItems(t.Indexer, t.Props, t.Comments)
 	if body == "" {
 		return "{}"
 	}
@@ -271,7 +276,7 @@ func sourceTypeTableItems(indexer *AstTableIndexer, props []AstTableProp, commen
 	entries := make([]sourceTypeTableEntry, 0, len(props)+1)
 
 	if indexer != nil {
-		entries = append(entries, sourceTypeTableEntry{
+		entries = append(entries, {
 			start: indexer.Location.Begin,
 			end: indexer.Location.End,
 			src: indexer.Source(),
@@ -281,14 +286,13 @@ func sourceTypeTableItems(indexer *AstTableIndexer, props []AstTableProp, commen
 	}
 
 	for i := range props {
-		entries = append(entries, sourceTypeTableEntry{
+		entries = append(entries, {
 			start: sourceTypeTableStart(props[i]),
 			end: sourceTypeTableEnd(props[i]),
 			src: props[i].Source(),
 			sep: props[i].Separator,
 		})
 	}
-
 	// attribute comments in source order
 	sort.SliceStable(entries, func(i, j int) bool {
 		return entries[i].start.Before(entries[j].start)
@@ -309,7 +313,6 @@ func sourceTypeTableItems(indexer *AstTableIndexer, props []AstTableProp, commen
 			ci++
 		}
 	}
-
 	// render with the indexer first
 	sort.SliceStable(entries, func(i, j int) bool {
 		return entries[i].indexer && !entries[j].indexer
@@ -317,7 +320,6 @@ func sourceTypeTableItems(indexer *AstTableIndexer, props []AstTableProp, commen
 
 	var (
 		lines []string
-
 		// an entry followed by a semicolon keeps the next entry on its line, unless a comment comes between them
 		joinNext bool
 	)

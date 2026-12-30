@@ -12,9 +12,10 @@ import (
 	"os"
 
 	"github.com/Heliodex/coputer/bundle"
+	"github.com/quic-go/quic-go"
+
 	"github.com/Heliodex/coputer/wallflower/keys"
 	"github.com/Heliodex/coputer/wallflower/net"
-	"github.com/quic-go/quic-go"
 )
 
 // The longest message that will be sent or received, which leaves room for a bundle of the largest size that can be stored.
@@ -22,7 +23,7 @@ const maxMsgSize = 2 * bundle.MaxUnbundledSize
 
 // NewQuicNet creates a network that communicates with peers over QUIC. The reset key must stay the same when restarting, so that peers with a connection from before the restart are told that it no longer exists.
 func NewQuicNet(tlsConf *tls.Config, quicConf *quic.Config, resetKey quic.StatelessResetKey) (n net.Net, err error) {
-	server, err := gnet.ListenUDP("udp6", &gnet.UDPAddr{
+	server, err := gnet.ListenUDP("udp6", {
 		Port: PortCommunication,
 	})
 	if err != nil {
@@ -66,7 +67,7 @@ type QuicNet struct {
 }
 
 func addrToUdp(addr keys.Address) *gnet.UDPAddr {
-	return &gnet.UDPAddr{
+	return {
 		IP: gnet.IP(addr[:]),
 		Port: PortCommunication,
 	}
@@ -143,7 +144,6 @@ func (n *QuicNet) sendTo(addr keys.Address, msg net.EncryptedMsg) (ok bool) {
 	}
 
 	fmt.Println("Sending message ", addrToReadable(addr), "(existing)  length", len(msg))
-
 	// send message on existing stream
 	if err := sendMsg(stream, msg); err != nil {
 		fmt.Println("Stream broken for", addrToReadable(addr), ":", err)

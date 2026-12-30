@@ -72,7 +72,6 @@ type (
 	// Union type representing all possible Concrete Syntax Tree nodes.
 	// CST nodes store positional data for syntactic elements (commas, keywords, etc.)
 	// that are not semantically significant but needed for source-accurate transformations.
-
 	CstNode interface {
 		isCstNode()
 	}
@@ -264,13 +263,13 @@ func (CstExprOp) isCstNode() {}
 func (CstExprTable) isCstNode() {}
 
 // SeparatorIsComma reports whether the item is followed by a comma. An item with no separator, such as the last item of a table without a trailing separator, reports false.
-func (item CstExprTableItem) SeparatorIsComma() bool {
-	return item.Separator == &pzero
+func (i CstExprTableItem) SeparatorIsComma() bool {
+	return i.Separator == &pzero
 }
 
 // SeparatorIsSemicolon reports whether the item is followed by a semicolon. An item with no separator reports false.
-func (item CstExprTableItem) SeparatorIsSemicolon() bool {
-	return item.Separator == &pone
+func (i CstExprTableItem) SeparatorIsSemicolon() bool {
+	return i.Separator == &pone
 }
 
 func (CstExprTableItem) isCstNode() {}

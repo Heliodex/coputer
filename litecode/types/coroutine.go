@@ -47,11 +47,11 @@ type (
 var errNotSuspended = errors.New("cannot resume non-suspended coroutine")
 
 // Error ends the coroutine with an error. It never returns, and must be called from the coroutine's own goroutine.
-func (co *Coroutine) Error(err error) {
-	co.err = &internal.CoError{
-		Line: co.Dbg.Line,
-		Dbgname: co.Dbg.Name,
-		Path: co.Dbgpath,
+func (c *Coroutine) Error(err error) {
+	c.err = &internal.CoError{
+		Line: c.Dbg.Line,
+		Dbgname: c.Dbg.Name,
+		Path: c.Dbgpath,
 		Sub: err,
 	}
 
@@ -59,10 +59,10 @@ func (co *Coroutine) Error(err error) {
 }
 
 // Rets returns a shared result buffer containing vals, for native functions to return without allocating. Only valid until the next native call on this coroutine.
-func (co *Coroutine) Rets(vals ...Val) []Val {
-	co.rets = append(co.rets[:0], vals...)
+func (c *Coroutine) Rets(vals ...Val) []Val {
+	c.rets = append(c.rets[:0], vals...)
 
-	return co.rets
+	return c.rets
 }
 
 func startCoroutine(co *Coroutine, args []Val) {
@@ -72,7 +72,7 @@ func startCoroutine(co *Coroutine, args []Val) {
 	defer func() {
 		// a panic in any goroutine would stop the whole process, including every other program
 		if p := recover(); p != nil {
-			y = internal.Yield{
+			y = {
 				Err: fmt.Errorf("internal error: %v", p),
 			}
 		} else if co.err != nil {
@@ -87,21 +87,21 @@ func startCoroutine(co *Coroutine, args []Val) {
 }
 
 // Resume executes the coroutine with the provided arguments, starting it with the given arguments if it is not already started, otherwise resuming it and passing the argument values back to the yielded function.
-func (co *Coroutine) Resume(args ...Val) (r []Val, err error) {
-	switch co.Status {
+func (c *Coroutine) Resume(args ...Val) (r []Val, err error) {
+	switch c.Status {
 	case internal.CoNotStarted:
-		co.Status = internal.CoRunning
+		c.Status = internal.CoRunning
 
 		// args may be registers of the caller, which it can change while the coroutine is suspended
-		go startCoroutine(co, slices.Clone(args))
+		go startCoroutine(c, slices.Clone(args))
 	case internal.CoSuspended:
-		co.Status = internal.CoRunning
-		co.ResumeChan <- args
+		c.Status = internal.CoRunning
+		c.ResumeChan <- args
 	default:
 		return nil, errNotSuspended
 	}
 
-	y := <-co.YieldChan
+	y := <-c.YieldChan
 
 	return y.Rets, y.Err
 }

@@ -94,7 +94,7 @@ const (
 	Normal
 )
 
-var kReserved = [...]string{
+var kReserved = [21]string{
 	"and",
 	"break",
 	"do",
@@ -169,7 +169,7 @@ func (l Lexeme) String() string {
 		return "'..='"
 	case QuotedString, RawString: // oof, this was quite the bug
 		if l.Data != nil {
-			return fmt.Sprintf("\"%s\"", string(l.Data))
+			return fmt.Sprintf(`"%s"`, string(l.Data))
 		}
 
 		return "string"
@@ -224,7 +224,7 @@ func (l Lexeme) String() string {
 	case BrokenComment:
 		return "unfinished comment"
 	case BrokenInterpDoubleBrace:
-		return "'{{', which is invalid (did you mean '\\{'?)"
+		return `'{{', which is invalid (did you mean '\{'?)`
 	case BrokenUnicode:
 		if l.Codepoint != nil {
 			if confusable := findConfusable(*l.Codepoint); confusable != nil {
@@ -250,7 +250,6 @@ func (l Lexeme) String() string {
 
 func (l Lexeme) getBlockDepth() uint32 {
 	LUAU_ASSERT(l.Type == RawString || l.Type == BlockComment)
-
 	// If we have a well-formed string, we are guaranteed to see 2 `]` characters after the end of the string contents
 	LUAU_ASSERT(l.rest[0] == ']')
 
@@ -269,7 +268,6 @@ func (l Lexeme) getBlockDepth() uint32 {
 
 func (l Lexeme) getQuoteStyle() QuoteStyle {
 	LUAU_ASSERT(l.Type == QuotedString)
-
 	// If we have a well-formed string, we are guaranteed to see a closing delimiter after the string
 	LUAU_ASSERT(len(l.Data) > 0)
 
