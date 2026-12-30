@@ -1203,7 +1203,7 @@ func parseRadix(digits string, base int) (value uint64, result NumberParseResult
 	}
 
 	// strconv stops at the digit that overflows, so the rest of the literal still has to be checked
-	if _, ok := new(big.Int).SetString(digits, base); !ok {
+	if _, ok := (&big.Int{}).SetString(digits, base); !ok {
 		return 0, NumberParseResult_Malformed
 	}
 
