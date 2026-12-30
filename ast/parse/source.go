@@ -130,7 +130,7 @@ func asIfElseExpr(expr AstExpr) (AstExprIfElse, bool) {
 		return e, true
 	}
 
-	return {}, false
+	return AstExprIfElse{}, false
 }
 
 func asIfStat(stat AstStat) (*AstStatIf, bool) {
@@ -340,7 +340,7 @@ func sortDirectives(comments []Comment) []Comment {
 			seenTypeCheck = true
 		}
 
-		directives = append(directives, {
+		directives = append(directives, rankedDirective{
 			comment: c,
 			rank: rank,
 		})
@@ -440,11 +440,11 @@ func sourceChainOperands(expr AstExpr, op int) []AstExpr {
 	case AstExprBinary:
 		bin = e
 	default:
-		return {expr}
+		return []AstExpr{expr}
 	}
 
 	if bin.Op != op {
-		return {expr}
+		return []AstExpr{expr}
 	}
 
 	return append(sourceChainOperands(bin.Left, op), bin.Right)
@@ -790,7 +790,7 @@ func sourceStatUnits(stats []AstStat, comments []Comment) []sourceStatUnit {
 
 	// comments after the last statement
 	if ci < len(comments) {
-		units = append(units, {
+		units = append(units, sourceStatUnit{
 			leading: comments[ci:],
 		})
 	}
@@ -804,7 +804,7 @@ func sourceTableItemEnd(item AstExprTableItem) lex.Position {
 		return item.Value.GetLocation().End
 	}
 
-	return {}
+	return lex.Position{}
 }
 
 // sourceTableItemStart returns the position where a table item starts, used to place comments. Item locations are empty, so keyed items use their key and list items their value.
@@ -817,7 +817,7 @@ func sourceTableItemStart(item AstExprTableItem) lex.Position {
 		return item.Value.GetLocation().Begin
 	}
 
-	return {}
+	return lex.Position{}
 }
 
 // sourceTypeStartsInline reports whether a multi-line type should stay on the current line, e.g. a table type's opening brace.
@@ -863,7 +863,7 @@ func sourceTypeTableStart(prop AstTableProp) lex.Position {
 		return prop.GetLocation().Begin
 	}
 
-	return {}
+	return lex.Position{}
 }
 
 // sourceTypeTableEnd returns the position where a prop ends, used to place trailing comments.
@@ -992,7 +992,7 @@ func asExprIndexNameGroup(expr AstExpr) *AstExprIndexName {
 // asMethodCall rewrites a dot-notation call whose first argument repeats the receiver identifier, such as `x.func(x, y)`, into the equivalent method call `x:func(y)`, and reports whether the rewrite applies. Only a plain local or global identifier receiver is rewritten: a receiver that is itself an index or a call would be evaluated twice in the dot form but once as a method, so rewriting it could invoke metamethods a different number of times. An explicit type instantiation, such as `x.func<<T>>(x, y)`, moves onto the method name as `x:func<<T>>(y)`.
 func asMethodCall(n AstExprCall) (AstExprCall, bool) {
 	if n.Self || len(n.Args) == 0 {
-		return {}, false
+		return AstExprCall{}, false
 	}
 
 	var instantiate *AstExprInstantiate
@@ -1010,11 +1010,11 @@ func asMethodCall(n AstExprCall) (AstExprCall, bool) {
 
 	index := asExprIndexNameGroup(funcExpr)
 	if index == nil || index.Op != '.' {
-		return {}, false
+		return AstExprCall{}, false
 	}
 
 	if !sameIdentifier(sourceUnwrapGroup(index.Expr), sourceUnwrapGroup(n.Args[0])) {
-		return {}, false
+		return AstExprCall{}, false
 	}
 
 	index.Op = ':'
@@ -1178,15 +1178,15 @@ func sourceCompoundAssign(target, value AstExpr) (AstStatCompoundAssign, bool) {
 	case AstExprBinary:
 		bin = v
 	default:
-		return {}, false
+		return AstStatCompoundAssign{}, false
 	}
 
 	op, ok := sourceCompoundOp(BinaryOp(bin.Op))
 	if !ok || !sourceSameExpr(target, bin.Left) || !sourceSafeCompoundTarget(target) {
-		return {}, false
+		return AstStatCompoundAssign{}, false
 	}
 
-	return {
+	return AstStatCompoundAssign{
 		Op: op,
 		Var: target,
 		Value: bin.Right,
@@ -1954,7 +1954,7 @@ func renderScopedUnits(units []sourceStatUnit) string {
 			flush()
 
 			if len(blocks) > 0 {
-				blocks[len(blocks)-1] += "\n" + renderUnits({unit})
+				blocks[len(blocks)-1] += "\n" + renderUnits([]sourceStatUnit{unit})
 			} else {
 				run = append(run, unit)
 			}
@@ -1965,7 +1965,7 @@ func renderScopedUnits(units []sourceStatUnit) string {
 		if isFunctionDecl(unit.stat) || sourceIsBlock(unit.stat) {
 			flush()
 
-			blocks = append(blocks, renderUnits({unit}))
+			blocks = append(blocks, renderUnits([]sourceStatUnit{unit}))
 
 			continue
 		}
@@ -1991,7 +1991,7 @@ func renderRoot(units []sourceStatUnit) string {
 	}
 
 	if header != nil {
-		blocks = append(blocks, renderUnits({
+		blocks = append(blocks, renderUnits([]sourceStatUnit{
 			{
 				leading: header,
 			},

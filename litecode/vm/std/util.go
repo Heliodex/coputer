@@ -107,7 +107,7 @@ func falsy(v Val) bool {
 }
 
 func fn(name string, f func(*Coroutine, ...Val) ([]Val, error)) Function {
-	return {
+	return Function{
 		Run: &f,
 		Name: name,
 	}

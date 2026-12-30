@@ -1,14 +1,13 @@
 package types
 
 import (
-	"maps"
 	"math/rand/v2"
 	"slices"
 	"testing"
 )
 
 func TestTableOrder(t *testing.T) {
-	ref := TableVal({})
+	ref := TableVal(&Table{})
 	tests := map[string][]Val{
 		"empty string": {Str(""), Str("a")},
 		"strings": {Str(""), Str("B"), Str("a"), Str("ab"), Str("b")},
@@ -56,7 +55,7 @@ func TestTableRefOrder(t *testing.T) {
 	keys := make([]Val, 100)
 
 	for i := range keys {
-		keys[i] = TableVal({})
+		keys[i] = TableVal(&Table{})
 	}
 
 	rand.Shuffle(len(keys), func(i, j int) {
@@ -97,7 +96,14 @@ func randomKey(r *rand.Rand, refs []Val) Val {
 
 // TestTableModel runs random operations on a table and on a Go map, which must always agree.
 func TestTableModel(t *testing.T) {
-	refs := []Val{TableVal({}), TableVal({}), CoVal({}), BufVal({}), Bool(true), Bool(false)}
+	refs := []Val{
+		TableVal(&Table{}),
+		TableVal(&Table{}),
+		CoVal(&Coroutine{}),
+		BufVal(&Buffer{}),
+		Bool(true),
+		Bool(false),
+	}
 
 	for seed := range uint64(300) {
 		r := rand.New(rand.NewPCG(seed, 0))
@@ -141,7 +147,11 @@ func TestTableModel(t *testing.T) {
 				continue
 			}
 
-			seen := maps.Collect(tb.Iter())
+			seen := map[Val]Val{}
+
+			for k, v := range tb.Iter() {
+				seen[k] = v
+			}
 
 			for k, v := range model {
 				if seen[k] != v {

@@ -251,7 +251,7 @@ func getPrograms() (programs []loadedProgram) {
 			continue
 		}
 
-		programs = append(programs, {name, b})
+		programs = append(programs, loadedProgram{name, b})
 	}
 
 	return

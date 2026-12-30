@@ -69,8 +69,8 @@ func litecode(t *testing.T, f string, c Compiler) (string, time.Duration) {
 
 func luau(f string) (string, error) {
 	cmd := exec.Command("luau", f+compile.Ext)
-
 	o, err := cmd.Output()
+
 	if err != nil {
 		return "", err
 	}
@@ -210,8 +210,8 @@ func TestErrors(t *testing.T) {
 		}
 
 		errorname := fmt.Sprintf("%s/%s.txt", errorsDir, name)
-
 		og, err := os.ReadFile(errorname)
+
 		if err != nil {
 			t.Fatal("error reading error file (meta lol):", err)
 		}

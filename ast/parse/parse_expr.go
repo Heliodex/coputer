@@ -560,8 +560,8 @@ func (p *Parser) parseTableConstructor() AstExprTable {
 			p.expectAndConsume('=', "table field")
 
 			value := p.parseExpr(0)
-			items = append(items, {
-				NodeLoc: {{}},
+			items = append(items, AstExprTableItem{
+				NodeLoc: &NodeLoc{lex.Location{}},
 				Kind: General,
 				Key: &key,
 				Value: value,
@@ -569,7 +569,7 @@ func (p *Parser) parseTableConstructor() AstExprTable {
 
 			if p.storeCstData {
 				sepPos := p.token_location.Begin
-				cstItems = append(cstItems, {
+				cstItems = append(cstItems, CstExprTableItem{
 					Kind: General,
 					IndexerOpenPosition: &indexerOpenPos,
 					IndexerClosePosition: &indexerClosePos,
@@ -595,8 +595,8 @@ func (p *Parser) parseTableConstructor() AstExprTable {
 				value = fe
 			}
 
-			items = append(items, {
-				NodeLoc: {{}},
+			items = append(items, AstExprTableItem{
+				NodeLoc: &NodeLoc{lex.Location{}},
 				Kind: Record,
 				Key: &keyExpr,
 				Value: value,
@@ -604,7 +604,7 @@ func (p *Parser) parseTableConstructor() AstExprTable {
 
 			if p.storeCstData {
 				sepPos := p.token_location.Begin
-				cstItems = append(cstItems, {
+				cstItems = append(cstItems, CstExprTableItem{
 					Kind: Record,
 					EqualsPosition: &equalsPos,
 					Separator: p.tableSeparator(),
@@ -613,15 +613,15 @@ func (p *Parser) parseTableConstructor() AstExprTable {
 			}
 		} else {
 			expr := p.parseExpr(0)
-			items = append(items, {
-				NodeLoc: {{}},
+			items = append(items, AstExprTableItem{
+				NodeLoc: &NodeLoc{lex.Location{}},
 				Kind: List,
 				Value: expr,
 			})
 
 			if p.storeCstData {
 				sepPos := p.token_location.Begin
-				cstItems = append(cstItems, {
+				cstItems = append(cstItems, CstExprTableItem{
 					Kind: List,
 					Separator: p.tableSeparator(),
 					SeparatorPosition: sepPos,
@@ -846,7 +846,7 @@ func (p *Parser) parseInterpString() AstExprInterpStringOrError {
 		if !ok {
 			p.nextLexeme()
 
-			return p.reportExprError({
+			return p.reportExprError(lex.Location{
 				Begin: startLocation.Begin,
 				End: endLocation.End,
 			}, nil, "Interpolated string literal contains malformed escape sequence")
@@ -956,10 +956,10 @@ func (p *Parser) parseCallList() (args []AstExpr, argLocation lex.Location) {
 		p.expectMatchAndConsume(')', paren.Type, paren.Location.Begin, nil)
 	case '{':
 		argLocation.Begin = argLocation.End
-		args = {p.parseTableConstructor()}
+		args = []AstExpr{p.parseTableConstructor()}
 		argLocation.End = p.prev_location.End
 	default:
-		args = {p.parseString()}
+		args = []AstExpr{p.parseString()}
 	}
 
 	return

@@ -70,7 +70,7 @@ func decodeKey(k []byte, key string, sectionLength int) error {
 // Takes a string representation of a public key and returns the byte representation of it
 func DecodePKNoPrefix(key string) (pk PK, err error) {
 	if err = decodeKey(pk[:], key, pkSectionLength); err != nil {
-		return {}, err
+		return PK{}, err
 	}
 
 	return
@@ -79,7 +79,7 @@ func DecodePKNoPrefix(key string) (pk PK, err error) {
 func DecodePK(key string) (PK, error) {
 	k, ok := strings.CutPrefix(key, PubStart)
 	if !ok {
-		return {}, errInvalidKeyType
+		return PK{}, errInvalidKeyType
 	}
 
 	return DecodePKNoPrefix(k)
@@ -88,7 +88,7 @@ func DecodePK(key string) (PK, error) {
 // Takes a string representation of a secret key and returns the byte representation of it
 func DecodeSKNoPrefix(key string) (sk SK, err error) {
 	if err = decodeKey(sk[:], key, skSectionLength); err != nil {
-		return {}, err
+		return SK{}, err
 	}
 
 	return
@@ -97,7 +97,7 @@ func DecodeSKNoPrefix(key string) (sk SK, err error) {
 func DecodeSK(key string) (SK, error) {
 	k, ok := strings.CutPrefix(key, SecStart)
 	if !ok {
-		return {}, errInvalidKeyType
+		return SK{}, errInvalidKeyType
 	}
 
 	return DecodeSKNoPrefix(k)

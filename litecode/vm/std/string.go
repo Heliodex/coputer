@@ -25,7 +25,7 @@ const (
 	// maxcalls       = 200
 )
 
-var Libstring = NewLib({
+var Libstring = NewLib([]Function{
 	MakeFn("byte", string_byte),
 	MakeFn("char", string_char),
 	MakeFn("find", string_find),
@@ -390,7 +390,7 @@ func string_split(args Args) (r []Val, err error) {
 		a[i] = Str(part)
 	}
 
-	return args.Rets(TableVal({
+	return args.Rets(TableVal(&Table{
 		List: a,
 	})), nil
 }

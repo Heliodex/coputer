@@ -83,33 +83,33 @@ func AsVector(v Val) (Vector, bool) {
 // Bool returns a boolean value.
 func Bool(b bool) Val {
 	if b {
-		return {
+		return Val{
 			Ref: trueKind,
 		}
 	}
 
-	return {
+	return Val{
 		Ref: falseKind,
 	}
 }
 
 // BufVal returns a buffer value.
 func BufVal(b *Buffer) Val {
-	return {
+	return Val{
 		Ref: b,
 	}
 }
 
 // CoVal returns a coroutine value.
 func CoVal(c *Coroutine) Val {
-	return {
+	return Val{
 		Ref: c,
 	}
 }
 
 // FnVal returns a function value.
 func FnVal(f Function) Val {
-	return {
+	return Val{
 		Ref: f,
 	}
 }
@@ -215,7 +215,7 @@ func MustVector(v Val) Vector {
 
 // Num returns a number value.
 func Num(f float64) Val {
-	return {
+	return Val{
 		Num: f,
 		Ref: numKind,
 	}
@@ -223,28 +223,28 @@ func Num(f float64) Val {
 
 // ObjVal returns an opaque object as a value. It is only for values passed between VM internals, never for Luau code.
 func ObjVal(x any) Val {
-	return {
+	return Val{
 		Ref: x,
 	}
 }
 
 // Str returns a string value.
 func Str(s string) Val {
-	return {
+	return Val{
 		Ref: s,
 	}
 }
 
 // TableVal returns a table value.
 func TableVal(t *Table) Val {
-	return {
+	return Val{
 		Ref: t,
 	}
 }
 
 // VecVal returns a vector value.
 func VecVal(v Vector) Val {
-	return {
+	return Val{
 		Ref: v,
 	}
 }

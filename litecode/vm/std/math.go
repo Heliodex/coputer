@@ -288,7 +288,7 @@ var (
 		180,
 		151,
 	}
-	Libmath = NewLib({
+	Libmath = NewLib([]Function{
 		MakeFn("abs", math_abs),
 		MakeFn("acos", math_acos),
 		MakeFn("asin", math_asin),
